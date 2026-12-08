@@ -24,7 +24,7 @@ function activate(sec, k = 1, s = 1, keepElev) {
   ACT.sec = sec; ACT.p = sec.p;
   setSectionDoor(sec, false);
   placeSpace(STAIR, sec.m); STAIR.on = true;
-  setStairNumbers(sec.p);
+  setStairNumbers(sec.p); setStairFloors(sec.floors || FLOORS);
   if (!keepElev) { ELEV.y = floorY(1); ELEV.at = 1; ELEV.door = 0; ELEV.state = 'closed'; ELEV.queue = []; loopSound('lift', false); }
   entranceDoor.target = 0; entranceDoor.v = 0; entranceDoor.apply(0);
   APT_DOORS.entrance.target = 0; APT_DOORS.entrance.v = 0; APT_DOORS.entrance.apply(0);
@@ -140,7 +140,7 @@ function locate() {
 function followDoor() {
   const lp = LOC.lp, d = APT_DOORS.entrance;
   if (!LOC.inStair || d.v > 0 || d.target > 0) return;
-  const k = clamp(Math.round((lp.y - F1) / FH) + 1, 1, FLOORS);
+  const k = clamp(Math.round((lp.y - F1) / FH) + 1, 1, secFloors());
   if (Math.abs(lp.y - floorY(k)) > 0.3 || lp.z > 1.3 || Math.abs(lp.x) < 0.35) return;
   const s = lp.x > 0 ? 1 : -1;
   if (k !== ACT.k || s !== ACT.s) placeApt(k, s);
@@ -150,7 +150,7 @@ function updateWhere(dt) {
   whereT -= dt; if (whereT > 0) return; whereT = 0.25;
   const sec = ACT.sec; let txt = '';
   if (LOC.inApt) txt = t('where.apt', { street: sec.street, house: sec.house, apt: aptNumber(sec.p, ACT.k, ACT.s), floor: ACT.k });
-  else if (LOC.inStair) { const k = clamp(Math.round((LOC.lp.y - F1) / FH) + 1, 1, FLOORS); txt = t('where.stair', { street: sec.street, house: sec.house, p: sec.p, at: LOC.lp.y < F1 - 0.3 ? t('where.entrance') : t('where.floor', { k }) }) + (inCabin(LOC.lp) ? t('where.lift') : ''); }
+  else if (LOC.inStair) { const k = clamp(Math.round((LOC.lp.y - F1) / FH) + 1, 1, secFloors()); txt = t('where.stair', { street: sec.street, house: sec.house, p: sec.p, at: LOC.lp.y < F1 - 0.3 ? t('where.entrance') : t('where.floor', { k }) }) + (inCabin(LOC.lp) ? t('where.lift') : ''); }
   else { const n = nearestSection(PL, 40); txt = n ? t('where.street', { street: n.street, house: n.house, p: n.p }) : (Math.abs(((PL.x % BLOCK) + BLOCK) % BLOCK - 0) < 8 || Math.abs(((PL.x % BLOCK) + BLOCK) % BLOCK - BLOCK) < 8 ? STREETS_X[((Math.floor((PL.x + BLOCK / 2) / BLOCK) % 10) + 10) % 10] : STREETS_Z[((Math.floor((PL.z + BLOCK / 2) / BLOCK) % 10) + 10) % 10]); }
   $('where').textContent = txt;
 }

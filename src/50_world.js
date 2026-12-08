@@ -151,23 +151,26 @@ function buildBlock(bx, bz) {
   blocks.set(key, B);
   return B;
 }
+// 3, 5, 7 or 9 floors per building; the home house always has 9
+function floorsOf(B, j) { return (B.bx === 0 && B.bz === 0 && j === 0) ? FLOORS : [3, 5, 5, 7, 9, 9, 9][hash2(B.bx * 31 + j * 7, B.bz * 17 + 3) % 7]; }
 function buildBuilding(B, G, x, z, ry, n, j, plan) {
   const L = n * SEC_L, hx = L / 2, hz = SEC_D / 2;
+  const fl = floorsOf(B, j), BH = F1 + FH * fl + 0.6;
   const bg = group(x, 0, z, ry, G);
   const uOff = 19 * (hash2(B.bx * 7 + j, B.bz * 13) % 4);
   const ents = [];
   for (let i = 0; i < n; i++) ents.push(-hx + SEC_L / 2 + i * SEC_L);
   // shell: front with entrance holes, back, gables, roof
   const fh = ents.map(c => [c - 1.25 + hx, c - 0.25 + hx, 0, 2.1]);
-  mesh(quadsGeo(rectMinus(0, L, 0, BLD_H, fh), (u, v) => [u - hx, v, hz], [0, 0, 1], uOff), W_M.front, 0, 0, 0, bg);
-  mesh(quadsGeo([[0, L, 0, BLD_H]], (u, v) => [hx - u, v, -hz], [0, 0, -1], uOff), W_M.back, 0, 0, 0, bg);
-  for (const s of [-1, 1]) mesh(quadsGeo([[-hz, hz, 0, BLD_H]], (u, v) => [s * hx, v, s * u], [s, 0, 0]), W_M.gable, 0, 0, 0, bg);
-  mesh(quadsGeo([[-hx, hx, -hz, hz]], (u, v) => [u, BLD_H, v], [0, 1, 0]), W_M.roof, 0, 0, 0, bg);
-  for (const [a, b, c, d] of [[-hx, hx, hz - 0.25, hz], [-hx, hx, -hz, -hz + 0.25], [-hx, -hx + 0.25, -hz, hz], [hx - 0.25, hx, -hz, hz]]) bnd(a, b, BLD_H, BLD_H + 0.45, c, d, M.concreteWall, bg);
+  mesh(quadsGeo(rectMinus(0, L, 0, BH, fh), (u, v) => [u - hx, v, hz], [0, 0, 1], uOff), W_M.front, 0, 0, 0, bg);
+  mesh(quadsGeo([[0, L, 0, BH]], (u, v) => [hx - u, v, -hz], [0, 0, -1], uOff), W_M.back, 0, 0, 0, bg);
+  for (const s of [-1, 1]) mesh(quadsGeo([[-hz, hz, 0, BH]], (u, v) => [s * hx, v, s * u], [s, 0, 0]), W_M.gable, 0, 0, 0, bg);
+  mesh(quadsGeo([[-hx, hx, -hz, hz]], (u, v) => [u, BH, v], [0, 1, 0]), W_M.roof, 0, 0, 0, bg);
+  for (const [a, b, c, d] of [[-hx, hx, hz - 0.25, hz], [-hx, hx, -hz, -hz + 0.25], [-hx, -hx + 0.25, -hz, hz], [hx - 0.25, hx, -hz, hz]]) bnd(a, b, BH, BH + 0.45, c, d, M.concreteWall, bg);
   // shell colliders sit outside the wall planes so the interior stays free
   const segs = segMinus(-hx, hx, ents.map(c => [c - 1.25, c - 0.25]));
-  for (const [a, b] of segs) col(bg, a, b, 0, BLD_H, hz, hz + 0.3);
-  col(bg, -hx, hx, 0, BLD_H, -hz - 0.3, -hz); col(bg, -hx - 0.3, -hx, 0, BLD_H, -hz, hz); col(bg, hx, hx + 0.3, 0, BLD_H, -hz, hz);
+  for (const [a, b] of segs) col(bg, a, b, 0, BH, hz, hz + 0.3);
+  col(bg, -hx, hx, 0, BH, -hz - 0.3, -hz); col(bg, -hx - 0.3, -hx, 0, BH, -hz, hz); col(bg, hx, hx + 0.3, 0, BH, -hz, hz);
   // front walkway
   mesh(quadsGeo([[-hx - 2, hx + 2, hz, hz + 4]], (u, v) => [u, 0.01, v], [0, 1, 0]), W_M.path, 0, 0, 0, bg, { cast: false });
   const streetX = Math.abs(Math.cos(ry)) > 0.5;
@@ -193,7 +196,7 @@ function buildBuilding(B, G, x, z, ry, n, j, plan) {
     col(bench, -0.8, 0.8, 0, 0.8, -0.22, 0.2);
     const m4 = new THREE.Matrix4().makeTranslation(c - 0.75, 1.05, hz - 0.05);
     doorIM.setMatrixAt(i, m4);
-    const sec = { B, bg, i, p: i + 1, n, street, house, doorIM, m4: m4.clone() };
+    const sec = { B, bg, i, p: i + 1, n, floors: fl, street, house, doorIM, m4: m4.clone() };
     sec.cDoor = col(bg, c - 1.25, c - 0.25, 0, 2.1, hz - 0.1, hz + 0.1, { on: () => ACT.sec !== sec });
     bg.updateWorldMatrix(true, false);
     sec.m = new THREE.Matrix4().copy(bg.matrixWorld).multiply(new THREE.Matrix4().makeTranslation(c, 0, 0));
@@ -204,7 +207,7 @@ function buildBuilding(B, G, x, z, ry, n, j, plan) {
     // two street lamps per section in front
     for (const lx of [-6.5, 6.5]) lamp(B, sg, lx, hz + 8.5);
     // roof machine room
-    bnd(-1.4, 1.4, BLD_H, BLD_H + 2.4, -3.8, -1.2, M.concreteWall, sg);
+    bnd(-1.4, 1.4, BH, BH + 2.4, -3.8, -1.2, M.concreteWall, sg);
   });
   doorIM.instanceMatrix.needsUpdate = true;
 }

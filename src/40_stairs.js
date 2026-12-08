@@ -6,6 +6,10 @@ const TOP = floorY(FLOORS) + CEIL + 0.1;
 const ELEV = { y: floorY(1), at: 1, dest: 1, door: 0, state: 'closed', timer: 0, queue: [], speed: 1.5 };
 const SDOORS = [];   // static apartment doors [k][side]
 let stairLights = [], cabLight = null, entranceDoor = null;
+// lower houses reuse the 9-floor stairwell: everything above their roof is clipped away
+const STAIR_CLIP = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e4);
+let stairCap = null;
+const secFloors = () => (ACT.sec && ACT.sec.floors) || FLOORS;
 
 function flight(G, x0, x1, zS, zE, yS, yE, n, inner) {
   const dz = zE - zS, dy = yE - yS, rise = dy / n;
@@ -102,6 +106,7 @@ function buildStairs() {
       flight(G, -1.5, -0.05, 3.8, 1.0, L, floorY(k + 1), 8, -0.05);
       surf(G, -1.5, -0.05, 1.0, 3.8, floorY(k + 1), L);
       col(G, -0.05, 0.05, y, y + FH, 1.0, 3.8);
+      { const kk = k; col(G, 0.05, 1.5, y, y + FH, 1.0, 1.12, { on: () => secFloors() === kk }); }
     } else {
       col(G, 0.0, 1.5, y, y + FH, 1.0, 1.1);
       bnd(0.0, 1.5, y + 0.9, y + 0.94, 1.03, 1.07, std({ color: 0x4a2a1a, roughness: 0.5 }), G);
@@ -166,7 +171,7 @@ function buildStairs() {
     const bm = std({ map: labelTex(String(k), 64, 64, '#2a2a2a', '#f0f0f0', 'bold 44px sans-serif'), emissive: 0xff8020, emissiveIntensity: 0, roughness: 0.4 });
     const r = (k - 1) % 2, row = Math.floor((k - 1) / 2);
     const b = dyn(mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.015, 14).rotateY(Math.PI / 2).rotateX(Math.PI / 2), bm, -0.035 + r * 0.07, 0.07 + row * 0.11, 0.012, pan, { cast: false }));
-    const kk = k; ELEV['cb' + k] = bm;
+    const kk = k; ELEV['cb' + k] = bm; ELEV['cbm' + k] = b;
     tagIt(b, { label: () => t('stairs.etazh') + kk, act: () => { sfx('click'); elevCall(kk, true); } });
   }
   col(G, -0.9, -0.8, 0, 2.2, -3.4, -1.85, { dy }); col(G, 0.8, 0.9, 0, 2.2, -3.4, -1.85, { dy });
@@ -177,7 +182,25 @@ function buildStairs() {
   // two lights travel with the player: the landing and the half-landing nearest to them
   for (let i = 0; i < 2; i++) { const l = new THREE.PointLight(0xffe6c0, 4.5, 8, 1.5); G.add(l); stairLights.push(l); }
   bakeStatic(G);
+  const clipped = new Map(), shared = new Set(Object.values(M));
+  G.traverse(o => {
+    if (!o.isMesh) return;
+    // shared materials get a clipped copy, the stairwell's own ones (buttons, doors) are clipped in place
+    o.material = [].concat(o.material).map(m => { if (!shared.has(m)) { m.clippingPlanes = [STAIR_CLIP]; return m; } if (!clipped.has(m)) { const c = m.clone(); c.clippingPlanes = [STAIR_CLIP]; clipped.set(m, c); } return clipped.get(m); });
+    if (o.material.length === 1) o.material = o.material[0];
+  });
+  stairCap = dyn(group(0, 0, 0, 0, G));
+  const capM = std({ color: 0xd8d4c8, roughness: 1 });
+  mesh(new THREE.PlaneGeometry(3.0, 6.8).rotateX(Math.PI / 2), capM, 0, 0, 1.8, stairCap, { cast: false });
+  mesh(new THREE.PlaneGeometry(1.8, 1.94).rotateX(Math.PI / 2), capM, 0, 0, -2.57, stairCap, { cast: false });
+  stairCap.visible = false;
   BUILD = null;
+}
+function setStairFloors(n) {
+  STAIR_CLIP.constant = n < FLOORS ? floorY(n + 1) - 0.01 : 1e4;
+  stairCap.visible = n < FLOORS; stairCap.position.y = floorY(n + 1) - 0.015;
+  for (let k = 1; k <= FLOORS; k++) ELEV['cbm' + k].visible = k <= n;
+  ELEV.queue = ELEV.queue.filter(k => k <= n);
 }
 function setStairNumbers(p) {
   for (let k = 1; k <= FLOORS; k++) for (const s of [-1, 1]) {
@@ -189,6 +212,7 @@ function setStairNumbers(p) {
 }
 const aptNumber = (p, k, s) => (p - 1) * FLOORS * 2 + (k - 1) * 2 + (s < 0 ? 1 : 2);
 function elevCall(k, inside) {
+  if (k > secFloors()) return;
   if (!ELEV.queue.includes(k) && !(ELEV.state !== 'moving' && ELEV.at === k && ELEV.state !== 'closing' && ELEV.door > 0.5)) ELEV.queue.push(k);
   if (ELEV.state === 'closing' && ELEV.at === k) ELEV.state = 'opening';
   if (ELEV.state === 'open' && inside) ELEV.timer = Math.min(ELEV.timer, 1.2);

@@ -33,6 +33,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.localClippingEnabled = true;
 document.body.prepend(renderer.domElement);
 RectAreaLightUniformsLib.init();
 const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
