@@ -42,7 +42,8 @@ function joyMove(e) {
 $('useBtn').addEventListener('pointerdown', (e) => { audio(); e.preventDefault(); useHover(); });
 $('jumpBtn').addEventListener('pointerdown', (e) => { audio(); e.preventDefault(); DRIVE.brakeHeld = true; jump(); });
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('jumpBtn').addEventListener(ev, () => { DRIVE.brakeHeld = false; });
-$('ballBtn').addEventListener('pointerdown', (e) => { audio(); e.preventDefault(); throwSnowball(); });
+$('ballBtn').addEventListener('pointerdown', (e) => { audio(); e.preventDefault(); if (DRIVE.car) DRIVE.nitroHeld = true; else throwSnowball(); });
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('ballBtn').addEventListener(ev, () => { DRIVE.nitroHeld = false; });
 function togglePause() { paused = !paused; $('paused').style.display = paused ? 'block' : 'none'; $('bPause').textContent = paused ? 'Дальше' : 'Пауза'; }
 $('bPause').addEventListener('click', togglePause);
 function jump() { if (PL.ground && !paused && !DRIVE.car) { PL.vy = 3.6; PL.ground = false; sfx('jump'); } }

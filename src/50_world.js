@@ -113,13 +113,18 @@ function buildBlock(bx, bz) {
   const B = { key, bx, bz, g: G, cols: [], surfs: [], sections: [], lamps: [], anims: [], porch: [], props: [], cars: [] };
   BUILD = B;
   withSeed(plan.h, () => {
-    // roads on the west and south edges, walkways
-    mesh(quadsGeo([[-ROAD / 2, ROAD / 2, 0, BLOCK]], (u, v) => [u, 0.012, v], [0, 1, 0]), W_M.asphalt, 0, 0, 0, G, { cast: false });
-    mesh(quadsGeo([[ROAD / 2, BLOCK - ROAD / 2, -ROAD / 2, ROAD / 2]], (u, v) => [u, 0.014, v], [0, 1, 0]), W_M.asphalt, 0, 0, 0, G, { cast: false });
-    for (const [x0, x1, z0, z1] of [[ROAD / 2, ROAD / 2 + 0.25, ROAD / 2, BLOCK - ROAD / 2], [ROAD / 2, BLOCK - ROAD / 2, ROAD / 2, ROAD / 2 + 0.25]]) bnd(x0, x1, 0, 0.14, z0, z1, M.grey, G);
+    // roads on the west and south edges; some segments are missing, which turns crossings into T-junctions
+    const rw = roadW(bx, bz), rs = roadS(bx, bz);
+    mesh(quadsGeo([[-ROAD / 2, ROAD / 2, -ROAD / 2, ROAD / 2]], (u, v) => [u, 0.012, v], [0, 1, 0]), W_M.asphalt, 0, 0, 0, G, { cast: false });
+    if (rw) mesh(quadsGeo([[-ROAD / 2, ROAD / 2, ROAD / 2, BLOCK - ROAD / 2]], (u, v) => [u, 0.012, v], [0, 1, 0]), W_M.asphalt, 0, 0, 0, G, { cast: false });
+    if (rs) mesh(quadsGeo([[ROAD / 2, BLOCK - ROAD / 2, -ROAD / 2, ROAD / 2]], (u, v) => [u, 0.014, v], [0, 1, 0]), W_M.asphalt, 0, 0, 0, G, { cast: false });
+    if (rw) bnd(ROAD / 2, ROAD / 2 + 0.25, 0, 0.14, ROAD / 2, BLOCK - ROAD / 2, M.grey, G);
+    if (rs) bnd(ROAD / 2, BLOCK - ROAD / 2, 0, 0.14, ROAD / 2, ROAD / 2 + 0.25, M.grey, G);
     // snow banks along the roads
-    for (let i = 0; i < 16; i++) { const s = sph(1, M.snow, ROAD / 2 + 0.8, -0.55, rr(8, 92), G, { cast: false }); s.scale.set(0.8, 0.8, rr(2, 4)); }
-    for (let i = 0; i < 16; i++) { const s = sph(1, M.snow, rr(8, 92), -0.55, ROAD / 2 + 0.8, G, { cast: false }); s.scale.set(rr(2, 4), 0.8, 0.8); }
+    if (rw) for (let i = 0; i < 16; i++) { const s = sph(1, M.snow, ROAD / 2 + 0.8, -0.55, rr(8, 92), G, { cast: false }); s.scale.set(0.8, 0.8, rr(2, 4)); }
+    if (rs) for (let i = 0; i < 16; i++) { const s = sph(1, M.snow, rr(8, 92), -0.55, ROAD / 2 + 0.8, G, { cast: false }); s.scale.set(rr(2, 4), 0.8, 0.8); }
+    if (!rw) funStrip(B, G, 'z');
+    if (!rs) funStrip(B, G, 'x');
     plan.bld.forEach(([x, z, ry, n], j) => buildBuilding(B, G, x, z, ry, n, j, plan));
     buildYard(B, G, plan);
     // a few parked cars along the walkways
@@ -218,6 +223,71 @@ function car(B, G, x, z, ry) {
   B.cars.push({ id: B.key + ':c' + B.cars.length, x: x + B.bx * BLOCK, z: z + B.bz * BLOCK, ry, color: rnd() * W_M.car.length | 0 });
 }
 // knockable things: world coords, spawned by 55_physics.js
+// road segments: the west one is dropped only on even rows, the south one only where no west one
+// is dropped at its two ends, so every crossing keeps at least three arms
+const evenI = (v) => ((v % 2) + 2) % 2 === 0;
+function roadW(bx, bz) { return !(evenI(bz) && hash2(bx * 3 + 1, bz * 5 + 2) % 3 === 0 && !(bx === 0 && bz === 0)); }
+function roadS(bx, bz) {
+  if (!evenI(bx) || hash2(bx * 7 + 3, bz * 11 + 5) % 3 !== 0 || (bx === 0 && bz === 0)) return true;
+  return !(roadW(bx, bz) && roadW(bx, bz - 1) && roadW(bx + 1, bz) && roadW(bx + 1, bz - 1));
+}
+const rampMat = std({ map: canvasTex(64, 256, (g, w, h) => { g.fillStyle = '#b88a58'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 16) { g.fillStyle = 'rgba(40,25,10,.35)'; g.fillRect(0, y, w, 2); } g.fillStyle = '#f2c018'; g.fillRect(0, h - 26, w, 26); g.fillStyle = '#151515'; for (let x = -26; x < w; x += 26) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + 13, h); g.lineTo(x + 26, h - 26); g.lineTo(x + 13, h - 26); g.fill(); } }), roughness: 0.8 });
+const _rampGeos = new Map();
+function rampGeo(L, w, H) {
+  const k = L + ',' + w + ',' + H; if (_rampGeos.has(k)) return _rampGeos.get(k);
+  const a = -L / 2, b = L / 2 - 0.4, c = L / 2, z0 = -w / 2, z1 = w / 2, pos = [], uv = [];
+  // quads as two triangles, wound counter-clockwise seen from outside
+  const quad = (p0, p1, p2, p3, u) => { pos.push(...p0, ...p1, ...p2, ...p0, ...p2, ...p3); uv.push(...u[0], ...u[1], ...u[2], ...u[0], ...u[2], ...u[3]); };
+  const tri = (p0, p1, p2) => { pos.push(...p0, ...p1, ...p2); uv.push(0, 0.5, 0, 0.5, 0, 0.5); };
+  quad([a, 0, z1], [b, H, z1], [b, H, z0], [a, 0, z0], [[1, 1], [1, 0.1], [0, 0.1], [0, 1]]);
+  quad([b, H, z1], [c, H, z1], [c, H, z0], [b, H, z0], [[1, 0.1], [1, 0], [0, 0], [0, 0.1]]);
+  quad([c, H, z1], [c, 0, z1], [c, 0, z0], [c, H, z0], [[1, 0.5], [1, 0.6], [0, 0.6], [0, 0.5]]);
+  for (const [zz, s] of [[z1, 1], [z0, -1]]) {
+    if (s > 0) { tri([a, 0, zz], [c, 0, zz], [b, H, zz]); quad([b, H, zz], [c, 0, zz], [c, H, zz], [b, H, zz], [[0, .5], [0, .5], [0, .5], [0, .5]]); }
+    else { tri([a, 0, zz], [b, H, zz], [c, 0, zz]); quad([b, H, zz], [c, H, zz], [c, 0, zz], [b, H, zz], [[0, .5], [0, .5], [0, .5], [0, .5]]); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
+  _rampGeos.set(k, g); return g;
+}
+// a wedge ramp in block-local coords: rises along +axis (dir 1) or -axis (dir -1)
+function ramp(B, G, x, z, axis, dir, len, wid, hgt) {
+  const along = axis === 'z';
+  const m = mesh(rampGeo(len, wid, hgt), rampMat, x, 0, z, G); m.rotation.y = along ? (dir > 0 ? -Math.PI / 2 : Math.PI / 2) : (dir > 0 ? 0 : Math.PI);
+  const ang = Math.atan2(hgt, len - 0.4), slen = Math.hypot(len - 0.4, hgt);
+  const wx = B.bx * BLOCK + x, wz = B.bz * BLOCK + z;
+  // physics: a thin slab along the slope plus a block under the top lip
+  B.cols.push({ ramp: { cx: wx + (along ? 0 : -dir * 0.2), cz: wz + (along ? -dir * 0.2 : 0), cy: hgt / 2, h: [along ? wid / 2 : slen / 2, 0.06, along ? slen / 2 : wid / 2], a: ang, axis, dir }, x0: wx - 1, x1: wx + 1, y0: 0, y1: 0, z0: wz - 1, z1: wz + 1 });
+  // walking: a sloped surface and a wall under the high half
+  const a0 = -len / 2, a1 = len / 2 - 0.4;
+  if (along) {
+    const za = z + dir * a0, zb = z + dir * a1;
+    surf(G, x - wid / 2, x + wid / 2, Math.min(za, zb), Math.max(za, zb), dir > 0 ? 0 : hgt, dir > 0 ? hgt : 0, 'z');
+    surf(G, x - wid / 2, x + wid / 2, Math.min(z + dir * a1, z + dir * len / 2), Math.max(z + dir * a1, z + dir * len / 2), hgt);
+    col(G, x - wid / 2, x + wid / 2, 0, hgt * 0.5, Math.min(z, z + dir * len / 2), Math.max(z, z + dir * len / 2));
+  } else {
+    const xa = x + dir * a0, xb = x + dir * a1;
+    surf(G, Math.min(xa, xb), Math.max(xa, xb), z - wid / 2, z + wid / 2, dir > 0 ? 0 : hgt, dir > 0 ? hgt : 0, 'x');
+    surf(G, Math.min(x + dir * a1, x + dir * len / 2), Math.max(x + dir * a1, x + dir * len / 2), z - wid / 2, z + wid / 2, hgt);
+    col(G, Math.min(x, x + dir * len / 2), Math.max(x, x + dir * len / 2), 0, hgt * 0.5, z - wid / 2, z + wid / 2);
+  }
+}
+// a missing road segment becomes a snowy lot with ramps and stuff to smash
+function funStrip(B, G, axis) {
+  const P = (u, v) => axis === 'z' ? [v, u] : [u, v];
+  const snow = mesh(quadsGeo([[-ROAD / 2, ROAD / 2, ROAD / 2, BLOCK - ROAD / 2]], (u, v) => axis === 'z' ? [u, 0.01, v] : [v, 0.01, u], [0, 1, 0]), M.snow, 0, 0, 0, G, { cast: false });
+  snow.receiveShadow = true;
+  const [x1, z1] = P(24, 0), [x2, z2] = P(76, 0);
+  ramp(B, G, x1, z1, axis, 1, 7, 4.2, 1.5);
+  ramp(B, G, x2, z2, axis, -1, 7, 4.2, 1.5);
+  // a pyramid of boxes and a crate wall to fly into
+  const [px, pz] = P(42, 0);
+  for (let r = 0; r < 4; r++) for (let i = 0; i <= 3 - r; i++) { const off = (i - (3 - r) / 2) * 0.62; const [ox, oz] = P(0, off); prop(B, 'box', px + ox, 0.26 + r * 0.51, pz + oz, { ry: 0 }); }
+  const [qx, qz] = P(58, 0);
+  for (let r = 0; r < 3; r++) for (let i = 0; i < 5; i++) { const [ox, oz] = P(0, (i - 2) * 0.66); prop(B, 'crate', qx + ox, 0.31 + r * 0.61, qz + oz, { ry: 0 }); }
+  // cone slalom
+  for (let i = 0; i < 6; i++) { const [cx, cz] = P(12 + i * 1.8, (i % 2 ? 1.6 : -1.6)); prop(B, 'cone', cx, 0.3, cz); }
+  for (let i = 0; i < 6; i++) { const [cx, cz] = P(82 + i * 1.6, (i % 2 ? 1.6 : -1.6)); prop(B, 'cone', cx, 0.3, cz); }
+}
 function prop(B, type, x, y, z, o = {}) { B.props.push(Object.assign({ id: B.key + ':p' + B.props.length, type, x: x + B.bx * BLOCK, y, z: z + B.bz * BLOCK, ry: rnd() * 6.28 }, o)); }
 function buildYard(B, G, plan) {
   const [cx, cz] = plan.yc;

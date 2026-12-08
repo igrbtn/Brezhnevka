@@ -25,6 +25,13 @@ function syncStatics() {
   for (const c of worldCols) if (!c.on) want.add(c);
   for (const [c, b] of PHYS.statics) if (!want.has(c)) { PHYS.world.removeBody(b); PHYS.statics.delete(c); }
   for (const c of want) if (!PHYS.statics.has(c)) {
+    if (c.ramp) {
+      const r = c.ramp, b = new CANNON.Body({ mass: 0, shape: new CANNON.Box(V3(...r.h)), position: V3(r.cx, r.cy, r.cz) });
+      // tilt so the slab rises along the ramp direction
+      if (r.axis === 'z') b.quaternion.setFromEuler(r.dir > 0 ? -r.a : r.a, 0, 0); else b.quaternion.setFromEuler(0, 0, r.dir > 0 ? r.a : -r.a);
+      b.aabbNeedsUpdate = true; b.updateAABB();
+      b.userData = { static: true }; PHYS.world.addBody(b); PHYS.statics.set(c, b); continue;
+    }
     const b = new CANNON.Body({ mass: 0, shape: new CANNON.Box(V3((c.x1 - c.x0) / 2, (c.y1 - c.y0) / 2, (c.z1 - c.z0) / 2)), position: V3((c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2, (c.z0 + c.z1) / 2) });
     b.userData = { static: true };
     PHYS.world.addBody(b); PHYS.statics.set(c, b);

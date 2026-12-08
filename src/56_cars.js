@@ -1,7 +1,7 @@
 // ===== drivable cars: every parked car near the player is a physics body, the driven one gets wheels =====
 const CARS = new Map();
-const DRIVE = { car: null, steer: 0, flipT: 0, brakeHeld: false, camPos: new THREE.Vector3(), spot: null, smokeT: 0 };
-const VOFF = 0.6, HALF = [2.05, 0.55, 0.82], OFF_PARK = -0.05, OFF_DRIVE = 0.2;
+const DRIVE = { car: null, steer: 0, flipT: 0, brakeHeld: false, camPos: new THREE.Vector3(), spot: null, smokeT: 0, nitro: 1, nitroHeld: false, boost: false, smash: 0 };
+const VOFF = 0.6, HALF = [2.05, 0.55, 0.82], OFF_PARK = -0.05, OFF_DRIVE = 0.34;
 const WHEELS = [[1.3, 0.75], [1.3, -0.75], [-1.3, 0.75], [-1.3, -0.75]];   // front two steer, rear two drive
 const ENGINE_SIGN = 1;
 let carMats = null;
@@ -73,10 +73,10 @@ function enterCar(C) {
   DRIVE.spot.intensity = 900;
   PL.yaw = 0; PL.pitch = -0.12;
   DRIVE.camPos.copy(camera.position);
-  $('speed').style.display = 'block'; $('jumpBtn').textContent = 'ТОРМОЗ'; $('useBtn').textContent = 'ВЫЙТИ';
+  $('speed').style.display = 'block'; $('jumpBtn').textContent = 'ТОРМОЗ'; $('useBtn').textContent = 'ВЫЙТИ'; $('ballBtn').textContent = 'НИТРО';
   sfx('door'); setTimeout(() => sfx('thud'), 350);
   noiseBurst(0.8, 120, 1, 0.3, 'lowpass', 60);
-  toast('W/S: газ и тормоз, A/D: руль, пробел: ручник, H: гудок, E: выйти', 4);
+  toast('W/S: газ и тормоз, A/D: руль, Shift: нитро, пробел: ручник, H: гудок, E: выйти', 4);
 }
 function exitCar() {
   const C = DRIVE.car; if (!C) return;
@@ -96,7 +96,7 @@ function exitCar() {
   const f = q.vmult(V3(1, 0, 0));
   tp(spot[0], 0, spot[1], Math.atan2(-f.x, -f.z), 0);
   camera.fov = 70; camera.updateProjectionMatrix();
-  $('speed').style.display = 'none'; $('jumpBtn').textContent = 'ПРЫГ'; $('useBtn').textContent = 'РУКА';
+  $('speed').style.display = 'none'; $('jumpBtn').textContent = 'ПРЫГ'; $('useBtn').textContent = 'РУКА'; $('ballBtn').textContent = 'СНЕЖОК'; DRIVE.nitroHeld = false;
   loopSound('engine', false); loopSound('skid', false);
   sfx('door'); setTimeout(() => sfx('thud'), 300);
 }
@@ -112,7 +112,7 @@ function kickProp(C, o) {
   const P = o.userData.prop, snowy = P.spec.type === 'snow';
   burst(o.position.x, o.position.y + 0.2, o.position.z, snowy ? 40 : 18, snowy ? 'snow' : 'dust', Math.min(1.8, sp / 7));
   if (!snowy && sp > 6) burst(o.position.x, o.position.y + 0.3, o.position.z, 14, 'spark', 0.8);
-  if (C === DRIVE.car) PHYS.shake = Math.min(0.8, PHYS.shake + sp * 0.025);
+  if (C === DRIVE.car) { PHYS.shake = Math.min(0.8, PHYS.shake + sp * 0.025); DRIVE.smash++; }
   noiseBurst(0.18, P.spec.type === 'bin' || P.spec.type === 'cont' ? 700 : 260, 1.4, Math.min(0.6, sp * 0.04), 'bandpass');
 }
 function carImpact(C, e) {
@@ -146,7 +146,9 @@ function updateDriving(dt) {
   DRIVE.steer += (st * maxSteer - DRIVE.steer) * Math.min(1, dt * 7);
   v.setSteeringValue(DRIVE.steer, 0); v.setSteeringValue(DRIVE.steer, 1);
   let force = 0, brake = 0, braking = false;
-  if (thr > 0.05) { if (kmh < -3) { brake = 45; braking = true; } else force = 3400 * thr * Math.max(0, 1 - kmh / 120); }
+  const boost = DRIVE.boost = thr > 0.05 && kmh > -3 && DRIVE.nitro > 0.02 && !!(keys.ShiftLeft || keys.ShiftRight || DRIVE.nitroHeld);
+  DRIVE.nitro = clamp(DRIVE.nitro + (boost ? -0.33 : 0.1) * dt, 0, 1);
+  if (thr > 0.05) { if (kmh < -3) { brake = 45; braking = true; } else force = (boost ? 7600 : 3400) * thr * Math.max(0, 1 - kmh / (boost ? 175 : 120)); }
   else if (thr < -0.05) { if (kmh > 3) { brake = 45; braking = true; } else force = 1800 * thr * Math.max(0, 1 + kmh / 35); }
   else brake = 4;
   for (const i of [2, 3]) v.applyEngineForce(ENGINE_SIGN * force, i);
@@ -202,7 +204,8 @@ function updateCars(dt) {
   const sh = PHYS.shake * PHYS.shake * 0.35;
   camera.position.x += R_(sh); camera.position.y += R_(sh); camera.position.z += R_(sh);
   camera.lookAt(look);
-  camera.fov = 70 + Math.min(22, Math.abs(kmh) * 0.18); camera.updateProjectionMatrix();
+  DRIVE.fovK = (DRIVE.fovK || 0) + ((DRIVE.boost ? 12 : 0) - (DRIVE.fovK || 0)) * Math.min(1, dt * 4);
+  camera.fov = 70 + Math.min(22, Math.abs(kmh) * 0.18) + DRIVE.fovK; camera.updateProjectionMatrix();
   // headlight
   const s = DRIVE.spot; s.position.copy(target).addScaledVector(_fw, 2.2).add(new THREE.Vector3(0, 0.1, 0));
   s.target.position.copy(target).addScaledVector(_fw, 14).add(new THREE.Vector3(0, -1.2, 0));
@@ -222,10 +225,17 @@ function updateCars(dt) {
     const g = 0.45 + Math.random() * 0.15;
     emit(PART.soft, ex.x, ex.y, ex.z, -_fw.x * 1.5 + R_(0.3), 0.4 + Math.random() * 0.4, -_fw.z * 1.5 + R_(0.3), 1.2 + Math.random(), 0.1, g, g, g + 0.05, -0.6, 1.2, 0.8);
   }
+  if (DRIVE.boost) {
+    // nitro flame from the exhaust
+    const ex = target.clone().addScaledVector(_fw, -2.2).add(new THREE.Vector3(0, -0.35, 0)).add(_tmpV.set(0, 0, 0.5).applyQuaternion(_cq));
+    for (let k = 0; k < 6; k++) { const t = Math.random(); emit(PART.add, ex.x + R_(0.05), ex.y + R_(0.05), ex.z + R_(0.05), -_fw.x * (6 + t * 6) + R_(0.6), R_(0.5), -_fw.z * (6 + t * 6) + R_(0.6), 0.12 + t * 0.14, 0.16 + t * 0.1, 0.4 + t * 0.6, 0.55 + t * 0.4, 1, 0, 2, -0.6); }
+    PHYS.shake = Math.max(PHYS.shake, 0.18);
+  }
+  loopSound('nitro', DRIVE.boost, { f: 220, q: 0.8, gain: 0.09 });
   // engine and tyres
   loopSound('engine', true, { osc: 'sawtooth', f: 45, gain: 0.035 });
   const L = AU.loops.engine;
   if (L && AU.ctx) { const gear = Math.abs(kmh) % 32; L.src.frequency.setTargetAtTime(38 + gear * 2.6 + Math.abs(DRIVE.thr) * 18 + Math.abs(kmh) * 0.35, AU.ctx.currentTime, 0.06); }
   loopSound('skid', slip > 0.35 && Math.abs(kmh) > 6, { f: 1300, q: 1.6, gain: 0.06 });
-  $('speed').innerHTML = Math.round(Math.abs(kmh)) + '<small>км/ч</small>';
+  $('speed').innerHTML = Math.round(Math.abs(kmh)) + '<small>км/ч</small><div class="nbar"><i style="width:' + Math.round(DRIVE.nitro * 100) + '%"></i></div>' + (DRIVE.smash ? '<div class="smash">сбито: ' + DRIVE.smash + '</div>' : '');
 }
