@@ -9,6 +9,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#05070c;font-family:sy
 body{touch-action:none;user-select:none;-webkit-user-select:none}
 canvas{display:block;cursor:grab}
 canvas.drag{cursor:grabbing}
+canvas.mirror{transform:scaleX(-1)}
+canvas.inv{filter:invert(1) hue-rotate(180deg)}
 #ui{position:fixed;top:10px;right:10px;display:flex;gap:6px;z-index:5}
 #ui button{font:600 12px/1 system-ui,sans-serif;padding:7px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(15,18,26,.55);color:#ece4d3;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);cursor:pointer}
 #ui button:active{transform:scale(.96)}
@@ -48,6 +50,10 @@ body.touch #speed{bottom:196px;font-size:26px}
 #room{position:fixed;top:46px;right:10px;z-index:5;font:600 12px/1.45 system-ui,sans-serif;color:#ece4d3;background:rgba(15,18,26,.55);padding:6px 10px;border-radius:8px;display:none;cursor:pointer;text-align:right}
 body.net #room{display:block}
 #room i{display:block;font-style:normal;font-weight:600}
+#marks{position:fixed;inset:0;pointer-events:none;z-index:4;overflow:hidden}
+.mk{position:absolute;left:0;top:0;width:0;height:0}
+.mk b{position:absolute;left:-7px;top:-9px;width:0;height:0;border-left:16px solid var(--c);border-top:9px solid transparent;border-bottom:9px solid transparent;filter:drop-shadow(0 0 3px rgba(0,0,0,.8));transform-origin:7px 9px}
+.mk span{position:absolute;left:-80px;top:-40px;width:160px;text-align:center;font:700 12px/1.2 system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000,0 0 6px var(--c);pointer-events:auto;cursor:pointer;white-space:nowrap}
 #emoBar{position:fixed;right:10px;top:50%;transform:translateY(-50%);display:none;flex-direction:column;gap:6px;z-index:6}
 body.net #emoBar{display:flex}
 #emoList{display:flex;flex-direction:column;gap:6px}
@@ -97,6 +103,7 @@ body.touch #emoBar kbd{display:none}
 <button id="ballBtn" class="rbtn" data-i18n="ui.ball"></button>
 <div id="speed"></div>
 <div id="room"></div>
+<div id="marks"></div>
 <div id="emoBar"><button id="emoTog"></button><div id="emoList"></div><button id="pingBtn"></button></div>
 <div id="emoMe"></div>
 <div id="warp"></div>

@@ -1,7 +1,8 @@
 // ===== the far city goes strange: the further from home, the more the world bends, glows and breaks =====
 // weirdness W is 0 around home and grows to 1 about three kilometres out. Everything here is seeded by
 // block coordinates, so friends in one room meet the same anomalies.
-const WEIRD = { w: 0, g: 1, bend: { value: 0 }, fovKick: 0, warpT: 0, gravT: 25, said: 0, zoneSaid: {}, sil: null, art: new Set(), nearZone: null };
+const WEIRD = { w: 0, g: 1, bend: { value: 0 }, fovKick: 0, warpT: 0, gravT: 25, said: 0, zoneSaid: {}, sil: null, art: new Set(), nearZone: null, mirror: false, ride: null, kleinT: 0, drift: null, invT: 0 };
+const mir = () => (WEIRD.mirror ? -1 : 1);
 const weirdAt = (x, z) => clamp((Math.hypot(x, z) - 320) / 2600, 0, 1);
 const ART_KINDS = [
   { k: 'yozh', c: 0x9fe8ff }, { k: 'kisel', c: 0x7dff9a }, { k: 'iskra', c: 0xffe066 }, { k: 'pruzhina', c: 0xff8a3d },
@@ -21,7 +22,7 @@ const BEND_VS = `vec4 mvPosition = vec4( transformed, 1.0 );
   mvPosition = instanceMatrix * mvPosition;
 #endif
 mvPosition = modelViewMatrix * mvPosition;
-{ float bd = max(0.0, length(mvPosition.xz) - 14.0); mvPosition.y += uBend * bd * bd; }
+{ float bd = max(0.0, length(mvPosition.xz) - 30.0); mvPosition.y += uBend * bd * bd; }
 gl_Position = projectionMatrix * mvPosition;`;
 const _bent = new WeakSet();
 function bendMat(m) {
@@ -40,18 +41,21 @@ function bendTree(root) { root.traverse(o => { if (o.material) for (const m of [
 function weirdBlock(B, G) {
   bendTree(G);
   const cx = (B.bx + 0.5) * BLOCK, cz = (B.bz + 0.5) * BLOCK, w = weirdAt(cx, cz);
-  B.zones = [];
+  B.zones = []; B.marks = [];
   if (w < 0.06) return;
   withSeed(hash2(B.bx * 13 + 5, B.bz * 29 + 7), () => {
     const n = Math.min(3, Math.floor(w * 3.2 + rnd()));
     const plan = blockPlan(B.bx, B.bz);
+    const lm = hash2(B.bx * 7 + 3, B.bz * 11 + 1) % 4;
+    if (w > 0.28 && lm === 0) B.marks.push(mobiusAt(B, G, plan.yc[0], plan.yc[1], rnd() * Math.PI));
+    else if (w > 0.42 && lm === 1) B.marks.push(kleinAt(B, G, plan.yc[0], plan.yc[1], rnd() * 6.28));
     const spots = [];
     if (roadW(B.bx, B.bz)) spots.push(() => [0, rr(18, 82)]);
     if (roadS(B.bx, B.bz)) spots.push(() => [rr(18, 82), 0]);
     spots.push(() => [plan.yc[0] + rr(-6, 6), plan.yc[1] + rr(-6, 6)]);
     for (let i = 0; i < n; i++) {
       const [x, z] = pick(spots)();
-      if (B.zones.some(Z => Math.hypot(Z.x - x - B.bx * BLOCK, Z.z - z - B.bz * BLOCK) < 22)) continue;
+      if (B.zones.concat(B.marks).some(Z => Math.hypot(Z.x - x - B.bx * BLOCK, Z.z - z - B.bz * BLOCK) < (Z.big || 22))) continue;
       const types = w > 0.25 ? ['lift', 'whirl', 'shock', 'warp'] : ['lift', 'whirl', 'shock'];
       const type = pick(types), R = rr(5.5, 8.5);
       const Z = { B, type, x: x + B.bx * BLOCK, z: z + B.bz * BLOCK, R, id: B.key + ':z' + i, ph: rnd() * 6.28, zap: 0 };
@@ -66,7 +70,8 @@ function weirdBlock(B, G) {
     }
   });
   // far out the sky holds the same city upside down
-  if (w > 0.55 && Q > 0 && hash2(B.bx, B.bz * 3) % 3 !== 0) {
+  let twins = 0; for (const o of blocks.values()) if (o.twin) twins++;
+  if (w > 0.55 && Q > 0 && !isTouch && twins < 5 && hash2(B.bx, B.bz * 3) % 3 !== 0) {
     const tw = G.clone(true);
     tw.traverse(o => { o.castShadow = false; o.receiveShadow = false; });
     tw.scale.y = -1; tw.position.y = 130 + (hash2(B.bx * 9, B.bz) % 50);
@@ -75,7 +80,7 @@ function weirdBlock(B, G) {
 }
 function zoneVisual(Z, G, x, z) {
   const col = ZONE_COL[Z.type];
-  const bub = new THREE.Mesh(new THREE.SphereGeometry(Z.R, 24, 14), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  const bub = new THREE.Mesh(new THREE.SphereGeometry(Z.R, 24, 14), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false }));
   bub.position.set(x, Z.type === 'lift' ? Z.R * 0.6 : Z.R * 0.35, z); G.add(dyn(bub));
   const ring = new THREE.Mesh(new THREE.RingGeometry(Z.R * 0.92, Z.R, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));
   ring.position.set(x, 0.06, z); G.add(dyn(ring));
@@ -127,6 +132,141 @@ function takeArt(A) {
   toast(t('weird.art_got', { name: t(`art.${A.kind.k}`), n: WEIRD.art.size }), 3.5);
 }
 
+// ---------- landmarks: a Moebius strip road and a Klein bottle ----------
+function paramGeo(nu, nv, f) {
+  const pos = [], uv = [], idx = [], p = new THREE.Vector3();
+  for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { f(i / nu, j / nv, p); pos.push(p.x, p.y, p.z); uv.push(i / nu, j / nv); }
+  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = i * (nv + 1) + j, b = a + nv + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+let _mobTex = null;
+function mobiusTex() {
+  if (_mobTex) return _mobTex;
+  _mobTex = canvasTex(256, 64, (g, w, h) => {
+    g.fillStyle = '#2b2d33'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.06})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+    g.fillStyle = '#d8d2c0'; g.fillRect(0, 3, w, 3); g.fillRect(0, h - 6, w, 3);
+    g.fillStyle = '#f2c94c'; for (let x = 8; x < w; x += 64) g.fillRect(x, h / 2 - 2, 36, 4);
+  });
+  _mobTex.wrapS = THREE.RepeatWrapping; _mobTex.repeat.set(14, 1);
+  return _mobTex;
+}
+// the strip stands like an arch; at its lowest point the twist lies flat, a road you walk across
+function mobiusAt(B, G, x, z, ry) {
+  const R = 8, hw = 2.6;
+  const pt = (u, v, o) => { const r = R + v * hw * Math.cos(u / 2); return o.set(r * Math.cos(u), r * Math.sin(u), v * hw * Math.sin(u / 2)); };
+  const geo = paramGeo(120, 4, (a, b, o) => pt(a * Math.PI * 2, b * 2 - 1, o));
+  const g = group(x, R + 0.12, z, ry, G); dyn(g);
+  const inner = group(0, 0, 0, 0, g); inner.rotation.z = Math.PI / 2;
+  const m = mesh(geo, std({ map: mobiusTex(), roughness: 0.8, side: THREE.DoubleSide, emissive: 0x302048, emissiveIntensity: 0.6 }), 0, 0, 0, inner, { cast: false });
+  const edge = [];
+  for (let i = 0; i <= 240; i++) { const o = pt(i / 240 * Math.PI * 4, 1.02, new THREE.Vector3()); edge.push(o); }
+  inner.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(edge), new THREE.LineBasicMaterial({ color: 0xff6ad5, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
+  // a toy car drives along the middle line and comes back on the other side
+  const ant = group(0, 0, 0, 0, inner);
+  box(1.0, 0.45, 1.9, std({ color: 0xe8c23a, roughness: 0.5 }), 0, 0.32, 0, ant);
+  box(0.9, 0.35, 1.0, std({ color: 0x9ad0ff, emissive: 0x2a4a70, roughness: 0.2 }), 0, 0.7, -0.1, ant);
+  bendTree(g);
+  const K = { B, type: 'mobius', g, R, x: x + B.bx * BLOCK, z: z + B.bz * BLOCK, y: R + 0.12, ry, big: 26, side: null, carSide: null, ph: rnd() * 10 };
+  const T = new THREE.Vector3(), Pv = new THREE.Vector3(), N = new THREE.Vector3(), Mx = new THREE.Matrix4(), c = new THREE.Vector3();
+  B.anims.push((dt, tt) => {
+    const u = ((tt + K.ph) * 0.18) % (Math.PI * 4);
+    T.set(-Math.sin(u), Math.cos(u), 0);
+    Pv.set(Math.cos(u / 2) * Math.cos(u), Math.cos(u / 2) * Math.sin(u), Math.sin(u / 2)).normalize();
+    N.crossVectors(T, Pv).normalize();
+    Mx.makeBasis(Pv, N, T); ant.quaternion.setFromRotationMatrix(Mx);
+    pt(u, 0, c); ant.position.copy(c).addScaledVector(N, 0.05);
+    m.material.emissiveIntensity = 0.5 + Math.sin(tt * 1.3) * 0.2;
+  });
+  return K;
+}
+// classic bottle immersion; the long axis stands up, the neck dives back through the body
+const KLEIN_S = 1.8;
+function kleinPt(u, v, o) {
+  let x, z;
+  const r = 2 * (1 - Math.cos(u) / 2);
+  if (u < Math.PI) { x = 3 * Math.cos(u) * (1 + Math.sin(u)) + r * Math.cos(u) * Math.cos(v); z = -8 * Math.sin(u) - r * Math.sin(u) * Math.cos(v); }
+  else { x = 3 * Math.cos(u) * (1 + Math.sin(u)) + r * Math.cos(v + Math.PI); z = -8 * Math.sin(u); }
+  return o.set(x * KLEIN_S, (z + 10) * KLEIN_S, -r * Math.sin(v) * KLEIN_S);
+}
+const kleinCore = (u, o) => o.set(3 * Math.cos(u) * (1 + Math.sin(u)) * KLEIN_S, (-8 * Math.sin(u) + 10) * KLEIN_S, 0);
+function kleinAt(B, G, x, z, ry) {
+  const geo = paramGeo(96, 28, (a, b, o) => kleinPt(a * Math.PI * 2, b * Math.PI * 2, o));
+  const g = group(x, 0, z, ry, G); dyn(g);
+  const glass = mesh(geo, std({ color: 0x8fd8ff, emissive: 0x1d4a80, emissiveIntensity: 0.8, roughness: 0.08, metalness: 0.4, transparent: true, opacity: 0.33, side: THREE.DoubleSide, depthWrite: false }), 0, 0, 0, g, { cast: false });
+  glass.renderOrder = 3;
+  const wire = new THREE.Mesh(paramGeo(48, 12, (a, b, o) => kleinPt(a * Math.PI * 2, b * Math.PI * 2, o)), new THREE.MeshBasicMaterial({ color: 0x9ff0ff, wireframe: true, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false }));
+  g.add(wire);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.7, 2.2, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x9ff0ff, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const base = kleinCore(Math.PI / 2, new THREE.Vector3());
+  ring.position.set(base.x, 0.07, 0); g.add(ring);
+  bendTree(g);
+  const cs = Math.cos(ry), sn = Math.sin(ry);
+  const K = { B, type: 'klein', g, x: x + B.bx * BLOCK, z: z + B.bz * BLOCK, ry, big: 30, px: x + B.bx * BLOCK + base.x * cs, pz: z + B.bz * BLOCK - base.x * sn, ph: rnd() * 6 };
+  B.anims.push((dt, tt) => {
+    ring.scale.setScalar(1 + (tt * 0.8 % 1) * 0.25); ring.material.opacity = 0.35 + 0.3 * Math.sin(tt * 3);
+    glass.material.emissiveIntensity = 0.7 + 0.25 * Math.sin(tt * 0.9 + K.ph);
+    wire.rotation.y = Math.sin(tt * 0.4) * 0.03;
+  });
+  return K;
+}
+const _kp = new THREE.Vector3(), _kq = new THREE.Vector3();
+function kleinWorld(K, u, o) {
+  kleinCore(u, o);
+  const cs = Math.cos(K.ry), sn = Math.sin(K.ry), lx = o.x, lz = o.z;
+  return o.set(K.x + lx * cs + lz * sn, o.y, K.z - lx * sn + lz * cs);
+}
+function markTick(K, dt, tt) {
+  if (K.type === 'mobius') {
+    // walking (or driving) through the arch turns the world into its mirror image
+    const who = DRIVE.car ? DRIVE.car.b.position : _kp.set(PL.x, PL.y, PL.z);
+    const dx = who.x - K.x, dz = who.z - K.z, cs = Math.cos(K.ry), sn = Math.sin(K.ry);
+    const lx = dx * cs - dz * sn, lz = dx * sn + dz * cs, ly = who.y + 1 - K.y;
+    const side = lz > 0;
+    if (K.side !== null && side !== K.side && Math.hypot(lx, ly) < K.R + 0.5 && Math.abs(lz) < 4) setMirror(!WEIRD.mirror);
+    K.side = side;
+    if (Math.random() < dt * 8) { const a = Math.random() * 6.28; emit(PART.add, K.x + Math.cos(a) * 3, 0.2, K.z + Math.sin(a) * 3, 0, 0.8, 0, 1.6, 0.06, 1, 0.42, 0.84, 0, 0.1); }
+  } else if (K.type === 'klein') {
+    if (Math.random() < dt * 14) { const u = Math.random() * Math.PI * 2; kleinWorld(K, u, _kq); emit(PART.add, _kq.x, _kq.y, _kq.z, R_(0.4), R_(0.4), R_(0.4), 1.4, 0.09, 0.62, 0.94, 1, 0, 0); }
+    if (!WEIRD.ride && !DRIVE.car && !LOC.inSec && tt > WEIRD.kleinT && PL.y < 1.2 && Math.hypot(PL.x - K.px, PL.z - K.pz) < 2.1) {
+      WEIRD.ride = { K, t: 0, dur: 5 };
+      toast(t('weird.klein'), 3); tone(220, 2.5, 0.08, 'sine'); tone(330, 2.5, 0.06, 'triangle', 0.4); noiseBurst(1.2, 600, 1, 0.3, 'bandpass', 2000);
+    }
+  }
+}
+function setMirror(on) {
+  WEIRD.mirror = on;
+  renderer.domElement.classList.toggle('mirror', on);
+  const el = $('warp'); el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+  tone(on ? 660 : 440, 0.5, 0.1, 'triangle'); tone(on ? 440 : 660, 0.6, 0.08, 'triangle', 0.15);
+  toast(t(on ? 'weird.mobius' : 'weird.mobius_back'), 3);
+}
+// the ride through the bottle: up from the bulb, along the neck, out through its own wall
+function rideTick(dt) {
+  const Rd = WEIRD.ride, K = Rd.K;
+  Rd.t += dt;
+  const k = Math.min(1, Rd.t / Rd.dur), e = k * k * (3 - 2 * k);
+  const u = Math.PI / 2 + e * (Math.PI + 0.05);
+  kleinWorld(K, u, _kp); kleinWorld(K, u + 0.05, _kq);
+  PL.x = _kp.x; PL.z = _kp.z; PL.y = _kp.y - EYE; PL.eye = _kp.y; PL.vy = 0;
+  const tx = _kq.x - _kp.x, ty = _kq.y - _kp.y, tz = _kq.z - _kp.z;
+  camera.position.copy(_kp);
+  camera.rotation.set(Math.atan2(ty, Math.hypot(tx, tz)), Math.atan2(-tx, -tz), Math.sin(Rd.t * 2.2) * 0.5);
+  if (Math.random() < dt * 40) emit(PART.add, _kp.x + R_(1.5), _kp.y + R_(1.5), _kp.z + R_(1.5), 0, 0, 0, 0.8, 0.06, 0.62, 0.94, 1, 0, 0);
+  if (k >= 1) {
+    WEIRD.ride = null; WEIRD.kleinT = TT + 14;
+    PL.yaw = Math.atan2(-tx, -tz); PL.pitch = -0.2; PL.vy = 3; PL.ground = false;
+    WEIRD.g = 0.18; PHYS.world.gravity.y = -9.82 * 0.18; WEIRD.gravEnd = TT + 9;
+    const ox = PL.x - K.x, oz = PL.z - K.z, ol = Math.hypot(ox, oz) || 1;
+    WEIRD.drift = { x: ox / ol * 3.2, z: oz / ol * 3.2, t: 6 };
+    WEIRD.invT = 10; renderer.domElement.classList.add('inv');
+    toast(t('weird.klein_out'), 4); noiseBurst(0.8, 300, 1.4, 0.4, 'lowpass'); tone(880, 0.4, 0.1, 'triangle');
+  }
+}
+
 // ---------- the silhouette on the horizon: always the same distance away ----------
 function initWeird() {
   for (const m of [...W_M.car, W_M.carGlass, M.snow, M.rubber, M.chrome]) bendMat(m);
@@ -170,7 +310,10 @@ function updateSilhouette(w, tt) {
 const _wv = new THREE.Vector3(), _base = new THREE.Color(0x161a28), _odd = new THREE.Color(0x2a0f36);
 function weirdUpdate(dt) {
   const w = WEIRD.w = weirdAt(PL.x, PL.z), tt = TT;
-  WEIRD.bend.value = 0.0032 * w * w;
+  if (WEIRD.ride) rideTick(dt);
+  if (WEIRD.drift) { const D = WEIRD.drift; D.t -= dt; const nx = PL.x + D.x * dt, nz = PL.z + D.z * dt; if (!DRIVE.car && !blockedAt(nx, nz, PL.y, PL.x, PL.z)) { PL.x = nx; PL.z = nz; } if (D.t <= 0 || PL.ground) WEIRD.drift = null; }
+  if (WEIRD.invT > 0) { WEIRD.invT -= dt; if (WEIRD.invT <= 0) renderer.domElement.classList.remove('inv'); }
+  WEIRD.bend.value = 0.0026 * w * w;
   scene.fog.color.lerpColors(_base, _odd, w * 0.8);
   scene.fog.density = 0.011 - 0.004 * w;
   SKY.dome.material.uniforms.uW.value = w; SKY.dome.material.uniforms.uT.value = tt;
@@ -190,10 +333,13 @@ function weirdUpdate(dt) {
   WEIRD.warpT = Math.max(0, WEIRD.warpT - dt);
   if (WEIRD.fovKick > 0.05) { WEIRD.fovKick *= Math.exp(-dt * 2.2); if (!DRIVE.car) { camera.fov = 70 + WEIRD.fovKick; camera.updateProjectionMatrix(); } }
   // floating junk in strange blocks
+  let nHov = 0;
   if (w > 0.3) for (const P of PHYS.props.values()) {
-    if (P.spec.thrown || P.netCtl) continue;
+    if (P.spec.thrown || P.netCtl || nHov >= 24) continue;
+    if (Math.abs(P.b.position.x - PL.x) > 45 || Math.abs(P.b.position.z - PL.z) > 45) continue;
     if (P.hov === undefined) { const pw = weirdAt(P.spec.x, P.spec.z); P.hov = pw > 0.3 && strHash(P.spec.id) % 100 < pw * 40; }
     if (!P.hov) continue;
+    nHov++;
     const b = P.b, ty = P.spec.y + 1.3 + Math.sin(tt * 0.8 + strHash(P.spec.id) % 7) * 0.5;
     b.wakeUp(); b.velocity.y += ((ty - b.position.y) * 2.5 - b.velocity.y * 1.2 + 9.82 * WEIRD.g) * dt;
     b.angularVelocity.y = 0.6;
@@ -201,8 +347,9 @@ function weirdUpdate(dt) {
   // anomaly zones around the player
   let near = null, nd = 1e9;
   for (const B of blocks.values()) {
-    if (!B.zones || !B.zones.length) continue;
+    if (!B.zones || (!B.zones.length && !(B.marks && B.marks.length))) continue;
     if (Math.abs((B.bx + 0.5) * BLOCK - PL.x) > 140 || Math.abs((B.bz + 0.5) * BLOCK - PL.z) > 140) continue;
+    if (B.marks) for (const K of B.marks) if (Math.abs(K.x - PL.x) < 90 && Math.abs(K.z - PL.z) < 90) markTick(K, dt, tt);
     for (const Z of B.zones) {
       const d = Math.hypot(Z.x - PL.x, Z.z - PL.z);
       if (d < nd) { nd = d; near = Z; }
@@ -212,7 +359,7 @@ function weirdUpdate(dt) {
   loopSound('anom', !!near && nd < near.R + 18 && !LOC.inSec, { osc: 'triangle', f: near && near.type === 'warp' ? 48 : 66, gain: 0.05, vib: 5 });
 }
 function zoneTick(Z, dt, tt, d) {
-  const col = new THREE.Color(ZONE_COL[Z.type]);
+  const col = Z.col || (Z.col = new THREE.Color(ZONE_COL[Z.type]));
   // particles
   if (Math.random() < dt * 30) {
     const a = Math.random() * 6.28, r = Math.random() * Z.R;

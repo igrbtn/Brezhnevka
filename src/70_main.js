@@ -172,7 +172,7 @@ function step(dt) {
   for (const f of devices) f(dt, TT);
   updateElevator(dt, LOC.inSec ? LOC.lp : null);
   weirdUpdate(dt);
-  if (!DRIVE.car) updatePlayer(dt, indoor);
+  if (!DRIVE.car && !WEIRD.ride) updatePlayer(dt, indoor);
   if (updateBlocks(PL.x, PL.z) || frameN % 30 === 0) syncDynamic(); else if (frameN % 3 === 0) buildPending();
   netUpdate(dt);
   stepPhysics(dt);

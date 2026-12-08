@@ -144,6 +144,7 @@ function updateDriving(dt) {
   if (keys.KeyW || keys.ArrowUp) thr += 1; if (keys.KeyS || keys.ArrowDown) thr -= 1;
   if (keys.KeyA || keys.ArrowLeft) st += 1; if (keys.KeyD || keys.ArrowRight) st -= 1;
   thr -= joy.y; st -= joy.x;
+  st *= mir();
   thr = clamp(thr, -1, 1); st = clamp(st, -1, 1);
   const hand = keys.Space || DRIVE.brakeHeld;
   const maxSteer = 0.58 - Math.min(0.33, Math.abs(kmh) / 250);

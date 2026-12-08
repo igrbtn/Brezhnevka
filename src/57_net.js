@@ -137,9 +137,14 @@ function netAddPlayer(p) {
   const label = netLabel(t(`nick.${p.nick}`), p.color); label.position.y = 2.15; A.g.add(label);
   const P = { id: p.id, nick: p.nick, color: p.color, A, label, pos: new THREE.Vector3(), tgt: new THREE.Vector3(), yaw: 0, tyaw: 0, sec: 0, car: null, init: false, walk: 0, emo: null };
   NET.players.set(p.id, P);
+  // screen marker: where the friend is, how far, tap to go there
+  const mk = document.createElement('div'); mk.className = 'mk'; mk.style.setProperty('--c', p.color);
+  mk.innerHTML = '<b></b><span></span>'; mk.lastChild.addEventListener('click', (e) => { e.stopPropagation(); netGoTo(P); });
+  $('marks').appendChild(mk); P.mk = mk;
   return P;
 }
 function netRemovePlayer(P) {
+  if (P.mk) P.mk.remove();
   if (P.car) netReleaseCar(P.car);
   scene.remove(P.A.g);
   P.A.g.traverse(o => { if (o.isMesh || o.isSprite) { if (o.geometry) o.geometry.dispose(); if (o.material.map && o.isSprite) o.material.map.dispose(); } });
@@ -398,6 +403,45 @@ function netHornAt(pos) {
   tone(415, 0.5, 0.12 * k, 'sawtooth'); tone(520, 0.5, 0.08 * k, 'sawtooth');
 }
 
+// ---------- friend markers ----------
+const _mv = new THREE.Vector3(), _cf = new THREE.Vector3();
+function netAt(P) { const C = P.car && CARS.get(P.car); return C ? C.b.position : P.pos; }
+function netMark(P, mySec) {
+  const el = P.mk;
+  if (!el) return;
+  if (!P.init || paused) { el.style.display = 'none'; return; }
+  const at = netAt(P), d = Math.hypot(at.x - PL.x, at.z - PL.z);
+  const inHouse = !!P.sec && P.sec !== mySec;
+  if (d < 14 && !inHouse) { el.style.display = 'none'; return; }
+  _mv.set(at.x, at.y + 2.4, at.z);
+  camera.getWorldDirection(_cf);
+  const behind = (_mv.x - camera.position.x) * _cf.x + (_mv.y - camera.position.y) * _cf.y + (_mv.z - camera.position.z) * _cf.z < 0;
+  _mv.project(camera);
+  let x = _mv.x, y = _mv.y;
+  if (behind) { x = -x; y = -1; }
+  const m = 0.86, off = behind || Math.abs(x) > m || Math.abs(y) > m;
+  if (off) { const s = m / Math.max(Math.abs(x), Math.abs(y), 1e-3); x *= s; y *= s; }
+  if (WEIRD.mirror) x = -x;
+  el.style.display = '';
+  el.style.transform = `translate(${((x * 0.5 + 0.5) * innerWidth).toFixed(1)}px,${((-y * 0.5 + 0.5) * innerHeight).toFixed(1)}px)`;
+  el.firstChild.style.transform = off ? `rotate(${Math.atan2(-y, x).toFixed(3)}rad)` : 'rotate(1.5708rad)';
+  const txt = t('net.mark', { nick: nickOf(P), d: d < 1000 ? Math.round(d) + ' ' + t('net.m') : (d / 1000).toFixed(1) + ' ' + t('net.km') }) + (inHouse ? ' - ' + t('net.in_house') : '');
+  if (el.lastChild.textContent !== txt) el.lastChild.textContent = txt;
+}
+function netGoTo(P) {
+  if (DRIVE.car) { toast(t('net.tp_car'), 2.5); return; }
+  if (LOC.inSec) { toast(t('net.tp_out'), 2.5); return; }
+  if (P.sec) { toast(t('net.tp_house', { nick: nickOf(P) }), 2.5); return; }
+  const at = netAt(P), a = Math.random() * 6.28;
+  const x = at.x + Math.cos(a) * 2, z = at.z + Math.sin(a) * 2;
+  updateBlocks(x, z, true);
+  tp(x, P.car ? 0 : Math.max(0, at.y), z, Math.atan2(-(at.x - x), -(at.z - z)), 0);
+  syncDynamic();
+  const el = $('warp'); el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+  tone(660, 0.3, 0.08, 'triangle'); tone(990, 0.4, 0.06, 'triangle', 0.1);
+  toast(t('net.tp_to', { nick: nickOf(P) }), 2.5);
+}
+
 // ---------- per frame ----------
 function netUpdate(dt) {
   for (let i = NET.pings.length - 1; i >= 0; i--) {
@@ -412,6 +456,7 @@ function netUpdate(dt) {
   const mySec = secId(ACT.sec), k = 1 - Math.exp(-dt * 10);
   for (const P of NET.players.values()) {
     const g = P.A.g;
+    netMark(P, mySec);
     g.visible = P.init && !P.car && (!P.sec || P.sec === mySec);
     const prev = P.pos.clone();
     P.pos.lerp(P.tgt, k);

@@ -18,7 +18,7 @@ document.addEventListener('pointerlockchange', () => {
 });
 document.addEventListener('mousemove', (e) => {
   if (!locked || paused) return;
-  PL.yaw -= e.movementX * 0.0024; PL.pitch = clamp(PL.pitch - e.movementY * 0.0024, -1.45, 1.45);
+  PL.yaw -= e.movementX * 0.0024 * mir(); PL.pitch = clamp(PL.pitch - e.movementY * 0.0024, -1.45, 1.45);
 });
 cvs.addEventListener('pointerdown', (e) => {
   audio();
@@ -32,7 +32,7 @@ cvs.addEventListener('pointermove', (e) => {
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
   drag.moved += Math.abs(dx) + Math.abs(dy);
   const k = e.pointerType === 'touch' ? 0.0065 : 0.0045;
-  PL.yaw -= dx * k; PL.pitch = clamp(PL.pitch - dy * k, -1.45, 1.45);
+  PL.yaw -= dx * k * mir(); PL.pitch = clamp(PL.pitch - dy * k, -1.45, 1.45);
 });
 const endDrag = (e) => { if (!drag || drag.id !== e.pointerId) return; const tap = drag.moved < 7; drag = null; cvs.classList.remove('drag'); if (tap) useHover(); };
 cvs.addEventListener('pointerup', endDrag); cvs.addEventListener('pointercancel', (e) => { drag = null; cvs.classList.remove('drag'); });
@@ -71,6 +71,7 @@ function updatePlayer(dt, indoor) {
   if (keys.KeyW || keys.ArrowUp) f += 1; if (keys.KeyS || keys.ArrowDown) f -= 1;
   if (keys.KeyA || keys.ArrowLeft) s -= 1; if (keys.KeyD || keys.ArrowRight) s += 1;
   f -= joy.y; s += joy.x;
+  s *= mir();
   const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; }
   if (l > 0.05) PL.moved = true;
   const run = keys.ShiftLeft || keys.ShiftRight || Math.hypot(joy.x, joy.y) > 0.92;
