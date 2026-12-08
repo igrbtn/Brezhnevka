@@ -165,7 +165,7 @@ function buildStairs() {
   for (let k = 1; k <= FLOORS; k++) {
     const bm = std({ map: labelTex(String(k), 64, 64, '#2a2a2a', '#f0f0f0', 'bold 44px sans-serif'), emissive: 0xff8020, emissiveIntensity: 0, roughness: 0.4 });
     const r = (k - 1) % 2, row = Math.floor((k - 1) / 2);
-    const b = dyn(mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.015, 14).rotateX(Math.PI / 2), bm, -0.035 + r * 0.07, 0.07 + row * 0.11, 0.012, pan, { cast: false }));
+    const b = dyn(mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.015, 14).rotateY(Math.PI / 2).rotateX(Math.PI / 2), bm, -0.035 + r * 0.07, 0.07 + row * 0.11, 0.012, pan, { cast: false }));
     const kk = k; ELEV['cb' + k] = bm;
     tagIt(b, { label: () => t('stairs.etazh') + kk, act: () => { sfx('click'); elevCall(kk, true); } });
   }
