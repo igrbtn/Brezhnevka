@@ -106,6 +106,7 @@ function showMenu(on) {
   $('mNew').classList.toggle('hide', !started && !localStorage.getItem(SAVE_KEY));
   $('mQuality').value = QMODE;
   if (on) { saveGame(); for (const k in keys) keys[k] = false; }
+  netUI();
 }
 function startPlay(fresh) {
   audio();
@@ -115,8 +116,8 @@ function startPlay(fresh) {
   } else if (fresh) { if (DRIVE.car) exitCar(); goHome(); }
   showMenu(false); clock.getDelta();
 }
-$('mPlay').addEventListener('click', () => startPlay(false));
-$('mNew').addEventListener('click', () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ } startPlay(true); });
+$('mPlay').addEventListener('click', () => { startPlay(false); netAfterPlay(); });
+$('mNew').addEventListener('click', () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ } startPlay(true); netAfterPlay(); });
 $('mQuality').addEventListener('change', (e) => { setQualityMode(e.target.value); toast(t('ui.q_toast', { q: e.target.selectedOptions[0].textContent }), 2); });
 
 applyQuality();
@@ -171,6 +172,7 @@ function step(dt) {
   updateElevator(dt, LOC.inSec ? LOC.lp : null);
   if (!DRIVE.car) updatePlayer(dt, indoor);
   if (updateBlocks(PL.x, PL.z) || frameN % 30 === 0) syncDynamic(); else if (frameN % 3 === 0) buildPending();
+  netUpdate(dt);
   stepPhysics(dt);
   for (const B of blocks.values()) for (const a of B.anims) a(dt, TT);
   if (APT.group.visible) {
@@ -207,7 +209,7 @@ frame();
 
 // test hooks
 window.__game = {
-  THREE, CANNON, PHYS, CARS, DRIVE, keys, roadW, roadS, enterCar, exitCar, throwSnowball, burst, scene, camera, PL, ACT, ELEV, LOC, APT_DOORS, rooms, blocks, spaces, setRoom, get worldCols() { return worldCols; }, tp, goHome, activate, placeApt, useHover, elevCall,
+  THREE, CANNON, PHYS, CARS, DRIVE, keys, roadW, roadS, enterCar, exitCar, throwSnowball, burst, scene, camera, PL, ACT, ELEV, LOC, APT_DOORS, rooms, blocks, spaces, setRoom, get worldCols() { return worldCols; }, tp, goHome, activate, placeApt, useHover, elevCall, NET, netCreate, netJoin, netLeave, netEmo, netPingHere,
   get hover() { return hover ? hover.label() : null; },
   look(yaw, pitch) { PL.yaw = yaw; PL.pitch = pitch; },
   // deterministic stepping for automated tests (rAF is throttled in hidden tabs)

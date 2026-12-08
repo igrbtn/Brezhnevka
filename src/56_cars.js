@@ -44,6 +44,7 @@ function spawnCar(spec, owner) {
   b.addEventListener('collide', (e) => carImpact(C, e));
   tagIt(V.proxy, { label: () => t('cars.sest_za_rul'), act: () => enterCar(C) });
   CARS.set(spec.id, C); dynCols.push(C.col);
+  netOnCar(C);
   syncCarVisual(C);
   return C;
 }
@@ -65,7 +66,7 @@ function makeVehicle(C) {
 }
 function setDriveShape(C, driving) { C.b.shapeOffsets[0].y = driving ? OFF_DRIVE : OFF_PARK; C.b.updateBoundingRadius(); C.b.aabbNeedsUpdate = true; }
 function enterCar(C) {
-  if (DRIVE.car) return;
+  if (DRIVE.car || !netCanEnter(C)) return;
   if (!C.veh) { C.veh = makeVehicle(C); setDriveShape(C, true); C.veh.addToWorld(PHYS.world); }
   C.parking = false; C.b.allowSleep = false; C.b.wakeUp();
   DRIVE.car = C; C.owner = null;
@@ -155,7 +156,7 @@ function updateDriving(dt) {
   for (let i = 0; i < 4; i++) v.setBrake(brake, i);
   for (const i of [2, 3]) { v.wheelInfos[i].frictionSlip = hand ? 1.0 : 2.2; if (hand) v.setBrake(70, i); }
   for (const t of C.V.tails) t.material = braking || hand || thr < -0.05 ? carMats.tailOn : carMats.tailOff;
-  if (keys.KeyH && !DRIVE.hornT) { DRIVE.hornT = 0.5; tone(415, 0.5, 0.12, 'sawtooth'); tone(520, 0.5, 0.08, 'sawtooth'); }
+  if (keys.KeyH && !DRIVE.hornT) { DRIVE.hornT = 0.5; tone(415, 0.5, 0.12, 'sawtooth'); tone(520, 0.5, 0.08, 'sawtooth'); netSend({ t: 'horn' }); }
   if (DRIVE.hornT) DRIVE.hornT = Math.max(0, DRIVE.hornT - dt);
   DRIVE.thr = thr; DRIVE.hand = hand;
 }
@@ -181,7 +182,7 @@ function updateCars(dt) {
   for (const C of CARS.values()) {
     if (C.b.sleepState !== CANNON.Body.SLEEPING || !C.drawn) { syncCarVisual(C); C.drawn = true; }
     // a car left behind rolls to a stop and loses its wheels again
-    if (C.parking && C.b.velocity.length() < 0.6) { C.veh.removeFromWorld(PHYS.world); C.veh = null; setDriveShape(C, false); C.parking = false; }
+    if (C.parking && C.b.velocity.length() < 0.6) { C.veh.removeFromWorld(PHYS.world); C.veh = null; setDriveShape(C, false); C.parking = false; netParked(C); }
   }
   const C = DRIVE.car; if (!C) return;
   const b = C.b, kmh = C.veh.currentVehicleSpeedKmHour;

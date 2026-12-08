@@ -45,6 +45,28 @@ body.touch #joy,body.touch .rbtn{display:block}
 body.touch #speed{bottom:196px;font-size:26px}
 #speed .nbar{width:120px;height:6px;margin:6px auto 0;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}#speed .nbar i{display:block;height:100%;background:linear-gradient(90deg,#3cf,#fff)}
 #speed .smash{font-size:13px;text-align:center;margin-top:4px;color:#ffd89a}
+#room{position:fixed;top:46px;right:10px;z-index:5;font:600 12px/1.45 system-ui,sans-serif;color:#ece4d3;background:rgba(15,18,26,.55);padding:6px 10px;border-radius:8px;display:none;cursor:pointer;text-align:right}
+body.net #room{display:block}
+#room i{display:block;font-style:normal;font-weight:600}
+#emoBar{position:fixed;right:10px;top:50%;transform:translateY(-50%);display:none;flex-direction:column;gap:6px;z-index:6}
+body.net #emoBar{display:flex}
+#emoList{display:flex;flex-direction:column;gap:6px}
+#emoBar button{width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(15,18,26,.55) center/30px no-repeat;color:#ffe0a8;font:700 9px system-ui;padding:0;position:relative;cursor:pointer;touch-action:none}
+#emoBar kbd{position:absolute;left:-4px;top:-4px;font:600 9px system-ui;background:rgba(0,0,0,.6);border-radius:4px;padding:1px 3px;color:#fff}
+#emoTog{display:none}
+body.touch #emoBar{left:18px;right:auto;top:auto;bottom:146px;transform:none}
+body.touch #emoTog{display:block}
+body.touch #emoList{display:none;position:absolute;left:50px;bottom:48px;flex-direction:row}
+body.touch #emoBar.open #emoList{display:flex}
+body.touch #emoBar kbd{display:none}
+#emoMe{position:fixed;left:50%;top:26%;width:76px;height:76px;margin-left:-38px;background:center/contain no-repeat;pointer-events:none;opacity:0;transform:scale(.6);transition:opacity .25s,transform .25s;z-index:6}
+#emoMe.on{opacity:1;transform:scale(1)}
+#menu .row{display:flex;gap:8px}
+#menu .row.hide{display:none}
+#menu .row input{flex:1;min-width:0;font:700 18px system-ui;letter-spacing:.25em;text-transform:uppercase;text-align:center;padding:9px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.3);color:#ffd89a}
+#menu .row button{width:auto;flex:0 0 auto;margin:0;padding:9px 18px}
+#menu .nst{font-size:12px;opacity:.85;min-height:1.2em;margin:6px 0 0}
+#menu .sep{display:block;opacity:.6;font-size:12px;margin:6px 0}
 #ver{position:fixed;right:8px;bottom:5px;font:10px system-ui;color:rgba(255,255,255,.3);z-index:5;pointer-events:none}
 #err{position:fixed;inset:0;display:none;align-items:center;justify-content:center;color:#ddd;font:14px system-ui;text-align:center;padding:20px}
 @media (max-width:700px){#hint{top:52px;max-width:60vw}#where{top:auto;bottom:150px}}
@@ -60,14 +82,20 @@ body.touch #speed{bottom:196px;font-size:26px}
 <div id="menu"><div class="card">
 <h1 data-i18n="ui.title"></h1><p class="sub" data-i18n="ui.subtitle"></p>
 <button id="mPlay" class="big"></button><button id="mNew" data-i18n="ui.new"></button>
+<button id="mFriend"></button>
+<div id="mCodeRow" class="row"><input id="mCode" maxlength="5" autocomplete="off" spellcheck="false"><button id="mJoin" data-i18n="net.join"></button></div>
+<p id="mNet" class="nst"></p>
 <label class="q"><span data-i18n="ui.quality"></span> <select id="mQuality"><option value="auto" data-i18n="ui.q_auto"></option><option value="0" data-i18n="ui.q_low"></option><option value="1" data-i18n="ui.q_mid"></option><option value="2" data-i18n="ui.q_high"></option></select></label>
-<p class="help dh" data-i18n="ui.help_desktop"></p><p class="help th" data-i18n="ui.help_touch"></p>
+<p class="help dh" data-i18n="ui.help_desktop"></p><p class="help dh" data-i18n="net.help"></p><p class="help th" data-i18n="ui.help_touch"></p>
 </div></div>
 <div id="joy"><div id="knob"></div></div>
 <button id="useBtn" class="rbtn" data-i18n="ui.use"></button>
 <button id="jumpBtn" class="rbtn" data-i18n="ui.jump"></button>
 <button id="ballBtn" class="rbtn" data-i18n="ui.ball"></button>
 <div id="speed"></div>
+<div id="room"></div>
+<div id="emoBar"><button id="emoTog"></button><div id="emoList"></div><button id="pingBtn"></button></div>
+<div id="emoMe"></div>
 <div id="ver"></div>
 <div id="err">Игра не запустилась: браузер не поддерживает WebGL или слишком старый. Попробуй обновить браузер.</div>
 <script>setTimeout(()=>{if(!window.__ok)document.getElementById('err').style.display='flex'},9000)</script>

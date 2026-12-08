@@ -79,6 +79,7 @@ function spawnProp(spec, owner) {
   PHYS.world.addBody(b);
   if (!spec.awake) b.sleep();
   PHYS.props.set(spec.id, P);
+  netOnProp(P);
   return P;
 }
 function removeProp(P) {
@@ -90,6 +91,7 @@ function removeProp(P) {
 }
 let _impactT = 0;
 function onImpact(P, e) {
+  netTouch(P, e.body);
   const v = Math.abs(e.contact.getImpactVelocityAlongNormal());
   if (v < 2.2) return;
   const c = e.contact, pt = c.bi === P.b ? c.bi.position.vadd(c.ri) : c.bj.position.vadd(c.rj);
@@ -121,6 +123,7 @@ function throwSnowball() {
   const P = spawnProp({ id: 'ball' + Math.random(), type: 'snow', r: 0.1, x: p.x, y: p.y, z: p.z, awake: true, thrown: true, life: 6 });
   if (!P) return;
   P.b.velocity.set(d.x * 19, d.y * 19 + 2.5, d.z * 19);
+  netBall(P);
   noiseBurst(0.15, 1200, 1, 0.12, 'bandpass', 500);
 }
 
