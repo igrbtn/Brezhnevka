@@ -67,6 +67,9 @@ body.touch #emoBar kbd{display:none}
 #menu .row button{width:auto;flex:0 0 auto;margin:0;padding:9px 18px}
 #menu .nst{font-size:12px;opacity:.85;min-height:1.2em;margin:6px 0 0}
 #menu .sep{display:block;opacity:.6;font-size:12px;margin:6px 0}
+#warp{position:fixed;inset:0;pointer-events:none;z-index:7;opacity:0;background:radial-gradient(ellipse at center,rgba(255,255,255,.95),rgba(176,96,255,.8) 35%,rgba(20,0,40,.9) 75%)}
+#warp.on{animation:warp 1.4s ease-out}
+@keyframes warp{0%{opacity:1;transform:scale(1.4)}100%{opacity:0;transform:scale(1)}}
 #ver{position:fixed;right:8px;bottom:5px;font:10px system-ui;color:rgba(255,255,255,.3);z-index:5;pointer-events:none}
 #err{position:fixed;inset:0;display:none;align-items:center;justify-content:center;color:#ddd;font:14px system-ui;text-align:center;padding:20px}
 @media (max-width:700px){#hint{top:52px;max-width:60vw}#where{top:auto;bottom:150px}}
@@ -96,6 +99,7 @@ body.touch #emoBar kbd{display:none}
 <div id="room"></div>
 <div id="emoBar"><button id="emoTog"></button><div id="emoList"></div><button id="pingBtn"></button></div>
 <div id="emoMe"></div>
+<div id="warp"></div>
 <div id="ver"></div>
 <div id="err">Игра не запустилась: браузер не поддерживает WebGL или слишком старый. Попробуй обновить браузер.</div>
 <script>setTimeout(()=>{if(!window.__ok)document.getElementById('err').style.display='flex'},9000)</script>

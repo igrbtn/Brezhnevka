@@ -91,7 +91,13 @@ function rectMinus(u0, u1, v0, v1, holes) {
 function quadsGeo(rects, map, n, uOff = 0) {
   const pos = [], nor = [], uvs = [];
   const nv = new THREE.Vector3(...n);
-  for (const [a, b, c, d] of rects) {
+  // big quads are cut into cells of up to 8 m so the far-away bend of the world (58_weird.js) stays smooth
+  const cells = [];
+  for (const [a0, b0, c0, d0] of rects) {
+    const nu = Math.max(1, Math.ceil((b0 - a0) / 8)), nv = Math.max(1, Math.ceil((d0 - c0) / 8));
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) cells.push([a0 + (b0 - a0) * i / nu, a0 + (b0 - a0) * (i + 1) / nu, c0 + (d0 - c0) * j / nv, c0 + (d0 - c0) * (j + 1) / nv]);
+  }
+  for (const [a, b, c, d] of cells) {
     const P = [map(a, c), map(b, c), map(b, d), map(a, d)], U = [[a, c], [b, c], [b, d], [a, d]];
     const e1 = new THREE.Vector3(...P[1]).sub(new THREE.Vector3(...P[0])), e2 = new THREE.Vector3(...P[2]).sub(new THREE.Vector3(...P[0]));
     const flip = e1.cross(e2).dot(nv) < 0;

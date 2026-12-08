@@ -6,6 +6,7 @@ buildStairs();
 buildSky();
 initPhysics();
 initCars();
+initWeird();
 updateBlocks(BLOCK / 2, BLOCK / 2, true);
 
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3();
@@ -170,6 +171,7 @@ function step(dt) {
   updateMovers(dt);
   for (const f of devices) f(dt, TT);
   updateElevator(dt, LOC.inSec ? LOC.lp : null);
+  weirdUpdate(dt);
   if (!DRIVE.car) updatePlayer(dt, indoor);
   if (updateBlocks(PL.x, PL.z) || frameN % 30 === 0) syncDynamic(); else if (frameN % 3 === 0) buildPending();
   netUpdate(dt);
@@ -209,7 +211,7 @@ frame();
 
 // test hooks
 window.__game = {
-  THREE, CANNON, PHYS, CARS, DRIVE, keys, roadW, roadS, enterCar, exitCar, throwSnowball, burst, scene, camera, PL, ACT, ELEV, LOC, APT_DOORS, rooms, blocks, spaces, setRoom, get worldCols() { return worldCols; }, tp, goHome, activate, placeApt, useHover, elevCall, NET, netCreate, netJoin, netLeave, netEmo, netPingHere,
+  THREE, CANNON, PHYS, CARS, DRIVE, keys, roadW, roadS, enterCar, exitCar, throwSnowball, burst, scene, camera, PL, ACT, ELEV, LOC, APT_DOORS, rooms, blocks, spaces, setRoom, get worldCols() { return worldCols; }, tp, goHome, activate, placeApt, useHover, elevCall, WEIRD, weirdAt, warpFrom, NET, netCreate, netJoin, netLeave, netEmo, netPingHere,
   get hover() { return hover ? hover.label() : null; },
   look(yaw, pitch) { PL.yaw = yaw; PL.pitch = pitch; },
   // deterministic stepping for automated tests (rAF is throttled in hidden tabs)

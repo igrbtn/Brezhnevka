@@ -147,6 +147,7 @@ function buildBlock(bx, bz) {
   }
   if (B.porch.length) G.add(new THREE.Points(new THREE.BufferGeometry().setFromPoints(B.porch), W_M.porchGlow));
   bakeStatic(G);
+  weirdBlock(B, G);
   BUILD = null;
   blocks.set(key, B);
   return B;
@@ -378,6 +379,7 @@ function snowman(B, x, z) {
 }
 function disposeBlock(B) {
   scene.remove(B.g);
+  if (B.twin) scene.remove(B.twin);
   B.g.traverse(o => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); });
   blocks.delete(B.key);
 }
@@ -421,9 +423,9 @@ const SKY = {};
 function buildSky() {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(380, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: {},
+    uniforms: { uW: { value: 0 }, uT: { value: 0 } },
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: 'varying vec3 vP; float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); } void main(){ float y = vP.y; vec3 top = vec3(0.012,0.02,0.05); vec3 hor = vec3(0.17,0.12,0.13); vec3 c = mix(hor, top, smoothstep(-0.02, 0.45, y)); vec2 g = floor(vec2(atan(vP.z, vP.x)*300.0, asin(clamp(y,-1.0,1.0))*300.0)); float s = step(0.997, h(g)) * smoothstep(0.1, 0.5, y); c += vec3(s*0.8); gl_FragColor = vec4(c, 1.0); }'
+    fragmentShader: 'uniform float uW; uniform float uT; varying vec3 vP; float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); } void main(){ float y = vP.y; vec3 top = vec3(0.012,0.02,0.05); vec3 hor = mix(vec3(0.17,0.12,0.13), vec3(0.3,0.07,0.32), uW); vec3 c = mix(hor, top, smoothstep(-0.02, 0.45, y)); vec2 g = floor(vec2(atan(vP.z, vP.x)*300.0, asin(clamp(y,-1.0,1.0))*300.0)); float s = step(0.997, h(g)) * smoothstep(0.1, 0.5, y); c += vec3(s*0.8); float au = uW * smoothstep(0.04, 0.3, y) * smoothstep(0.8, 0.3, y) * pow(0.5 + 0.5 * sin(atan(vP.z, vP.x) * 5.0 + y * 12.0 + uT * 0.5), 3.0); c += vec3(0.08, 0.6, 0.4) * au * 0.5 + vec3(0.4, 0.1, 0.5) * au * smoothstep(0.3, 0.6, y) * 0.4; gl_FragColor = vec4(c, 1.0); }'
   }));
   sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky); SKY.dome = sky;
   const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(128, 128, (g) => { const gr = g.createRadialGradient(64, 64, 10, 64, 64, 64); gr.addColorStop(0, 'rgba(255,250,235,1)'); gr.addColorStop(0.32, 'rgba(240,240,230,1)'); gr.addColorStop(0.36, 'rgba(200,210,240,.25)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); g.fillStyle = 'rgba(160,160,150,.35)'; for (const [x, y, r] of [[54, 52, 8], [74, 70, 6], [60, 78, 4]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } }), fog: false, depthWrite: false }));
@@ -440,12 +442,12 @@ function buildSky() {
   const N = isTouch ? 2500 : 6000, pos = new Float32Array(N * 3), rnd3 = new Float32Array(N);
   for (let i = 0; i < N; i++) { pos[i * 3] = Math.random() * 50; pos[i * 3 + 1] = Math.random() * 30; pos[i * 3 + 2] = Math.random() * 50; rnd3[i] = Math.random(); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('r', new THREE.BufferAttribute(rnd3, 1));
-  SKY.snowU = { uT: { value: 0 }, uCam: { value: new THREE.Vector3() }, uInv: { value: new THREE.Matrix4() }, uSec: { value: 0 }, uScale: { value: innerHeight / 2 } };
+  SKY.snowU = { uT: { value: 0 }, uCam: { value: new THREE.Vector3() }, uInv: { value: new THREE.Matrix4() }, uSec: { value: 0 }, uScale: { value: innerHeight / 2 }, uFall: { value: 0 } };
   const sm = new THREE.ShaderMaterial({
     uniforms: SKY.snowU, transparent: true, depthWrite: false,
-    vertexShader: `attribute float r; uniform float uT; uniform vec3 uCam; uniform mat4 uInv; uniform float uSec; uniform float uScale; varying float vA;
+    vertexShader: `attribute float r; uniform float uT; uniform float uFall; uniform vec3 uCam; uniform mat4 uInv; uniform float uSec; uniform float uScale; varying float vA;
       void main(){ vec3 B = vec3(50.0, 30.0, 50.0);
-        vec3 p = position + vec3(sin(uT*0.4 + r*20.0)*1.2 + uT*0.35, -uT*(0.7 + r*0.6), cos(uT*0.3 + r*13.0)*1.0);
+        vec3 p = position + vec3(sin(uT*0.4 + r*20.0)*1.2 + uT*0.35, -uFall*(0.7 + r*0.6), cos(uT*0.3 + r*13.0)*1.0);
         p = mod(p - uCam + B*0.5, B) + uCam - B*0.5;
         vA = 1.0;
         if (uSec > 0.5) { vec3 l = (uInv * vec4(p, 1.0)).xyz; if (abs(l.x) < 9.6 && abs(l.z) < 5.6 && l.y < ${BLD_H.toFixed(1)}) vA = 0.0; }

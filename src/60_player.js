@@ -87,7 +87,7 @@ function updatePlayer(dt, indoor) {
   else {
     if (PL.ground || PL.airFrom == null) PL.airFrom = PL.y;
     const y0 = PL.y;
-    PL.vy -= 9.8 * dt; PL.y += PL.vy * dt; PL.ground = false;
+    PL.vy -= 9.8 * WEIRD.g * dt; PL.y += PL.vy * dt; PL.ground = false;
     // head bump: slabs are about 0.3 m thick under their walkable top
     const ceil = ceilAt(PL.x, PL.z, PL.airFrom);
     if (PL.vy > 0 && PL.y + BODY > ceil - 0.32) { PL.y = ceil - 0.32 - BODY; PL.vy = 0; sfx('thud'); }
