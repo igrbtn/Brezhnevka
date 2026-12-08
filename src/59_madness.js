@@ -365,6 +365,7 @@ function buildMoon() {
 function moonEnter(fromX, fromZ) {
   blackHoleEnd(); tornadoEnd(); bossStop(); meteorEnd(); quakeEnd(true); bigEnd(); monClear(); wpnClear();
   if (!MAD.moon) buildMoon();
+  mhEnter();
   MAD.mode = 'moon'; MAD.from = { x: fromX, z: fromZ };
   MAD.moon.g.visible = true;
   setWorldShown(false);
@@ -390,18 +391,22 @@ function moonTick(dt) {
   f -= joy.y; s += joy.x; s *= mir();
   const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; }
   const sp = PL.ground ? 3.2 : 4.5, sy = Math.sin(PL.yaw), cy = Math.cos(PL.yaw);
-  PL.x += (-sy * f + cy * s) * sp * dt; PL.z += (-cy * f - sy * s) * sp * dt;
-  const lx = PL.x - MOON.x, lz = PL.z - MOON.z, gy = MOON.y + moonH(lx, lz) - Math.max(0, Math.hypot(lx, lz) - MOON.R) * 2;
+  const mx = (-sy * f + cy * s) * sp * dt, mz = (-cy * f - sy * s) * sp * dt;
+  if (!mhBlocked(PL.x + mx, PL.z, PL.y)) PL.x += mx;
+  if (!mhBlocked(PL.x, PL.z + mz, PL.y)) PL.z += mz;
+  const lx = PL.x - MOON.x, lz = PL.z - MOON.z, gy = MOON.y + moonG(lx, lz, PL.y - MOON.y + 0.8);
   // jump() sets exactly 3.6; the Moon makes it a long hop
   if (PL.vy === 3.6) PL.vy = 6.4;
   if (PL.ground && PL.y - gy > 0.4 && PL.vy <= 0) PL.ground = false;
   if (!PL.ground) {
     PL.vy -= 1.62 * dt; PL.y += PL.vy * dt;
+    if (PL.vy > 0 && mhInside(lx, PL.y - MOON.y + 1.8, lz)) PL.vy = 0;
     if (PL.y <= gy && PL.vy <= 0) { if (PL.vy < -3) burst(PL.x, PL.y + 0.1, PL.z, 30, 'dust', 1.5); PL.y = gy; PL.vy = 0; PL.ground = true; }
   } else PL.y = gy;
   PL.eye = PL.y + EYE;
   camera.position.set(PL.x, PL.eye, PL.z); camera.rotation.set(PL.pitch, PL.yaw, 0);
   if (l > 0.1 && PL.ground && Math.random() < dt * 6) burst(PL.x, PL.y + 0.05, PL.z, 3, 'dust', 0.5);
+  mhTick(dt);
   // lunokhod circles the landing site
   const a = TT * 0.12; Mn.lk.position.set(Math.cos(a) * 18, 0, Math.sin(a) * 18); Mn.lk.position.y = moonH(Mn.lk.position.x, Mn.lk.position.z); Mn.lk.rotation.y = -a;
   Mn.beam.material.opacity = 0.2 + 0.08 * Math.sin(TT * 3);
@@ -508,6 +513,7 @@ function beamTick(K, dt) {
 
 // ---------- per frame, called at the end of weirdUpdate ----------
 function madUpdate(dt) {
+  skyTick(dt);
   boomTick(dt);
   wpnTick(dt);
   if (MAD.mode === 'moon') { moonTick(dt); return; }
@@ -541,6 +547,7 @@ function madUpdate(dt) {
   if (!fight && !QUAKE.on && outside && w > 0.35 && QUAKE.t <= 0) { QUAKE.t = 70 + Math.random() * 60; quake(); }
   if (QUAKE.on || QUAKE.cracks.length) quakeTick(dt);
   ruinTick(dt);
+  portalTick(dt);
   // now and then something goes off in the distance
   MAD.boomT = (MAD.boomT || 6) - dt;
   if (!fight && outside && w > 0.5 && MAD.boomT <= 0) {

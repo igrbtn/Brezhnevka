@@ -1,9 +1,31 @@
 // ===== physics (cannon-es): static city colliders, knockable props, snowballs, particles =====
 const PHYS = { world: null, statics: new Map(), props: new Map(), shake: 0, lastSync: null, player: null };
 const V3 = (x, y, z) => new CANNON.Vec3(x, y, z);
+// nearly every body in the city is static or asleep; only the few moving ones (the driven car, the player,
+// kicked props) need pair checks, against everything. Busy moments (a tornado, a quake) fall back to SAP.
+class ActiveBroadphase extends CANNON.SAPBroadphase {
+  collisionPairs(world, p1, p2) {
+    const B = world.bodies, act = this.act || (this.act = []);
+    act.length = 0;
+    for (let i = 0; i < B.length; i++) { const b = B[i]; b.actBp = b.type !== CANNON.Body.STATIC && b.sleepState !== CANNON.Body.SLEEPING; if (b.actBp) act.push(b); }
+    if (act.length > 60) { this.dirty = true; return super.collisionPairs(world, p1, p2); }
+    for (const a of act) {
+      if (a.aabbNeedsUpdate) a.updateAABB();
+      for (let j = 0; j < B.length; j++) {
+        const b = B[j];
+        if (b === a || (b.actBp && b.id < a.id) || !this.needBroadphaseCollision(a, b)) continue;
+        if (b.aabbNeedsUpdate) b.updateAABB();
+        this.intersectionTest(a, b, p1, p2);
+      }
+    }
+  }
+}
 function initPhysics() {
   const w = new CANNON.World({ gravity: V3(0, -9.82, 0) });
-  w.broadphase = new CANNON.SAPBroadphase(w);
+  w.broadphase = new ActiveBroadphase(w);
+  // with ~900 bodies (mostly city statics) the default dense pair matrix costs n^2/2 writes every substep
+  // just to be cleared; the sparse one only stores the pairs that touched
+  w.collisionMatrix = new CANNON.ObjectCollisionMatrix(); w.collisionMatrixPrevious = new CANNON.ObjectCollisionMatrix();
   w.allowSleep = true;
   w.solver.iterations = 8;
   w.defaultContactMaterial.friction = 0.35;

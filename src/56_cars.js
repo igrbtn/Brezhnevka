@@ -7,7 +7,9 @@ const ENGINE_SIGN = 1;
 // special vehicles of the strange zone: same chassis box, their own weight, engine, wheels and look
 const KINDS = {
   tank: { mass: 2600, force: 2.6, vmax: 80, r: 0.42, rest: 0.3, slip: 3.4, stiff: 40, travel: 0.25, wheels: [[1.5, 0.95], [1.5, -0.95], [-1.5, 0.95], [-1.5, -0.95]] },
-  truck: { mass: 1300, force: 1.8, vmax: 140, r: 0.72, rest: 0.55, slip: 2.6, stiff: 22, travel: 0.55, wheels: [[1.45, 1.05], [1.45, -1.05], [-1.45, 1.05], [-1.45, -1.05]] }
+  truck: { mass: 1300, force: 1.8, vmax: 140, r: 0.72, rest: 0.55, slip: 2.6, stiff: 22, travel: 0.55, wheels: [[1.45, 1.05], [1.45, -1.05], [-1.45, 1.05], [-1.45, -1.05]] },
+  // drives like a car, and Space (the brake button) lifts it off: in the air it hovers, steers and banks
+  fly: { mass: 900, force: 1.1, vmax: 130, r: 0.32, rest: 0.32, slip: 2.4, stiff: 34, travel: 0.3, wheels: WHEELS, fly: true }
 };
 let carMats = null;
 function initCars() {
@@ -41,7 +43,7 @@ function carVisual(color, kind) {
 }
 let _kindM = null;
 function kindVisual(color, kind) {
-  if (!_kindM) _kindM = { olive: std({ color: 0x4d5c2c, roughness: 0.8 }), dark: std({ color: 0x2a2f22, roughness: 0.9 }), flame: std({ color: 0xffa020, emissive: 0xff5000, emissiveIntensity: 0.6 }) };
+  if (!_kindM) _kindM = { olive: std({ color: 0x4d5c2c, roughness: 0.8 }), dark: std({ color: 0x2a2f22, roughness: 0.9 }), flame: std({ color: 0xffa020, emissive: 0xff5000, emissiveIntensity: 0.6 }), hover: std({ color: 0x80e8ff, emissive: 0x30c8ff, emissiveIntensity: 2.4 }) };
   const K = KINDS[kind], g = new THREE.Group(), m = W_M.car[color], parts = {};
   if (kind === 'tank') {
     rbox(4.4, 0.7, 2.0, 0.12, _kindM.olive, 0, 0.78, 0, g);
@@ -51,6 +53,12 @@ function kindVisual(color, kind) {
     rbox(1.9, 0.62, 1.5, 0.2, _kindM.olive, 0, 0.31, 0, tur);
     cyl(0.11, 0.13, 2.6, _kindM.dark, 2.15, 0.35, 0, tur, 10).rotation.z = Math.PI / 2;
     box(1.0, 0.06, 0.9, M.snow, -0.2, 0.65, 0, tur, { cast: false });
+  } else if (kind === 'fly') {
+    rbox(4.1, 0.6, 1.62, 0.22, m, 0, 0.66, 0, g);
+    const dome = sph(1, W_M.carGlass, -0.25, 1.0, 0, g, { cast: false }); dome.scale.set(1.3, 0.5, 0.7);
+    for (const s of [-1, 1]) { const w = box(1.4, 0.07, 0.8, m, -0.7, 0.72, s * 1.1, g); w.rotation.y = s * 0.3; }
+    box(0.7, 0.62, 0.07, m, -1.85, 1.15, 0, g);
+    for (const x of [1.25, -1.25]) mesh(new THREE.TorusGeometry(0.5, 0.08, 8, 20).rotateX(Math.PI / 2), _kindM.hover, x, 0.3, 0, g, { cast: false });
   } else {
     rbox(3.9, 0.6, 1.85, 0.12, m, 0, 1.4, 0, g);
     rbox(1.9, 0.6, 1.6, 0.12, m, -0.3, 1.98, 0, g);
@@ -60,7 +68,7 @@ function kindVisual(color, kind) {
     box(0.1, 0.2, 2.0, M.chrome, 2.0, 1.2, 0, g, { cast: false });
   }
   bakeStatic(g);
-  const heads = [], tails = [], hy = kind === 'tank' ? 0.9 : 1.45, hx = kind === 'tank' ? 2.2 : 1.96;
+  const heads = [], tails = [], hy = kind === 'tank' ? 0.9 : kind === 'fly' ? 0.66 : 1.45, hx = kind === 'tank' ? 2.2 : kind === 'fly' ? 2.07 : 1.96;
   for (const s of [-1, 1]) {
     const h = sph(0.1, carMats.headOff, hx, hy, s * 0.6, g, { cast: false }); h.userData.keep = true; heads.push(h);
     const t = box(0.04, 0.1, 0.22, carMats.tailOff, -hx, hy, s * 0.65, g, { cast: false }); t.userData.keep = true; tails.push(t);
@@ -68,6 +76,7 @@ function kindVisual(color, kind) {
   const wheels = K.wheels.map(([x, z]) => {
     const piv = dyn(group(x, K.r, z, 0, g)), spin = dyn(group(0, 0, 0, 0, piv));
     if (kind === 'truck') { cyl(K.r, K.r, 0.5, M.rubber, 0, 0, 0, spin, 16).rotation.x = Math.PI / 2; box(K.r * 1.1, 0.08, 0.52, M.chrome, 0, 0, 0, spin, { cast: false }); }
+    if (kind === 'fly') cyl(K.r, K.r, 0.22, M.rubber, 0, 0, 0, spin, 12).rotation.x = Math.PI / 2;
     return { piv, spin };
   });
   const proxy = mesh(new THREE.BoxGeometry(4.4, 2.2, 2.1), M.dark, 0, 1.1, 0, g); proxy.visible = false;
@@ -165,7 +174,7 @@ function enterCar(C) {
   DRIVE.spot.intensity = 900;
   PL.yaw = 0; PL.pitch = -0.12;
   DRIVE.camPos.copy(camera.position);
-  $('speed').style.display = 'block'; $('jumpBtn').textContent = t('cars.tormoz'); $('useBtn').textContent = t('cars.vyyti'); $('ballBtn').textContent = t(C.spec.kind === 'tank' ? 'cars.fire' : 'cars.nitro');
+  $('speed').style.display = 'block'; $('jumpBtn').textContent = t(C.spec.kind === 'fly' ? 'cars.up' : 'cars.tormoz'); $('useBtn').textContent = t('cars.vyyti'); $('ballBtn').textContent = t(C.spec.kind === 'tank' ? 'cars.fire' : 'cars.nitro');
   sfx('door'); setTimeout(() => sfx('thud'), 350);
   noiseBurst(0.8, 120, 1, 0.3, 'lowpass', 60);
   toast(t(C.spec.kind ? 'cars.kind_' + C.spec.kind : 'cars.w_s_gaz'), 4);
@@ -239,14 +248,14 @@ function updateDriving(dt) {
   thr -= joy.y; st -= joy.x;
   st *= mir();
   thr = clamp(thr, -1, 1); st = clamp(st, -1, 1);
-  const hand = keys.Space || DRIVE.brakeHeld;
+  const K = KINDS[C.spec.kind], fk = K ? K.force : 1, vmax = K ? K.vmax : 120;
+  const hand = (keys.Space || DRIVE.brakeHeld) && !(K && K.fly);
   const maxSteer = 0.58 - Math.min(0.33, Math.abs(kmh) / 250);
   DRIVE.steer += (st * maxSteer - DRIVE.steer) * Math.min(1, dt * 7);
   v.setSteeringValue(DRIVE.steer, 0); v.setSteeringValue(DRIVE.steer, 1);
   let force = 0, brake = 0, braking = false;
   const boost = DRIVE.boost = thr > 0.05 && kmh > -3 && DRIVE.nitro > 0.02 && !!(keys.ShiftLeft || keys.ShiftRight || DRIVE.nitroHeld);
   DRIVE.nitro = clamp(DRIVE.nitro + (boost ? -0.33 : 0.1) * dt, 0, 1);
-  const K = KINDS[C.spec.kind], fk = K ? K.force : 1, vmax = K ? K.vmax : 120;
   if (thr > 0.05) { if (kmh < -3) { brake = 45 * fk; braking = true; } else force = (boost ? 7600 : 3400) * fk * thr * Math.max(0, 1 - kmh / (boost ? vmax * 1.45 : vmax)); }
   else if (thr < -0.05) { if (kmh > 3) { brake = 45 * fk; braking = true; } else force = 1800 * fk * thr * Math.max(0, 1 + kmh / 35); }
   else brake = 4;
@@ -257,6 +266,38 @@ function updateDriving(dt) {
   if (keys.KeyH && !DRIVE.hornT) { DRIVE.hornT = 0.5; tone(415, 0.5, 0.12, 'sawtooth'); tone(520, 0.5, 0.08, 'sawtooth'); netSend({ t: 'horn' }); }
   if (DRIVE.hornT) DRIVE.hornT = Math.max(0, DRIVE.hornT - dt);
   DRIVE.thr = thr; DRIVE.hand = hand;
+  DRIVE.flying = K && K.fly ? flyDrive(C, thr, st, dt) : false;
+}
+// the flying car: gravity cancelled, Space (or the brake button) climbs, back sinks, nothing slowly sinks;
+// in the air the engine pushes along the heading, A/D turn it and the body banks into the turn
+const _fe = new THREE.Euler(0, 0, 0, 'YXZ'), _fq = new THREE.Quaternion();
+function flyDrive(C, thr, st, dt) {
+  const b = C.b, up = keys.Space || DRIVE.brakeHeld;
+  const air = !C.veh.wheelInfos.some(w => w.isInContact);
+  if (!air && !up) { DRIVE.flyYaw = null; return false; }
+  const G = -PHYS.world.gravity.y, want = up ? 9 : thr < -0.05 ? -9 : -1.2;
+  let vy = b.velocity.y + G * dt;
+  vy += (want - vy) * Math.min(1, dt * 2.5);
+  if (b.position.y > 260 && vy > 0) vy = 0;
+  b.velocity.y = vy;
+  if (!air) return true;
+  const q = b.quaternion;
+  if (DRIVE.flyYaw == null) { _fw.set(1, 0, 0).applyQuaternion(_cq.set(q.x, q.y, q.z, q.w)); DRIVE.flyYaw = Math.atan2(-_fw.z, _fw.x); }
+  DRIVE.flyYaw += st * 1.7 * dt;
+  const acc = thr > 0.05 ? thr * (DRIVE.boost ? 42 : 20) : 0, fx = Math.cos(DRIVE.flyYaw), fz = -Math.sin(DRIVE.flyYaw);
+  b.velocity.x += fx * acc * dt; b.velocity.z += fz * acc * dt;
+  const drag = Math.exp(-dt * (thr < -0.05 ? 1.6 : 0.4));
+  b.velocity.x *= drag; b.velocity.z *= drag;
+  _fq.setFromEuler(_fe.set(-st * 0.4, DRIVE.flyYaw, -thr * 0.08));
+  _cq.set(q.x, q.y, q.z, q.w).slerp(_fq, 1 - Math.exp(-dt * 5));
+  q.set(_cq.x, _cq.y, _cq.z, _cq.w); b.angularVelocity.set(0, 0, 0);
+  // blue jets under the two rings
+  const p = b.position;
+  for (const x of [1.25, -1.25]) {
+    const o = _tmpV.set(x, -0.3, 0).applyQuaternion(_cq);
+    emit(PART.add, p.x + o.x + R_(0.2), p.y + o.y, p.z + o.z + R_(0.2), R_(0.6), -4 - Math.random() * 3, R_(0.6), 0.35, 0.22, 0.35, 0.8, 1, 0, 1.6);
+  }
+  return true;
 }
 // the turret follows where the camera looks; F or the ball button fires a shell from the barrel
 const TANK = { cd: 0 }, _tf = new THREE.Vector3(), _tc = new THREE.Vector3();
@@ -383,5 +424,5 @@ function updateCars(dt) {
   const L = AU.loops.engine;
   if (L && AU.ctx) { const gear = Math.abs(kmh) % 32; L.src.frequency.setTargetAtTime(38 + gear * 2.6 + Math.abs(DRIVE.thr) * 18 + Math.abs(kmh) * 0.35, AU.ctx.currentTime, 0.06); }
   loopSound('skid', slip > 0.35 && Math.abs(kmh) > 6, { f: 1300, q: 1.6, gain: 0.06 });
-  $('speed').innerHTML = Math.round(Math.abs(kmh)) + '<small>' + t('cars.kmh') + '</small><div class="nbar"><i style="width:' + Math.round(DRIVE.nitro * 100) + '%"></i></div>' + (DRIVE.smash ? '<div class="smash">' + t('cars.smashed', { n: DRIVE.smash }) + '</div>' : '');
+  $('speed').innerHTML = Math.round(Math.abs(kmh)) + '<small>' + t('cars.kmh') + '</small><div class="nbar"><i style="width:' + Math.round(DRIVE.nitro * 100) + '%"></i></div>' + (DRIVE.flying ? '<div class="smash">' + t('cars.alt', { n: Math.round(b.position.y - groundAt(b.position.x, b.position.z, b.position.y)) }) + '</div>' : '') + (DRIVE.smash ? '<div class="smash">' + t('cars.smashed', { n: DRIVE.smash }) + '</div>' : '');
 }

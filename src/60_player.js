@@ -42,6 +42,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Space') { jump(); e.preventDefault(); }
   if (e.code === 'KeyF' && !e.repeat) wpnPress();
   if (e.code === 'KeyQ' && !e.repeat) wpnSwitch(1);
+  if (/^Digit[1-4]$/.test(e.code) && !e.repeat) wpnSwitch(+e.code[5] - 1 - WPN.i);
   if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; if (e.code === 'KeyF') wpnRelease(); });

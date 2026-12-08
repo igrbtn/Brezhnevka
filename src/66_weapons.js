@@ -2,16 +2,61 @@
 // rockets and the tank shell are plain moving points checked against the ground, walls, monsters and bosses
 const WPN = { i: 0, list: ['snow', 'gun', 'rocket', 'ice'], cd: 0, held: false, rockets: [], gunT: 0, el: null };
 function wpnName() { return t(`wpn.${WPN.list[WPN.i]}`); }
+// the weapon bar: four slots at the bottom, the one in hand lit; a tap (or keys 1-4) takes another
 function wpnHud() {
   if (!WPN.el) {
-    WPN.el = document.createElement('div');
-    WPN.el.style.cssText = 'position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:5;pointer-events:none;font:700 12px system-ui,sans-serif;color:#dfe8ff;text-shadow:0 1px 3px #000;opacity:.85';
-    document.body.appendChild(WPN.el);
+    const el = WPN.el = document.createElement('div');
+    // phones: a column on the right edge, clear of the joystick and the buttons
+    el.style.cssText = isTouch ? 'position:fixed;right:8px;top:38%;transform:translateY(-50%);z-index:5;display:flex;flex-direction:column;align-items:flex-end;gap:5px;font:700 10px system-ui,sans-serif'
+      : 'position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:5;display:flex;gap:6px;font:700 11px system-ui,sans-serif';
+    WPN.list.forEach((w, i) => {
+      const b = document.createElement('div');
+      b.style.cssText = 'padding:6px 9px;border-radius:9px;border:2px solid rgba(200,220,255,.35);background:rgba(15,22,40,.55);color:#dfe8ff;text-shadow:0 1px 2px #000;cursor:pointer;user-select:none;-webkit-user-select:none';
+      b.textContent = (isTouch ? '' : (i + 1) + ' ') + t(`wpn.${w}`);
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); audio(); wpnSwitch(i - WPN.i); });
+      el.appendChild(b);
+    });
+    document.body.appendChild(el);
+    WPN.shown = -1;
   }
-  WPN.el.style.display = DRIVE.car || LOC.inSec ? 'none' : '';
-  const txt = t('wpn.hud', { w: wpnName() });
-  if (WPN.el.innerHTML !== txt) WPN.el.innerHTML = txt;
+  const show = !DRIVE.car && !LOC.inSec && MAD.mode !== 'fall';
+  WPN.el.style.display = show ? 'flex' : 'none';
+  if (WPN.shown !== WPN.i) {
+    WPN.shown = WPN.i;
+    [...WPN.el.children].forEach((b, i) => { const on = i === WPN.i; b.style.borderColor = on ? '#ffd060' : 'rgba(200,220,255,.35)'; b.style.background = on ? 'rgba(120,80,10,.7)' : 'rgba(15,22,40,.55)'; b.style.transform = on ? 'scale(1.12)' : ''; });
+  }
   if (!DRIVE.car && $('ballBtn').textContent !== wpnName()) $('ballBtn').textContent = wpnName();
+}
+// what is in hand, drawn over everything in the lower right corner
+const VM = { g: null, parts: {}, kick: 0, bob: 0 };
+function vmBuild() {
+  scene.add(camera);
+  const g = VM.g = new THREE.Group(); camera.add(g);
+  const mk = (o) => { const m = std(Object.assign({ roughness: 0.6, depthTest: false, depthWrite: false }, o)); return m; };
+  const mitten = mk({ color: 0x9a2a2a, emissive: 0x2a0808 }), snow = mk({ color: 0xffffff, emissive: 0x606a78 }), metal = mk({ color: 0x7a8088, metalness: 0.5, emissive: 0x15181c });
+  const green = mk({ color: 0x3a7a3a, emissive: 0x0c2010 }), red = mk({ color: 0xd02a2a, emissive: 0x401010 }), ice = mk({ color: 0x9ae8ff, emissive: 0x3ab8ff, emissiveIntensity: 1.6 }), blue = mk({ color: 0x3050a0, emissive: 0x0a1430 });
+  const part = (geo, mat, x, y, z, parent) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.renderOrder = 20; m.frustumCulled = false; parent.add(m); return m; };
+  const P = VM.parts;
+  P.snow = new THREE.Group(); P.snow.position.z = -0.15; part(new THREE.BoxGeometry(0.11, 0.08, 0.14), mitten, 0, -0.05, 0, P.snow); part(new THREE.SphereGeometry(0.06, 14, 10), snow, 0, 0.02, -0.02, P.snow);
+  P.gun = new THREE.Group(); part(new THREE.CylinderGeometry(0.035, 0.045, 0.45, 12).rotateX(Math.PI / 2), metal, 0, 0, -0.12, P.gun); part(new THREE.SphereGeometry(0.07, 12, 8), snow, 0, 0.08, 0.02, P.gun); part(new THREE.BoxGeometry(0.05, 0.1, 0.06), mitten, 0, -0.08, 0.06, P.gun);
+  P.rocket = new THREE.Group(); part(new THREE.CylinderGeometry(0.06, 0.06, 0.6, 14).rotateX(Math.PI / 2), green, 0, 0, -0.1, P.rocket); part(new THREE.ConeGeometry(0.05, 0.14, 12).rotateX(-Math.PI / 2), red, 0, 0, -0.45, P.rocket); part(new THREE.BoxGeometry(0.05, 0.1, 0.06), mitten, 0, -0.09, 0.08, P.rocket);
+  P.ice = new THREE.Group(); part(new THREE.CylinderGeometry(0.04, 0.05, 0.38, 12).rotateX(Math.PI / 2), blue, 0, 0, -0.08, P.ice); part(new THREE.OctahedronGeometry(0.07), ice, 0, 0, -0.32, P.ice); part(new THREE.BoxGeometry(0.05, 0.1, 0.06), mitten, 0, -0.08, 0.06, P.ice);
+  for (const k in P) { P[k].visible = false; g.add(P[k]); }
+}
+function vmTick(dt) {
+  if (!VM.g) vmBuild();
+  const show = !DRIVE.car && !LOC.inSec && MAD.mode !== 'fall' && !paused;
+  VM.g.visible = show;
+  if (!show) return;
+  const w = WPN.list[WPN.i];
+  for (const k in VM.parts) VM.parts[k].visible = k === w && !(w === 'snow' && WPN.cd > 0.2);
+  VM.kick *= Math.exp(-dt * 10);
+  const moving = !!(keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD) || Math.hypot(joy.x, joy.y) > 0.1;
+  VM.bob += dt * (moving ? 9 : 2);
+  const a = moving ? 0.012 : 0.004;
+  VM.g.position.set(0.2 * clamp(camera.aspect / 1.6, 0.35, 1) + Math.cos(VM.bob * 0.5) * a, -0.19 + Math.abs(Math.sin(VM.bob * 0.5)) * a, -0.42 + VM.kick);
+  VM.g.rotation.set(VM.kick * 2, 0.04, 0); VM.g.scale.setScalar(0.5);
+  if (w === 'ice' && WPN.held) VM.parts.ice.children[1].rotation.z += dt * 12;
 }
 function wpnSwitch(d = 1) {
   if (DRIVE.car) return;
@@ -25,8 +70,8 @@ function wpnPress() {
   if (DRIVE.car) { if (DRIVE.car.spec.kind === 'tank') tankFire(); return; }
   if (LOC.inSec) { toast(t('physics.snezhki_tolko_na')); return; }
   const w = WPN.list[WPN.i];
-  if (w === 'snow') throwSnowball();
-  else if (w === 'rocket') { if (WPN.cd <= 0) { WPN.cd = 0.7; const d = new THREE.Vector3(); camera.getWorldDirection(d); rocketFire(camera.position.clone().addScaledVector(d, 0.8), d, 42, 1); } }
+  if (w === 'snow') { throwSnowball(); WPN.cd = 0.35; VM.kick = 0.12; }
+  else if (w === 'rocket') { if (WPN.cd <= 0) { WPN.cd = 0.7; const d = new THREE.Vector3(); camera.getWorldDirection(d); rocketFire(camera.position.clone().addScaledVector(d, 0.8), d, 42, 1); VM.kick = 0.2; } }
   else WPN.held = true;
 }
 function wpnRelease() { WPN.held = false; }
@@ -71,9 +116,14 @@ function weaponHit(x, y, z, r, dmg) {
 const _wd = new THREE.Vector3();
 function wpnTick(dt) {
   WPN.cd -= dt;
-  wpnHud();
+  wpnHud(); vmTick(dt);
+  if (!WPN.hint && !DRIVE.car && !LOC.inSec && !MAD.mode) {
+    WPN.hint = true;
+    let seen = false; try { seen = !!localStorage.getItem('brezh.wpnHint'); localStorage.setItem('brezh.wpnHint', '1'); } catch (e) { /* ignore */ }
+    if (!seen) toast(t(isTouch ? 'wpn.hint_touch' : 'wpn.hint'), 6);
+  }
   const w = WPN.list[WPN.i], on = WPN.held && !DRIVE.car && !LOC.inSec && !paused;
-  if (on && w === 'gun') { WPN.gunT -= dt; if (WPN.gunT <= 0) { WPN.gunT = 0.11; gunShot(); } }
+  if (on && w === 'gun') { WPN.gunT -= dt; if (WPN.gunT <= 0) { WPN.gunT = 0.11; gunShot(); VM.kick = 0.05; } }
   // the frost ray: a cold line of sparks, freezes whatever it touches
   loopSound('ice', on && w === 'ice', { f: 2400, q: 3, gain: 0.03 });
   if (on && w === 'ice') {

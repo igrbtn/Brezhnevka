@@ -143,3 +143,48 @@ def test_big_boss_can_be_beaten(game, kind):
       g.sim(240); return [g.BIG.wins - w0, !!g.BIG.b]; }}""")
     assert won == [1, False], won
     assert not game.errors
+
+
+def test_flying_car_takes_off_flies_and_lands(game):
+    r = ev(game, """() => { const g = __game; g.tp(10, 0, 40, 0, 0); g.sim(30);
+      const C = [...g.CARS.values()].find(c => c.spec.kind === 'fly'); g.tp(C.b.position.x + 2, 0, C.b.position.z, 0, 0); g.sim(5); g.enterCar(C); g.sim(20);
+      const b = C.b; g.sim(150, ['Space']); const up = b.position.y; g.sim(120, ['KeyW']); const v = b.velocity.length();
+      g.sim(400, ['KeyS']); const down = b.position.y; g.exitCar(); return [up, v, down]; }""")
+    up, v, down = r
+    assert up > 12 and v > 15 and down < 1.5, r
+    assert not game.errors
+
+
+def test_portal_there_and_back(game):
+    # the home portal (0, 70) throws you far out into the strange zone; the orange one there brings you back
+    far = ev(game, """() => { const g = __game; g.tp(0, 0, 64, Math.PI, 0); g.sim(10);
+      for (let i = 0; i < 60 && Math.hypot(g.PL.x, g.PL.z) < 300; i++) g.sim(5, ['KeyW']); g.sim(60); return Math.hypot(g.PL.x, g.PL.z); }""")
+    assert far > 600, far
+    home = ev(game, """() => { const g = __game, E = g.PORT.exits[0]; g.sim(90); g.PL.yaw = Math.atan2(-(E.x - g.PL.x), -(E.z - g.PL.z));
+      for (let i = 0; i < 120 && Math.hypot(g.PL.x, g.PL.z) > 300; i++) g.sim(5, ['KeyW']); return Math.hypot(g.PL.x, g.PL.z); }""")
+    assert home < 120, home
+    # a car drives through as well and keeps going
+    car = ev(game, f"""() => {{ ({DRIVE})(30, 40, 0, 40); const b = __game.DRIVE.car.b;
+      for (let i = 0; i < 60 && b.position.z < 300; i++) __game.sim(5, ['KeyW']); return [b.position.z, b.velocity.length()]; }}""")
+    assert car[0] > 600 and car[1] > 5, car
+    assert not game.errors
+
+
+def test_moon_houses_fall_and_can_be_climbed(game):
+    r = ev(game, """() => { const g = __game; g.tp(10, 0, 40, 0, 0); g.sim(20); g.moonEnter(10, 40); g.sim(30);
+      const n0 = g.MH.list.length; g.MH.t = 0; g.sim(420); const n1 = g.MH.list.length;
+      const H = g.MH.list.find(h => h.type === 'ramp'); const ax = new g.THREE.Vector3(1, 0, 0).applyQuaternion(H.q), up = ax.y > 0 ? 1 : -1;
+      const dx = ax.x * up, dz = ax.z * up, l = Math.hypot(dx, dz), x = H.p.x - dx / l * (H.h.x + 3), z = H.p.z - dz / l * (H.h.x + 3);
+      g.PL.x = x; g.PL.z = z; g.PL.y = 3000 + g.moonG(x, z, 50); g.PL.ground = true; g.PL.vy = 0; g.PL.yaw = Math.atan2(-dx, -dz);
+      let top = 0; for (let i = 0; i < 30; i++) { g.sim(15, ['KeyW']); top = Math.max(top, g.PL.y - 3000); } return [n0, n1, top, g.MAD.mode]; }""")
+    n0, n1, top, mode = r
+    assert n0 >= 6 and n1 > n0 and top > 4 and mode == 'moon', r
+    assert not game.errors
+
+
+def test_physics_checks_only_moving_bodies(game):
+    ev(game, "() => { __game.tp(10, 0, 40, 0, 0); __game.sim(60); }")
+    # the active-body broadphase keeps its list of moving bodies (class names are minified)
+    assert ev(game, "() => Array.isArray(__game.PHYS.world.broadphase.act)")
+    ms = ev(game, "() => { const t = performance.now(); for (let i = 0; i < 300; i++) __game.PHYS.world.step(1 / 60, 1 / 60, 1); return (performance.now() - t) / 300; }")
+    assert ms < 1.5, ms
