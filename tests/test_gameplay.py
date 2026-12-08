@@ -225,12 +225,13 @@ def test_moon_aliens_and_mothership(game):
 
 def test_moon_alien_base(game):
     r = ev(game, """() => { const g = __game; g.tp(10, 0, 40, 0, 0); g.sim(20); g.moonEnter(10, 40); g.MV.t = 1e9; g.AL.t = 1e9; g.AL.bossT = 1e9; g.MH.t = 1e9; g.sim(10);
-      for (const F of g.MH.falls) F.t = 1e9; const AB = g.AB, C = g.AB.c, core = AB.parts.find(p => p.kind === 'core');
+      for (const F of g.MH.falls) F.t = 1e9; g.AB.spawnT = 1e9; const AB = g.AB, C = g.AB.c, core = AB.parts.find(p => p.kind === 'core');
       // stand 40 m out: the turrets turn and fire, the shield dome is solid
       const a = Math.atan2(C.z, C.x) + 2.2, x = C.x + Math.cos(a) * 40, z = C.z + Math.sin(a) * 40;
       g.tp(x, 3000 + g.moonG(x, z, 400), z, Math.atan2(-(C.x - x), -(C.z - z)), 0); g.AL.bolts.length = 0;
       let fired = 0; for (let i = 0; i < 40 && !fired; i++) { g.sim(10); fired = g.AL.bolts.length; }
       for (const P of AB.parts) P.frozen = 1e9;
+      AB.spawnT = 1e9; for (const L of g.AL.list) L.dead = true, L.deadT = 0; g.sim(2); g.AL.bolts.length = 0; g.MV.pk[0] = g.MV.pk[1] = 0;
       const solid = g.moonG(C.x + 4, C.z, 400) - C.top;
       // a firework at the reactor bursts on the shield and does nothing
       const shoot = (tx, ty, tz) => { const o = g.camera.position, d = new g.THREE.Vector3(tx - o.x, ty - o.y, tz - o.z), L = d.length(); d.y += 1.25 * (L / 42) ** 2; d.normalize(); g.rocketFire(o.clone().addScaledVector(d, 1), d, 42, 1); g.sim(90); };
@@ -250,6 +251,26 @@ def test_moon_alien_base(game):
     assert fired > 0 and solid > 5 and coreHp == 40, str(r)
     assert p0 and shieldUp and down and abs(open_) < 0.01, str(r)
     assert wins == 1 and alive == 0 and not beam and mode == 'moon', str(r)
+    assert not game.errors
+
+
+def test_moon_rocket_home_and_back(game):
+    r = ev(game, """() => { const g = __game; g.tp(10, 0, 40, 0, 0); g.sim(20); g.moonEnter(10, 40); g.MV.t = 1e9; g.AL.t = 1e9; g.AL.bossT = 1e9; g.MH.t = 1e9; g.sim(10);
+      for (const F of g.MH.falls) F.t = 1e9; const P = g.RK.pad, x = P.x - 4.5, z = P.z;
+      // the rocket on its pad is solid; next to it the hatch offers a seat
+      const solid = g.moonG(P.x + 1, P.z, 400) - P.top;
+      g.tp(x, 3000 + g.moonG(x, z, 400), z, 0, 0); g.sim(4); const near = !!g.rkNear();
+      g.rkBoard(); g.sim(390); const st = g.RK.fly.st, alt = g.RK.fly.p.y - 3000 - P.top, boosters = g.RK.fly.M.boosters.length;
+      let k = 0; while (g.RK.fly && k < 6000) { g.sim(10); k += 10; } g.sim(10);
+      const home = [g.MAD.mode, !!g.RK.city, g.PL.y, !!g.rkNear()];
+      // the landed rocket flies back to the Moon, where a new one stands on the pad
+      g.rkBoard(); let m = 0; while (g.MAD.mode !== 'moon' && m < 1500) { g.sim(10); m += 10; }
+      return [solid, near, st, alt, boosters, k, home, g.MAD.mode, !!g.RK.city, !!g.RK.moon, g.PL.y > 2900]; }""")
+    solid, near, st, alt, boosters, k, home, mode, city, moon, up = r
+    assert solid > 20 and near, str(r)
+    assert st == 'up' and alt > 20 and boosters == 4, str(r)
+    assert k < 6000 and home[0] is None and home[1] and home[2] < 30 and home[3], str(r)
+    assert mode == 'moon' and not city and moon and up, str(r)
     assert not game.errors
 
 

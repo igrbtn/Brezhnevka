@@ -39,7 +39,7 @@ function goHome() {
   tp(p.x, p.y, p.z, Math.atan2(-(q.x - p.x), -(q.z - p.z)), -0.05);
   updateBlocks(PL.x, PL.z, true);
 }
-$('bHome').addEventListener('click', () => { if (DRIVE.car) exitCar(); goHome(); toast(t('main.doma')); });
+$('bHome').addEventListener('click', () => { rkCancel(); if (DRIVE.car) exitCar(); goHome(); toast(t('main.doma')); });
 
 // quality: 'auto' starts low on touch devices and drops a level when the frame rate stays low
 const QK = ['ui.q_low', 'ui.q_mid', 'ui.q_high'];
@@ -219,7 +219,7 @@ frame();
 
 // test hooks
 window.__game = {
-  THREE, CANNON, renderer, PHYS, PART, emit, CARS, DRIVE, keys, roadW, roadS, enterCar, exitCar, throwSnowball, burst, scene, camera, PL, ACT, ELEV, LOC, APT_DOORS, rooms, blocks, spaces, setRoom, get worldCols() { return worldCols; }, tp, goHome, activate, placeApt, useHover, elevCall, LOD, buildBlock, disposeBlock, liteGeo, syncDynamic, WEIRD, weirdAt, warpFrom, MAD, explode, blackHole, TOR, tornado, MET, meteorShower, WPN, wpnSwitch, wpnPress, wpnRelease, rocketFire, MON, monSpawn, monClear, BIG, bigStart, bigEnd, KINDS, tankFire, spawnCar, PORT, portalGo, portAll, roadSpot, FLYS, MH, mhAdd, moonG, MV, mvAdd, mvEnter, mvExit, mvFire, mvHop, mvSpawnRobot, AL, alAdd, alUfo, alBossStart, alHit, alBoom, AB, abDamage, abCenter, QUAKE, quake, crackSpot, crackSpawn, isRuin, RUIN, ruinTilt, BOSS, bossStart, PARK, moonEnter, fallStart, dropSpawn, strikeStart, NET, netCreate, netJoin, netLeave, netEmo, netPingHere,
+  THREE, CANNON, renderer, PHYS, PART, emit, CARS, DRIVE, keys, roadW, roadS, enterCar, exitCar, throwSnowball, burst, scene, camera, PL, ACT, ELEV, LOC, APT_DOORS, rooms, blocks, spaces, setRoom, get worldCols() { return worldCols; }, tp, goHome, activate, placeApt, useHover, elevCall, LOD, buildBlock, disposeBlock, liteGeo, syncDynamic, WEIRD, weirdAt, warpFrom, MAD, explode, blackHole, TOR, tornado, MET, meteorShower, WPN, wpnSwitch, wpnPress, wpnRelease, rocketFire, MON, monSpawn, monClear, BIG, bigStart, bigEnd, KINDS, tankFire, spawnCar, PORT, portalGo, portAll, roadSpot, FLYS, MH, mhAdd, moonG, MV, mvAdd, mvEnter, mvExit, mvFire, mvHop, mvSpawnRobot, AL, alAdd, alUfo, alBossStart, alHit, alBoom, AB, abDamage, abCenter, RK, rkNear, rkBoard, QUAKE, quake, crackSpot, crackSpawn, isRuin, RUIN, ruinTilt, BOSS, bossStart, PARK, moonEnter, fallStart, dropSpawn, strikeStart, NET, netCreate, netJoin, netLeave, netEmo, netPingHere,
   get hover() { return hover ? hover.label() : null; },
   look(yaw, pitch) { PL.yaw = yaw; PL.pitch = pitch; },
   // deterministic stepping for automated tests (rAF is throttled in hidden tabs)

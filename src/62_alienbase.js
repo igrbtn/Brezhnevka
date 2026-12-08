@@ -49,8 +49,7 @@ function abCenter() {
 function abG(lx, lz, y0) {
   const C = AB.c; if (!C) return -1e9;
   const d = Math.hypot(lx - C.x, lz - C.z);
-  if (d > C.rs) return -1e9;
-  let g = d < AB_R ? C.top : C.top - (d - AB_R) * 0.35;
+  let g = d > C.rs ? -1e9 : d < AB_R ? C.top : C.top - (d - AB_R) * 0.35;
   for (const S of AB.solids) {
     if (!S.on) continue;
     const h = Math.hypot(lx - S.x, lz - S.z); if (h >= S.r) continue;

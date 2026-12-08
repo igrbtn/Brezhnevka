@@ -73,7 +73,7 @@ function mhSpot(nearPlayer) {
     if (nearPlayer) { const a = Math.random() * 6.28, r = 10 + Math.random() * 30; x = PL.x - MOON.x + Math.cos(a) * r; z = PL.z - MOON.z + Math.sin(a) * r; }
     else { const a = Math.random() * 6.28, r = 30 + Math.random() * 220; x = Math.cos(a) * r; z = Math.sin(a) * r; }
     if (Math.hypot(x, z) < 26 || Math.hypot(x, z) > MOON.R - 15) continue;
-    if (!abFar(x, z)) continue;
+    if (!abFar(x, z) || !rkFar(x, z)) continue;
     const bm = MAD.moon.beam.position;
     if (Math.hypot(x - bm.x, z - bm.z) < 18) continue;
     if (MH.list.concat(MH.falls).some(H => Math.hypot(H.p.x - x, H.p.z - z) < 14)) continue;

@@ -359,7 +359,7 @@ function buildMoon() {
 function moonEnter(fromX, fromZ) {
   blackHoleEnd(); tornadoEnd(); bossStop(); meteorEnd(); quakeEnd(true); bigEnd(); monClear(); wpnClear();
   if (!MAD.moon) buildMoon();
-  abEnter(); mhEnter(); mvSeed();
+  abEnter(); rkMoonEnter(); mhEnter(); mvSeed();
   MAD.mode = 'moon'; MAD.from = { x: fromX, z: fromZ };
   MAD.moon.g.visible = true;
   setWorldShown(false);
@@ -379,6 +379,7 @@ function moonTick(dt) {
   const Mn = MAD.moon;
   setWorldShown(false);
   scene.fog.density = 0; SKY.dome.material.uniforms.uW.value = 0; WEIRD.bend.value = 0;
+  if (RK.fly) { rkTick(dt); return; }
   // in a lunokhod or a tank the car moves and the camera chases it (61_moonveh)
   if (MV.cur) mvDrive(dt); else moonWalk(dt);
   mhTick(dt); mvTick(dt); alTick(dt);
@@ -515,6 +516,7 @@ function madUpdate(dt) {
   wpnTick(dt);
   if (MAD.mode === 'moon') { moonTick(dt); return; }
   if (MAD.mode === 'fall') { fallTick(dt); return; }
+  if (MAD.mode === 'rocket') { rkTick(dt); return; }
   // a saved game from the Moon or mid-fall comes back as a fall
   if (PL.y > 600 && !LOC.inSec) { fallStart(PL.x, PL.z); return; }
   const w = WEIRD.w;

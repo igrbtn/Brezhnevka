@@ -19,7 +19,7 @@ function wpnHud() {
     document.body.appendChild(el);
     WPN.shown = -1;
   }
-  const show = !DRIVE.car && !MV.cur && !LOC.inSec && MAD.mode !== 'fall';
+  const show = !DRIVE.car && !MV.cur && !LOC.inSec && MAD.mode !== 'fall' && !RK.fly;
   WPN.el.style.display = show ? 'flex' : 'none';
   if (WPN.shown !== WPN.i) {
     WPN.shown = WPN.i;
@@ -45,7 +45,7 @@ function vmBuild() {
 }
 function vmTick(dt) {
   if (!VM.g) vmBuild();
-  const show = !DRIVE.car && !MV.cur && !LOC.inSec && MAD.mode !== 'fall' && !paused;
+  const show = !DRIVE.car && !MV.cur && !LOC.inSec && MAD.mode !== 'fall' && !RK.fly && !paused;
   VM.g.visible = show;
   if (!show) return;
   const w = WPN.list[WPN.i];
