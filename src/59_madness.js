@@ -311,7 +311,7 @@ function fallTick(dt) {
   const F = MAD.fall; F.t += dt;
   const alt = PL.y;
   // thin air up high: no fog, the city opens up below
-  scene.fog.density = 0.011 * clamp(1 - alt / 260, 0.02, 1);
+  scene.fog.density = LOD.fog * clamp(1 - alt / 600, 0.05, 1);
   WEIRD.bend.value = 0;
   // steering, pulled toward a street crossing near the end
   let f = 0, s = 0;
@@ -355,7 +355,7 @@ function fallEnd(g) {
   if (MAD.clouds) MAD.clouds.visible = false;
   $('fire').style.opacity = 0;
   loopSound('fall', false);
-  camera.far = 420; camera.updateProjectionMatrix();
+  camera.far = LOD.R * BLOCK + 160; camera.updateProjectionMatrix();
   burst(PL.x, 0.2, PL.z, 50, 'snow', 1.6); sfx('thud');
   toast(t('mad.landed'), 2.5);
   syncDynamic();

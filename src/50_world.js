@@ -407,10 +407,16 @@ function updateBlocks(px, pz, force) {
   if (key === curBlock && !force) return false;
   curBlock = key;
   const need = new Set();
-  for (let dx = -worldR; dx <= worldR; dx++) for (let dz = -worldR; dz <= worldR; dz++) need.add((bx + dx) + ',' + (bz + dz));
+  // the outer ring of full blocks only in front of the camera (51_lod.js builds and drops the rest as the view turns)
+  for (let dx = -worldR; dx <= worldR; dx++) for (let dz = -worldR; dz <= worldR; dz++) {
+    const k = (bx + dx) + ',' + (bz + dz);
+    if (Math.max(Math.abs(dx), Math.abs(dz)) >= 2 && !blocks.has(k) && !frontOf((bx + dx + 0.5) * BLOCK, (bz + dz + 0.5) * BLOCK, -0.35)) continue;
+    need.add(k);
+  }
   for (const B of [...blocks.values()]) if (!need.has(B.key) && !(ACT.sec && ACT.sec.B === B)) disposeBlock(B);
   // nearest blocks first, the rest one per frame (see pendingBlocks)
   const order = [...need].filter(k => !blocks.has(k)).map(k => k.split(',').map(Number)).sort((a, b) => Math.hypot(a[0] - bx, a[1] - bz) - Math.hypot(b[0] - bx, b[1] - bz));
+  pendingBlocks.length = 0;
   for (const [x, z] of order) { if (Math.max(Math.abs(x - bx), Math.abs(z - bz)) <= 1) buildBlock(x, z); else pendingBlocks.push([x, z]); }
   refreshWorldCols(bx, bz);
   return true;

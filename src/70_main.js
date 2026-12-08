@@ -53,6 +53,7 @@ function applyQuality() {
   if (cl.shadow.map) { cl.shadow.map.dispose(); cl.shadow.map = null; }
   scene.traverse(o => { if (o.material && !Array.isArray(o.material)) o.material.needsUpdate = true; });
   worldR = Q === 0 ? 1 : 2;
+  lodApply();
 }
 function setQualityMode(m) {
   QMODE = m; localStorage.setItem('brezh.q', m);
@@ -174,6 +175,7 @@ function step(dt) {
   weirdUpdate(dt);
   if (!DRIVE.car && !WEIRD.ride && !MAD.mode) updatePlayer(dt, indoor);
   if (updateBlocks(PL.x, PL.z) || frameN % 30 === 0) syncDynamic(); else if (frameN % 3 === 0) buildPending();
+  lodTick(dt);
   netUpdate(dt);
   stepPhysics(dt);
   for (const B of blocks.values()) for (const a of B.anims) a(dt, TT);
@@ -211,7 +213,7 @@ frame();
 
 // test hooks
 window.__game = {
-  THREE, CANNON, PHYS, CARS, DRIVE, keys, roadW, roadS, enterCar, exitCar, throwSnowball, burst, scene, camera, PL, ACT, ELEV, LOC, APT_DOORS, rooms, blocks, spaces, setRoom, get worldCols() { return worldCols; }, tp, goHome, activate, placeApt, useHover, elevCall, WEIRD, weirdAt, warpFrom, MAD, explode, moonEnter, fallStart, dropSpawn, strikeStart, NET, netCreate, netJoin, netLeave, netEmo, netPingHere,
+  THREE, CANNON, PHYS, CARS, DRIVE, keys, roadW, roadS, enterCar, exitCar, throwSnowball, burst, scene, camera, PL, ACT, ELEV, LOC, APT_DOORS, rooms, blocks, spaces, setRoom, get worldCols() { return worldCols; }, tp, goHome, activate, placeApt, useHover, elevCall, LOD, WEIRD, weirdAt, warpFrom, MAD, explode, moonEnter, fallStart, dropSpawn, strikeStart, NET, netCreate, netJoin, netLeave, netEmo, netPingHere,
   get hover() { return hover ? hover.label() : null; },
   look(yaw, pitch) { PL.yaw = yaw; PL.pitch = pitch; },
   // deterministic stepping for automated tests (rAF is throttled in hidden tabs)

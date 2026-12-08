@@ -22,7 +22,7 @@ const BEND_VS = `vec4 mvPosition = vec4( transformed, 1.0 );
   mvPosition = instanceMatrix * mvPosition;
 #endif
 mvPosition = modelViewMatrix * mvPosition;
-{ float bd = max(0.0, length(mvPosition.xz) - 30.0); mvPosition.y += uBend * bd * bd; }
+{ float bd = max(0.0, length(mvPosition.xz) - 30.0); mvPosition.y += uBend * bd * bd / (1.0 + bd / 150.0); }
 gl_Position = projectionMatrix * mvPosition;`;
 const _bent = new WeakSet();
 function bendMat(m) {
@@ -364,15 +364,16 @@ function updateSilhouette(w, tt) {
 }
 
 // ---------- per frame ----------
-const _wv = new THREE.Vector3(), _base = new THREE.Color(0x161a28), _odd = new THREE.Color(0x2a0f36);
+// fog takes the colour of the sky at the horizon (50_world.js buildSky), so the far city fades into the sky
+const _wv = new THREE.Vector3(), _base = new THREE.Color().setRGB(0.17, 0.12, 0.13, THREE.SRGBColorSpace), _odd = new THREE.Color().setRGB(0.3, 0.07, 0.32, THREE.SRGBColorSpace);
 function weirdUpdate(dt) {
   const w = WEIRD.w = weirdAt(PL.x, PL.z), tt = TT;
   if (WEIRD.ride) rideTick(dt);
   if (WEIRD.drift) { const D = WEIRD.drift; D.t -= dt; const nx = PL.x + D.x * dt, nz = PL.z + D.z * dt; if (!DRIVE.car && !blockedAt(nx, nz, PL.y, PL.x, PL.z)) { PL.x = nx; PL.z = nz; } if (D.t <= 0 || PL.ground) WEIRD.drift = null; }
   if (WEIRD.invT > 0) { WEIRD.invT -= dt; if (WEIRD.invT <= 0) renderer.domElement.classList.remove('inv'); }
   WEIRD.bend.value = 0.0026 * w * w;
-  scene.fog.color.lerpColors(_base, _odd, w * 0.8);
-  scene.fog.density = 0.011 - 0.004 * w;
+  scene.fog.color.lerpColors(_base, _odd, w);
+  scene.fog.density = LOD.fog * (1 + 0.5 * w);
   SKY.dome.material.uniforms.uW.value = w; SKY.dome.material.uniforms.uT.value = tt;
   // snow slows down, stops and then falls upward
   const up = clamp((w - 0.55) / 0.25, 0, 1);
