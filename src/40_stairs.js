@@ -115,7 +115,10 @@ function buildStairs() {
     SDOORS[k] = {};
     for (const s of [-1, 1]) {
       const dg = dyn(group(s * 1.5, y, 0.55, 0, G));
-      box(0.05, 2.03, 0.78, M.padded, s * 0.03, 1.015, 0, dg);
+      box(0.05, 2.03, 0.82, M.padded, s * 0.03, 1.015, 0, dg);
+      // casing on the landing side hides the cut edge of the wall hole
+      for (const zz of [-0.44, 0.44]) box(0.016, 2.12, 0.08, M.doorPaint, -s * 0.008, 1.06, zz, dg, { cast: false });
+      box(0.016, 0.07, 0.96, M.doorPaint, -s * 0.008, 2.085, 0, dg, { cast: false });
       box(0.06, 0.02, 0.12, M.brass, -s * 0.0, 1.0, -0.3, dg, { cast: false });
       cyl(0.009, 0.009, 0.07, M.brass, 0, 1.55, 0, dg, 8).rotation.z = Math.PI / 2;
       const plate = document.createElement('canvas'); plate.width = 128; plate.height = 64;

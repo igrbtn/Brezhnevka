@@ -1,0 +1,11 @@
+{
+  "name": "brezhnevka",
+  "private": true,
+  "description": "Build-time dependencies: libraries are bundled into dist/index.html so the game runs offline",
+  "license": "MIT",
+  "devDependencies": {
+    "cannon-es": "0.20.0",
+    "esbuild": "0.28.2",
+    "three": "0.170.0"
+  }
+}

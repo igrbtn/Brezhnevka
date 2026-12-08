@@ -1,30 +1,49 @@
 #!/usr/bin/env python3
-"""Concatenate src/*.js into src/template.html -> dist/index.html (single file, opens from file://)."""
+"""Concatenate src/NN_*.js, bundle with three and cannon-es via esbuild, inline into src/template.html.
+
+Output dist/index.html is a single self-contained file: it opens from file://, from Telegram and offline.
+Needs `npm install` once (pinned versions in package.json).
+"""
 import pathlib
 import re
+import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent
 SRC = ROOT / "src"
 BANNED = chr(0x2014)
+ESBUILD = ROOT / "node_modules" / ".bin" / "esbuild"
 
 
-def build() -> pathlib.Path:
+def build(minify: bool = True) -> pathlib.Path:
     version = (ROOT / "VERSION").read_text().strip()
     parts = sorted(p for p in SRC.glob("*.js") if re.match(r"\d\d_", p.name))
     code = "\n".join(f"// ---- {p.name} ----\n{p.read_text()}" for p in parts)
+    code = code.replace("__VERSION__", version)
+    entry = ROOT / "dist" / ".entry.js"
+    entry.parent.mkdir(exist_ok=True)
+    entry.write_text(code)
+    if not ESBUILD.exists():
+        sys.exit("esbuild not found: run `npm install` first")
+    args = [str(ESBUILD), str(entry), "--bundle", "--format=esm", "--target=es2020",
+            "--legal-comments=none", "--log-level=warning"]
+    if minify:
+        args.append("--minify")
+    js = subprocess.run(args, check=True, capture_output=True, text=True, cwd=ROOT).stdout
+    entry.unlink()
     html = (SRC / "template.html").read_text()
     if "/*__CODE__*/" not in html:
         sys.exit("template has no /*__CODE__*/ placeholder")
-    html = html.replace("/*__CODE__*/", code.replace("__VERSION__", version))
+    # a literal </script> inside the bundle would close the tag early
+    js = js.replace("</script", "<\\/script")
+    html = html.replace("/*__CODE__*/", js)
     if BANNED in html:
         sys.exit("em-dash found in output")
     out = ROOT / "dist" / "index.html"
-    out.parent.mkdir(exist_ok=True)
     out.write_text(html)
     return out
 
 
 if __name__ == "__main__":
-    o = build()
+    o = build(minify="--dev" not in sys.argv)
     print(f"{o} {o.stat().st_size // 1024} KB")

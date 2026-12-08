@@ -16,8 +16,11 @@ def test_build_produces_single_file(tmp_path):
     assert (ROOT / "VERSION").read_text().strip() in html
     assert chr(0x2014) not in html
     code = re.search(r'<script type="module">(.*)</script>', html, re.S).group(1)
-    for name in ("buildApartment", "buildStairs", "buildBlock", "updatePlayer", "window.__game"):
-        assert name in code
+    assert "__game" in code
+    # offline: everything is bundled, nothing is fetched from a CDN
+    assert "importmap" not in html
+    assert "cdn.jsdelivr" not in html
+    assert "from\"three\"" not in code and "from 'three'" not in code
     if shutil.which("node"):
         mod = tmp_path / "game.mjs"
         mod.write_text(code)

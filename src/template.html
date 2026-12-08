@@ -35,10 +35,6 @@ body.touch #joy,body.touch .rbtn{display:block}
 #err{position:fixed;inset:0;display:none;align-items:center;justify-content:center;color:#ddd;font:14px system-ui;text-align:center;padding:20px}
 @media (max-width:700px){#hint{top:52px;max-width:60vw}#where{top:auto;bottom:150px}}
 </style>
-<script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
- "cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"}}
-</script>
 </head>
 <body>
 <div id="hint"><b>Брежневка. Декабрьский вечер.</b><br><span class="dh">WASD / стрелки: идти, Shift: быстрее, пробел: прыжок<br>Тянуть мышью: осмотреться<br>Наведи точку на дверь, ящик, кран, выключатель: <b>E</b> или клик<br>У машины <b>E</b>: за руль, <b>F</b>: кинуть снежок</span><span class="th">Левый круг: идти, тянуть экран: смотреть<br>Наведи точку на предмет и жми <b>РУКА</b>, у машины: за руль</span><br>Выйди в подъезд, спустись на улицу, зайди в любой дом.</div>
@@ -54,7 +50,7 @@ body.touch #joy,body.touch .rbtn{display:block}
 <button id="ballBtn" class="rbtn">СНЕЖОК</button>
 <div id="speed"></div>
 <div id="ver"></div>
-<div id="err">Не удалось загрузить Three.js с CDN. Нужен интернет, затем обнови страницу.</div>
+<div id="err">Игра не запустилась: браузер не поддерживает WebGL или слишком старый. Попробуй обновить браузер.</div>
 <script>setTimeout(()=>{if(!window.__ok)document.getElementById('err').style.display='flex'},9000)</script>
 <script type="module">
 /*__CODE__*/

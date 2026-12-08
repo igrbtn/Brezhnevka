@@ -241,3 +241,5 @@ const M = {
   coat: [0x3a3a4a, 0x5a3a2a, 0x2a4a3a, 0x6a5a3a].map(c => std({ color: c, roughness: 1 }))
 };
 M.water.side = THREE.DoubleSide;
+// walls are single planes 0.1 m apart; from inside a doorway the camera sits between two of them
+for (const k of ['wpLiving', 'wpHall', 'wpKids', 'wpBed', 'wcWall', 'bathWall', 'kitWall', 'stairWall', 'concreteWall', 'ceil']) M[k].side = THREE.DoubleSide;
