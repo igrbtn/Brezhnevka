@@ -381,7 +381,7 @@ function moonTick(dt) {
   scene.fog.density = 0; SKY.dome.material.uniforms.uW.value = 0; WEIRD.bend.value = 0;
   // in a lunokhod or a tank the car moves and the camera chases it (61_moonveh)
   if (MV.cur) mvDrive(dt); else moonWalk(dt);
-  mhTick(dt); mvTick(dt);
+  mhTick(dt); mvTick(dt); alTick(dt);
   Mn.beam.material.opacity = 0.2 + 0.08 * Math.sin(TT * 3);
   // home through the beam, or off the edge
   const lx = PL.x - MOON.x, lz = PL.z - MOON.z, bx = MOON.x + Mn.beam.position.x, bz = MOON.z + Mn.beam.position.z;
@@ -412,7 +412,7 @@ function moonWalk(dt) {
   if (l > 0.1 && PL.ground && Math.random() < dt * 6) burst(PL.x, PL.y + 0.05, PL.z, 3, 'dust', 0.5);
 }
 function moonLeave() {
-  mvLeave();
+  mvLeave(); alLeave();
   MAD.moon.g.visible = false;
   setWorldShown(true);
   const F = MAD.from || { x: 400, z: 400 };

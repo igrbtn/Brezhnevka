@@ -171,7 +171,7 @@ def test_portal_there_and_back(game):
 
 
 def test_moon_houses_fall_and_can_be_climbed(game):
-    r = ev(game, """() => { const g = __game; g.tp(10, 0, 40, 0, 0); g.sim(20); g.moonEnter(10, 40); g.MV.t = 1e9; g.sim(30);
+    r = ev(game, """() => { const g = __game; g.tp(10, 0, 40, 0, 0); g.sim(20); g.moonEnter(10, 40); g.MV.t = 1e9; g.AL.t = 1e9; g.AL.bossT = 1e9; g.sim(30);
       const n0 = g.MH.list.length; g.MH.t = 0; g.sim(420); const n1 = g.MH.list.length;
       const H = g.MH.list.find(h => h.type === 'ramp'); g.MH.list.length = 0; g.MH.list.push(H); g.MH.t = 1e9; g.MH.falls.length = 0; const ax = new g.THREE.Vector3(1, 0, 0).applyQuaternion(H.q), up = ax.y > 0 ? 1 : -1;
       const dx = ax.x * up, dz = ax.z * up, l = Math.hypot(dx, dz), x = H.p.x - dx / l * (H.h.x + 3), z = H.p.z - dz / l * (H.h.x + 3);
@@ -183,7 +183,9 @@ def test_moon_houses_fall_and_can_be_climbed(game):
 
 
 def test_moon_lunokhod_drives_and_tank_kills_robot(game):
-    r = ev(game, """() => { const g = __game; g.tp(10, 0, 40, 0, 0); g.sim(20); g.moonEnter(10, 40); g.sim(30);
+    r = ev(game, """() => { const g = __game; g.tp(10, 0, 40, 0, 0); g.sim(20); g.moonEnter(10, 40); g.AL.t = 1e9; g.AL.bossT = 1e9; g.sim(30);
+      // fallen houses land at random: none of them in the way of this run
+      g.MH.t = 1e9; g.MH.falls.length = 0; g.MH.list.length = 0;
       const V = g.MV.list.find(v => v.kind === 'rover'), x0 = V.x, z0 = V.z; g.mvEnter(V); g.sim(150, ['KeyW']);
       const moved = Math.hypot(V.x - x0, V.z - z0); g.mvHop(); g.sim(20); const air = V.y - g.moonG(V.x, V.z, V.y + 1.2);
       g.mvExit(); g.sim(5); const T = g.MV.list.find(v => v.kind === 'tank'); g.mvEnter(T); g.sim(5);
@@ -194,6 +196,30 @@ def test_moon_lunokhod_drives_and_tank_kills_robot(game):
       return [moved, air, f, !!R.dead, g.MV.kills, g.MV.cur === T, g.MAD.mode]; }""")
     moved, air, f, dead, kills, inTank, mode = r
     assert moved > 15 and air > 0.5 and f < 900 and dead and kills >= 1 and inTank and mode == 'moon', r
+    assert not game.errors
+
+
+def test_moon_aliens_and_mothership(game):
+    r = ev(game, """() => { const g = __game; g.tp(10, 0, 40, 0, 0); g.sim(20); g.moonEnter(10, 40); g.MV.t = 1e9; g.AL.t = 1e9; g.AL.bossT = 1e9; g.MH.t = 1e9; g.sim(30);
+      for (const F of g.MH.falls) F.t = 1e9; const U = g.alUfo(); let f = 0; while (U.st !== 'out' && f < 1200) { g.sim(10); f += 10; }
+      const seen = new Set(); for (let i = 0; i < 60 && seen.size < 3; i++) { g.sim(10); for (const a of g.AL.list) if (a.ground) seen.add(a); }
+      const landed = seen.size, A = g.AL.list[0];
+      for (const a of g.AL.list) a.cd = 1e9;
+      g.alHit(A.x, 3000 + A.y + 1, A.z, 1, 4.5); const shot = !!A.dead;
+      const B = g.alBossStart(); let w = 0; while (B.st === 'in' && w < 1500) { g.sim(10); w += 10; }
+      // the beam: right under the ship the player goes up and is thrown out
+      B.atkT = 1e9; B.atk = { kind: 'beam', t: 0 }; const y0 = g.PL.y; let lift = 0;
+      for (let i = 0; i < 90 && B.atk; i++) { g.sim(10); lift = Math.max(lift, g.PL.y - y0); }
+      // fireworks at the core bring it down; the crash takes the aliens with it
+      for (let i = 0; i < 100 && !g.PL.ground; i++) g.sim(10);
+      g.alAdd(g.PL.x + 8, g.PL.z, undefined); B.hp = 12;
+      for (let i = 0; i < 10 && !B.dying; i++) { B.frozen = 99; const o = g.camera.position, d = new g.THREE.Vector3(B.x - o.x, 3000 + B.y - 3.8 - o.y, B.z - o.z), L = d.length(); d.y += 1.25 * (L / 42) ** 2; d.normalize(); g.rocketFire(o.clone().addScaledVector(d, 1), d, 42, 1); g.sim(90); }
+      const dying = B.dying; let k = 0; while (g.AL.boss && k < 3000) { g.sim(20); k += 20; }
+      return [f, landed, shot, w, lift, !B.atk, dying, !g.AL.boss, g.AL.wins, g.AL.list.filter(a => !a.dead).length, g.MAD.mode]; }""")
+    f, landed, shot, w, lift, spat, dying, gone, wins, alive, mode = r
+    assert f < 1200 and landed >= 3 and shot, str(r)
+    assert w < 1500 and lift > 5 and spat, str(r)
+    assert dying and gone and wins == 1 and alive == 0 and mode == 'moon', str(r)
     assert not game.errors
 
 

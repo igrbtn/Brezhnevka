@@ -110,7 +110,7 @@ function rocketBoom(R) {
 }
 // damage to everything that can be hurt around a point (monsters, the big bosses, the creature)
 function weaponHit(x, y, z, r, dmg) {
-  let n = monHit(x, y, z, r, dmg) + bigHit(x, y, z, r, dmg) + mvHit(x, y, z, r, dmg);
+  let n = monHit(x, y, z, r, dmg) + bigHit(x, y, z, r, dmg) + mvHit(x, y, z, r, dmg) + alHit(x, y, z, r, dmg);
   if (BOSS.on && BOSS.at && Math.hypot(x - BOSS.at.x, z - BOSS.at.z) < 0.2 * BOSS_H + r) { bossHurt(Math.min(0.12, dmg * 0.025), x, y, z, 'boss.hit'); n++; }
   return n;
 }
@@ -134,6 +134,7 @@ function wpnTick(dt) {
     monFreezeRay(o.x, o.y, o.z, _wd.x, _wd.y, _wd.z, len, dt);
     bigFreezeRay(o.x, o.y, o.z, _wd.x, _wd.y, _wd.z, len, dt);
     mvFreezeRay(o.x, o.y, o.z, _wd.x, _wd.y, _wd.z, len, dt);
+    alFreezeRay(o.x, o.y, o.z, _wd.x, _wd.y, _wd.z, len);
     for (const C of CARS.values()) {
       const b = C.b, dx = b.position.x - o.x, dy = b.position.y - o.y, dz = b.position.z - o.z, s = dx * _wd.x + dy * _wd.y + dz * _wd.z;
       if (s > 0 && s < len && Math.hypot(dx - _wd.x * s, dy - _wd.y * s, dz - _wd.z * s) < 2 && C !== DRIVE.car) { b.velocity.scale(Math.exp(-dt * 6), b.velocity); b.angularVelocity.scale(Math.exp(-dt * 6), b.angularVelocity); }

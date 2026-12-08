@@ -198,7 +198,7 @@ function mvFire() {
     if (V.cd > 0) return;
     V.cd = 0.9;
     // the chase camera looks down at the hull: the barrel is level at the default pitch, dragging up lifts it
-    const a = V.yaw + V.turYaw, el = clamp(0.015 + (PL.pitch + 0.12) * 0.8, -0.1, 0.5);
+    const a = V.yaw + V.turYaw, el = clamp(0.015 + (PL.pitch + 0.12) * 0.8, -0.1, 0.85);
     mvShell(V, _mvd.set(-Math.sin(a), el, -Math.cos(a)).normalize().multiplyScalar(55), 'me');
     V.v -= 1.5;
     PHYS.shake = Math.min(1.2, PHYS.shake + 0.5);
@@ -240,6 +240,7 @@ function mvBoom(S) {
       const d = Math.hypot(V.x - p.x, V.y + 1 - p.y, V.z - p.z);
       if (d < 5) mvHurt(V, d < 2.8 ? 6 : 3, 'kill');
     }
+    alBoom(p);
     mvKnockAll(p, 6, 7, MV.cur);
   } else {
     mvKnockAll(p, 6, 7, S.from);
@@ -284,7 +285,7 @@ function mvHit(x, y, z, r, dmg) {
 function mvRocketHit(p) {
   const lx = p.x - MOON.x, ly = p.y - MOON.y, lz = p.z - MOON.z;
   if (ly <= moonG(lx, lz, ly + 0.5) + 0.05 || mhInside(lx, ly, lz)) return true;
-  return MV.list.some(V => V.kind === 'robot' && !V.dead && Math.hypot(lx - V.x, ly - V.y - 1, lz - V.z) < 2.3);
+  return alNear(lx, ly, lz, 0.5) || MV.list.some(V => V.kind === 'robot' && !V.dead && Math.hypot(lx - V.x, ly - V.y - 1, lz - V.z) < 2.3);
 }
 function mvFreezeRay(ox, oy, oz, dx, dy, dz, len, dt) {
   if (MAD.mode !== 'moon') return;
@@ -440,6 +441,7 @@ function mvTick(dt) {
       S.v.y -= 1.62 * dt / 3; S.p.addScaledVector(S.v, dt / 3);
       if (S.p.y <= moonG(S.p.x, S.p.z, S.p.y + 0.5) || mhInside(S.p.x, S.p.y, S.p.z)) hit = true;
       else if (MV.list.some(V => V !== S.from && !V.dead && Math.hypot(S.p.x - V.x, S.p.y - V.y - 1, S.p.z - V.z) < MV_SPEC[V.kind].r)) hit = true;
+      else if (S.own === 'me' && alNear(S.p.x, S.p.y, S.p.z, 0.3)) hit = true;
       else if (S.own === 'robot' && !MV.cur && Math.hypot(S.p.x - lx, S.p.y - ly - 1, S.p.z - lz) < 1.3) hit = true;
     }
     S.m.position.copy(S.p);

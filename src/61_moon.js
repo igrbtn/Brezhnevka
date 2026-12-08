@@ -130,7 +130,7 @@ function mhLand(H) {
   }
   PHYS.shake = Math.min(1.4, PHYS.shake + 1.2 * Math.max(0, 1 - d / 160));
   noiseBurst(1.6, 90, 1, 0.5 * Math.max(0.15, 1 - d / 200), 'lowpass', 40); tone(42, 1.0, 0.25 * Math.max(0.1, 1 - d / 200), 'sine');
-  mvHouseLanded();
+  mvHouseLanded(); alHouseLanded();
   if (!MH.said) { MH.said = true; toast(t('moon.house_fell'), 4); }
   // landed on you: you ride up onto its top; close by, the shock throws you up
   const lx = PL.x - MOON.x, lz = PL.z - MOON.z;
