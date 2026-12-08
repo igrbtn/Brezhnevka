@@ -24,11 +24,12 @@ function lodApply() {
 // houses: true - houses only, 'roads' - roads only; onlyJ - one house centred on its middle (black hole debris)
 function liteGeo(bx, bz, houses, onlyJ) {
   const plan = blockPlan(bx, bz), Bq = { bx, bz }, fac = [], rest = [], road = [];
-  if (houses !== 'roads') plan.bld.forEach(([x, z, ry, n], j) => {
+  if (houses !== 'roads') plan.bld.forEach(([x, z, ry, n, kind], j) => {
     if (onlyJ !== undefined && j !== onlyJ) return;
     const L = n * SEC_L, hx = L / 2, hz = SEC_D / 2, BH = F1 + FH * floorsOf(Bq, j) + 0.6;
     const uOff = 19 * (hash2(bx * 7 + j, bz * 13) % 4);
     const m4 = onlyJ !== undefined ? new THREE.Matrix4().makeRotationY(ry).multiply(new THREE.Matrix4().makeTranslation(0, -BH / 2, 0)) : new THREE.Matrix4().makeRotationY(ry).setPosition(x, 0, z);
+    if (kind === 'ruin') m4.multiply(ruinTilt(L, BH).m);
     const put = (arr, g) => { g.applyMatrix4(m4); arr.push(g); };
     put(fac, quadsGeo([[0, L, 0, BH]], (u, v) => [u - hx, v, hz], [0, 0, 1], uOff));
     put(fac, quadsGeo([[0, L, 0, BH]], (u, v) => [hx - u, v, -hz], [0, 0, -1], uOff));

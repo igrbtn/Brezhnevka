@@ -191,7 +191,7 @@ function placeSpace(sp, matrix) {
 let worldCols = [], worldSurfs = [];
 const dynCols = [];   // colliders of moving physics objects (cars), refreshed every frame
 function overlapCol(c, x, z, b0, b1) {
-  if (c.ramp || (c.on && !c.on())) return false;
+  if (c.ramp || c.obb || (c.on && !c.on())) return false;
   const dy = c.dy ? c.dy() : 0;
   if (b1 <= c.y0 + dy || b0 >= c.y1 + dy) return false;
   const cx = x < c.x0 ? c.x0 : x > c.x1 ? c.x1 : x, cz = z < c.z0 ? c.z0 : z > c.z1 ? c.z1 : z;

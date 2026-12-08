@@ -96,6 +96,8 @@ function initWorldMaterials() {
 // a building: block-local centre (x,z), rotation, number of sections; local +z is the entrance side
 function blockPlan(bx, bz) {
   const h = hash2(bx, bz), t = (bx === 0 && bz === 0) ? 0 : h % 4;
+  // two sunk houses leaning up to a stunt deck (52_ruins.js)
+  if (isRuin(bx, bz)) return { t: 4, h, ruin: true, bld: [[26, 36, -Math.PI / 2, 3, 'ruin'], [74, 36, -Math.PI / 2, 3, 'ruin'], [50, 72, Math.PI, 4, 'deck']], yard: 'play', yc: [50, 40] };
   const P = [
     { bld: [[50, 30, 0, 4], [50, 72, Math.PI, 4]], yard: 'play', yc: [50, 51] },
     { bld: [[44, 30, 0, 4], [86, 62, -Math.PI / 2, 2]], yard: 'park', yc: [44, 60] },
@@ -125,12 +127,13 @@ function buildBlock(bx, bz) {
     if (rs) for (let i = 0; i < 16; i++) { const s = sph(1, M.snow, rr(8, 92), -0.55, ROAD / 2 + 0.8, G, { cast: false }); s.scale.set(rr(2, 4), 0.8, 0.8); }
     if (!rw) funStrip(B, G, 'z');
     if (!rs) funStrip(B, G, 'x');
-    plan.bld.forEach(([x, z, ry, n], j) => buildBuilding(B, G, x, z, ry, n, j, plan));
+    plan.bld.forEach(([x, z, ry, n, kind], j) => kind ? buildRuin(B, G, x, z, ry, n, j, kind) : buildBuilding(B, G, x, z, ry, n, j, plan));
     buildYard(B, G, plan);
     // a few parked cars along the walkways
     const used = [];
     for (let i = 0; i < 5; i++) {
       const b = plan.bld[i % plan.bld.length], ry = b[2], L = b[3] * SEC_L;
+      if (b[4]) continue;
       const lx = rr(-L / 2 + 3, L / 2 - 3), lz = 11.5;
       if (used.some(u => u[0] === b && Math.abs(u[1] - lx) < 5.5)) continue;
       used.push([b, lx]);
@@ -156,7 +159,7 @@ function buildBlock(bx, bz) {
   return B;
 }
 // 3, 5, 7 or 9 floors per building; the home house always has 9
-function floorsOf(B, j) { return (B.bx === 0 && B.bz === 0 && j === 0) ? FLOORS : [3, 5, 5, 7, 9, 9, 9][hash2(B.bx * 31 + j * 7, B.bz * 17 + 3) % 7]; }
+function floorsOf(B, j) { if (isRuin(B.bx, B.bz)) return j === 2 ? RUIN_DECK : 5; return (B.bx === 0 && B.bz === 0 && j === 0) ? FLOORS : [3, 5, 5, 7, 9, 9, 9][hash2(B.bx * 31 + j * 7, B.bz * 17 + 3) % 7]; }
 function buildBuilding(B, G, x, z, ry, n, j, plan) {
   const L = n * SEC_L, hx = L / 2, hz = SEC_D / 2;
   const fl = floorsOf(B, j), BH = F1 + FH * fl + 0.6;
@@ -266,25 +269,25 @@ function rampGeo(L, w, H) {
   _rampGeos.set(k, g); return g;
 }
 // a wedge ramp in block-local coords: rises along +axis (dir 1) or -axis (dir -1)
-function ramp(B, G, x, z, axis, dir, len, wid, hgt) {
+function ramp(B, G, x, z, axis, dir, len, wid, hgt, y0 = 0) {
   const along = axis === 'z';
-  const m = mesh(rampGeo(len, wid, hgt), rampMat, x, 0, z, G); m.rotation.y = along ? (dir > 0 ? -Math.PI / 2 : Math.PI / 2) : (dir > 0 ? 0 : Math.PI);
+  const m = mesh(rampGeo(len, wid, hgt), rampMat, x, y0, z, G); m.rotation.y = along ? (dir > 0 ? -Math.PI / 2 : Math.PI / 2) : (dir > 0 ? 0 : Math.PI);
   const ang = Math.atan2(hgt, len - 0.4), slen = Math.hypot(len - 0.4, hgt);
   const wx = B.bx * BLOCK + x, wz = B.bz * BLOCK + z;
   // physics: a thin slab along the slope plus a block under the top lip
-  B.cols.push({ ramp: { cx: wx + (along ? 0 : -dir * 0.2), cz: wz + (along ? -dir * 0.2 : 0), cy: hgt / 2, h: [along ? wid / 2 : slen / 2, 0.06, along ? slen / 2 : wid / 2], a: ang, axis, dir }, x0: wx - 1, x1: wx + 1, y0: 0, y1: 0, z0: wz - 1, z1: wz + 1 });
+  B.cols.push({ ramp: { cx: wx + (along ? 0 : -dir * 0.2), cz: wz + (along ? -dir * 0.2 : 0), cy: y0 + hgt / 2, h: [along ? wid / 2 : slen / 2, 0.06, along ? slen / 2 : wid / 2], a: ang, axis, dir }, x0: wx - 1, x1: wx + 1, y0: 0, y1: 0, z0: wz - 1, z1: wz + 1 });
   // walking: a sloped surface and a wall under the high half
   const a0 = -len / 2, a1 = len / 2 - 0.4;
   if (along) {
     const za = z + dir * a0, zb = z + dir * a1;
-    surf(G, x - wid / 2, x + wid / 2, Math.min(za, zb), Math.max(za, zb), dir > 0 ? 0 : hgt, dir > 0 ? hgt : 0, 'z');
-    surf(G, x - wid / 2, x + wid / 2, Math.min(z + dir * a1, z + dir * len / 2), Math.max(z + dir * a1, z + dir * len / 2), hgt);
-    col(G, x - wid / 2, x + wid / 2, 0, hgt * 0.5, Math.min(z, z + dir * len / 2), Math.max(z, z + dir * len / 2));
+    surf(G, x - wid / 2, x + wid / 2, Math.min(za, zb), Math.max(za, zb), y0 + (dir > 0 ? 0 : hgt), y0 + (dir > 0 ? hgt : 0), 'z');
+    surf(G, x - wid / 2, x + wid / 2, Math.min(z + dir * a1, z + dir * len / 2), Math.max(z + dir * a1, z + dir * len / 2), y0 + hgt);
+    col(G, x - wid / 2, x + wid / 2, y0, y0 + hgt * 0.5, Math.min(z, z + dir * len / 2), Math.max(z, z + dir * len / 2));
   } else {
     const xa = x + dir * a0, xb = x + dir * a1;
-    surf(G, Math.min(xa, xb), Math.max(xa, xb), z - wid / 2, z + wid / 2, dir > 0 ? 0 : hgt, dir > 0 ? hgt : 0, 'x');
-    surf(G, Math.min(x + dir * a1, x + dir * len / 2), Math.max(x + dir * a1, x + dir * len / 2), z - wid / 2, z + wid / 2, hgt);
-    col(G, Math.min(x, x + dir * len / 2), Math.max(x, x + dir * len / 2), 0, hgt * 0.5, z - wid / 2, z + wid / 2);
+    surf(G, Math.min(xa, xb), Math.max(xa, xb), z - wid / 2, z + wid / 2, y0 + (dir > 0 ? 0 : hgt), y0 + (dir > 0 ? hgt : 0), 'x');
+    surf(G, Math.min(x + dir * a1, x + dir * len / 2), Math.max(x + dir * a1, x + dir * len / 2), z - wid / 2, z + wid / 2, y0 + hgt);
+    col(G, Math.min(x, x + dir * len / 2), Math.max(x, x + dir * len / 2), y0, y0 + hgt * 0.5, z - wid / 2, z + wid / 2);
   }
 }
 // a missing road segment becomes a snowy lot with ramps and stuff to smash
@@ -436,7 +439,9 @@ function buildPending() {
 function refreshWorldCols(bx, bz) {
   worldCols = []; worldSurfs = [];
   for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { const B = blocks.get((bx + dx) + ',' + (bz + dz)); if (B) { worldCols.push(...B.cols); worldSurfs.push(...B.surfs); } }
+  for (const C of QUAKE.cracks) if (C.surf) worldSurfs.push(C.surf);
 }
+function refreshCols() { const [bx, bz] = curBlock.split(',').map(Number); if (curBlock) refreshWorldCols(bx, bz); }
 function nearestSection(p, maxD) {
   let best = null, bd = maxD;
   for (const B of blocks.values()) for (const s of B.sections) { const d = Math.hypot(s.ent.x - p.x, s.ent.z - p.z); if (d < bd) { bd = d; best = s; } }
