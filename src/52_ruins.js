@@ -90,7 +90,7 @@ function buildRuin(B, G, x, z, ry, n, j, kind) {
   // walking: the slope, and stepped walls under it so the sides stop you
   const xc = hx * Math.cos(T.a), ta = Math.tan(T.a), roofY = (X) => RUIN_LIP + (X + xc) * ta;
   surf(bg, -xc, xc, -hz, hz, RUIN_LIP, T.H, 'x');
-  for (let i = 0; i < 10; i++) { const a = -xc + i * xc / 5, b = a + xc / 5, h = roofY(a) - 0.4; if (h > 0.3) col(bg, a, b, 0, h, -hz, hz); }
+  for (let i = 0; i < 10; i++) { const a = -xc + i * xc / 5, b = a + xc / 5, h = roofY(a) - 0.4; if (h > 0.3) col(bg, a, b, 0, h, -hz, hz, { walk: true }); }
   // a fallen slab bridges the top end to the deck
   bndM(xc - 0.4, xc + 2.8, T.H - 0.5, T.H, -hz + 0.5, hz - 0.5, M.concreteWall, bg);
   col(bg, xc - 0.4, xc + 2.8, T.H - 0.5, T.H, -hz + 0.5, hz - 0.5);

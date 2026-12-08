@@ -108,9 +108,9 @@ function quakeTick(dt) {
     const j = 0.07 * k;
     for (const B of blocks.values()) { B.g.position.x = B.bx * BLOCK + R_(j); B.g.position.z = B.bz * BLOCK + R_(j); }
     if (LOD.g) LOD.g.position.set(R_(j * 2), 0, R_(j * 2));
-    // loose things hop
+    // loose things hop, only around the player: every woken body costs physics time until it sleeps again
     if (Math.random() < dt * 6 * k) for (const C of CARS.values()) if (!C.remoteBy && C !== DRIVE.car && Math.hypot(C.b.position.x - PL.x, C.b.position.z - PL.z) < 70 && Math.random() < 0.3) { C.b.velocity.y += 1.5 + Math.random() * 2.5; C.b.angularVelocity.x += R_(1); C.b.wakeUp(); }
-    if (Math.random() < dt * 4 * k) for (const P of PHYS.props.values()) if (P.b.type === CANNON.Body.DYNAMIC && !P.netCtl && Math.random() < 0.3) { P.b.velocity.y += 1 + Math.random() * 2; P.b.wakeUp(); }
+    if (Math.random() < dt * 4 * k) for (const P of PHYS.props.values()) if (P.b.type === CANNON.Body.DYNAMIC && !P.netCtl && Math.random() < 0.3 && Math.abs(P.b.position.x - PL.x) < 35 && Math.abs(P.b.position.z - PL.z) < 35) { P.b.velocity.y += 1 + Math.random() * 2; P.b.wakeUp(); }
     if (!DRIVE.car && PL.ground && !LOC.inSec && Math.random() < dt * 1.5 * k) { PL.vy = 2.4; PL.ground = false; }
     if (Math.random() < dt * 10 * k) { const a = Math.random() * 6.28, r = 4 + Math.random() * 30; emit(PART.soft, PL.x + Math.cos(a) * r, 0.2, PL.z + Math.sin(a) * r, R_(0.6), 1.2 + Math.random(), R_(0.6), 1.8, 0.8, 0.5, 0.46, 0.42, -0.4, 0.6, 1.2); }
     S.crackT -= dt;

@@ -28,7 +28,7 @@ deploy/deploy.sh              # сборка, тесты, rsync на хаб game
 - `60_player`, `70_main` - управление, активация секции по близости к входу, цикл, `window.__game` (тест-хуки, `sim(n, keys)` для детерминированных прогонов).
 
 ## Testing
-`pytest tests/` - сборка, отсутствие em-dash, `node --check` модуля. Визуальная проверка - в браузере через `__game.sim`/`tp`.
+`pytest tests/` - сборка, отсутствие em-dash, `node --check` модуля. `tests/test_gameplay.py` - headless Chromium (Playwright, swiftshader) через `__game`: руина, трещина, крыши, события безумия, бюджет вызовов; около 3 минут. Визуальная проверка - в браузере через `__game.sim`/`tp`.
 
 ## Versioning
 `VERSION` (semver), видна в углу экрана. Поднимать на каждом значимом изменении.

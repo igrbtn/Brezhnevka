@@ -22,7 +22,8 @@ function initPhysics() {
 function syncStatics() {
   PHYS.ground.position.set(Math.round(PL.x / 50) * 50, -1, Math.round(PL.z / 50) * 50); PHYS.ground.aabbNeedsUpdate = true;
   const want = new Set();
-  for (const c of worldCols) if (!c.on) want.add(c);
+  // walk-only colliders (roof parapets, the thin roof slab) have no body: fewer statics keep the broadphase cheap
+  for (const c of worldCols) if (!c.on && !c.walk) want.add(c);
   for (const [c, b] of PHYS.statics) if (!want.has(c)) { PHYS.world.removeBody(b); PHYS.statics.delete(c); }
   for (const c of want) if (!PHYS.statics.has(c)) {
     if (c.obb) {

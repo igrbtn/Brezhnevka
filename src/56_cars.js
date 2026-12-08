@@ -136,7 +136,9 @@ function exitCar() {
   for (const side of [-1.6, 1.6, -2.4, 2.4]) {
     const o = q.vmult(V3(0, 0, side));
     const x = p.x + o.x, z = p.z + o.z;
-    if (!blockedAt(x, z, 0, x, z) || side === 2.4) { spot = [x, z]; if (!blockedAt(x, z, 0, x, z)) break; }
+    // on whatever the car stands on (a roof, a ramp), not on the street under it
+    const y = groundAt(x, z, p.y);
+    if (!blockedAt(x, z, y, x, z) || side === 2.4) { spot = [x, z, y]; if (!blockedAt(x, z, y, x, z)) break; }
   }
   DRIVE.car = null;
   for (const h of C.V.heads) h.material = carMats.headOff;
@@ -145,7 +147,7 @@ function exitCar() {
   for (let i = 0; i < 4; i++) { C.veh.applyEngineForce(0, i); C.veh.setBrake(30, i); }
   C.parking = true; C.b.allowSleep = true;
   const f = q.vmult(V3(1, 0, 0));
-  tp(spot[0], 0, spot[1], Math.atan2(-f.x, -f.z), 0);
+  tp(spot[0], spot[2], spot[1], Math.atan2(-f.x, -f.z), 0);
   camera.fov = 70; camera.updateProjectionMatrix();
   $('speed').style.display = 'none'; $('jumpBtn').textContent = t('ui.jump'); $('useBtn').textContent = t('ui.use'); $('ballBtn').textContent = t('ui.ball'); DRIVE.nitroHeld = false;
   loopSound('engine', false); loopSound('skid', false);

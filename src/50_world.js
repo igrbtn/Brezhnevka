@@ -178,6 +178,12 @@ function buildBuilding(B, G, x, z, ry, n, j, plan) {
   const segs = segMinus(-hx, hx, ents.map(c => [c - 1.25, c - 0.25]));
   for (const [a, b] of segs) col(bg, a, b, 0, BH, hz, hz + 0.3);
   col(bg, -hx, hx, 0, BH, -hz - 0.3, -hz); col(bg, -hx - 0.3, -hx, 0, BH, -hz, hz); col(bg, hx, hx + 0.3, 0, BH, -hz, hz);
+  // the roof is solid too: a car or a player landing on it from a jump stays on top
+  col(bg, -hx, hx, BH - 0.3, BH, -hz, hz, { walk: true }); surf(bg, -hx, hx, -hz, hz, BH);
+  // for physics a 3 m slab, or a car falling from a jump passes through in one step; walking ignores it (obb), so the top flats stay free
+  { bg.updateWorldMatrix(true, false); const p = bg.localToWorld(new THREE.Vector3(0, BH - 1.5, 0)), q = bg.getWorldQuaternion(new THREE.Quaternion());
+    B.cols.push({ obb: { p: [p.x, p.y, p.z], q: [q.x, q.y, q.z, q.w], h: [hx, 1.5, hz] }, x0: p.x - 1, x1: p.x + 1, y0: 0, y1: 0, z0: p.z - 1, z1: p.z + 1 }); }
+  for (const [a, b, c, d] of [[-hx, hx, hz - 0.25, hz], [-hx, hx, -hz, -hz + 0.25], [-hx, -hx + 0.25, -hz, hz], [hx - 0.25, hx, -hz, hz]]) col(bg, a, b, BH, BH + 0.45, c, d, { walk: true });
   // front walkway
   mesh(quadsGeo([[-hx - 2, hx + 2, hz, hz + 4]], (u, v) => [u, 0.01, v], [0, 1, 0]), W_M.path, 0, 0, 0, bg, { cast: false });
   const streetX = Math.abs(Math.cos(ry)) > 0.5;
@@ -211,6 +217,7 @@ function buildBuilding(B, G, x, z, ry, n, j, plan) {
     for (const lx of [-6.5, 6.5]) lamp(B, sg, lx, hz + 8.5);
     // roof machine room
     bnd(-1.4, 1.4, BH, BH + 2.4, -3.8, -1.2, M.concreteWall, sg);
+    col(sg, -1.4, 1.4, BH, BH + 2.4, -3.8, -1.2); surf(sg, -1.4, 1.4, -3.8, -1.2, BH + 2.4);
   });
   doorIM.instanceMatrix.needsUpdate = true;
 }
