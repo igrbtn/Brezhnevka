@@ -40,10 +40,11 @@ addEventListener('keydown', (e) => {
   audio(); keys[e.code] = true;
   if (e.code === 'KeyE' || e.code === 'Enter') useHover();
   if (e.code === 'Space') { jump(); e.preventDefault(); }
-  if (e.code === 'KeyF') throwSnowball();
+  if (e.code === 'KeyF' && !e.repeat) wpnPress();
+  if (e.code === 'KeyQ' && !e.repeat) wpnSwitch(1);
   if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
 });
-addEventListener('keyup', (e) => { keys[e.code] = false; });
+addEventListener('keyup', (e) => { keys[e.code] = false; if (e.code === 'KeyF') wpnRelease(); });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 // touch joystick and buttons
 const joyEl = $('joy'), knob = $('knob');
@@ -59,8 +60,9 @@ function joyMove(e) {
 $('useBtn').addEventListener('pointerdown', (e) => { audio(); e.preventDefault(); useHover(); });
 $('jumpBtn').addEventListener('pointerdown', (e) => { audio(); e.preventDefault(); DRIVE.brakeHeld = true; jump(); });
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('jumpBtn').addEventListener(ev, () => { DRIVE.brakeHeld = false; });
-$('ballBtn').addEventListener('pointerdown', (e) => { audio(); e.preventDefault(); if (DRIVE.car) DRIVE.nitroHeld = true; else throwSnowball(); });
-for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('ballBtn').addEventListener(ev, () => { DRIVE.nitroHeld = false; });
+$('ballBtn').addEventListener('pointerdown', (e) => { audio(); e.preventDefault(); if (DRIVE.car && DRIVE.car.spec.kind !== 'tank') DRIVE.nitroHeld = true; else wpnPress(); });
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('ballBtn').addEventListener(ev, () => { DRIVE.nitroHeld = false; wpnRelease(); });
+$('wpnBtn').addEventListener('pointerdown', (e) => { audio(); e.preventDefault(); wpnSwitch(1); });
 function togglePause() { if (performance.now() - unlockT < 300) return; showMenu(!paused); }
 $('bPause').addEventListener('click', () => showMenu(true));
 function jump() { if (PL.ground && !paused && !DRIVE.car) { PL.vy = 3.6; PL.ground = false; sfx('jump'); } }

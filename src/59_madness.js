@@ -363,7 +363,7 @@ function buildMoon() {
   g.visible = false;
 }
 function moonEnter(fromX, fromZ) {
-  blackHoleEnd(); tornadoEnd(); bossStop(); meteorEnd(); quakeEnd(true);
+  blackHoleEnd(); tornadoEnd(); bossStop(); meteorEnd(); quakeEnd(true); bigEnd(); monClear(); wpnClear();
   if (!MAD.moon) buildMoon();
   MAD.mode = 'moon'; MAD.from = { x: fromX, z: fromZ };
   MAD.moon.g.visible = true;
@@ -509,6 +509,7 @@ function beamTick(K, dt) {
 // ---------- per frame, called at the end of weirdUpdate ----------
 function madUpdate(dt) {
   boomTick(dt);
+  wpnTick(dt);
   if (MAD.mode === 'moon') { moonTick(dt); return; }
   if (MAD.mode === 'fall') { fallTick(dt); return; }
   // a saved game from the Moon or mid-fall comes back as a fall
@@ -516,7 +517,8 @@ function madUpdate(dt) {
   const w = WEIRD.w;
   const outside = !LOC.inSec && !WEIRD.ride && !paused;
   // a fight with the creature (63_boss.js) takes over: no other madness meanwhile
-  const fight = bossTick(dt);
+  const f1 = bossTick(dt), f2 = bigTick(dt), fight = f1 || f2;
+  monTick(dt, fight);
   MAD.dropT -= dt;
   if (!fight && outside && w > 0.4 && MAD.dropT <= 0) { MAD.dropT = 4 + Math.random() * 7 * (1.4 - w); dropSpawn(); }
   for (let i = MAD.drops.length - 1; i >= 0; i--) {

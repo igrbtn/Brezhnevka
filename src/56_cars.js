@@ -4,12 +4,18 @@ const DRIVE = { car: null, steer: 0, flipT: 0, brakeHeld: false, camPos: new THR
 const VOFF = 0.6, HALF = [2.05, 0.55, 0.82], OFF_PARK = -0.05, OFF_DRIVE = 0.34;
 const WHEELS = [[1.3, 0.75], [1.3, -0.75], [-1.3, 0.75], [-1.3, -0.75]];   // front two steer, rear two drive
 const ENGINE_SIGN = 1;
+// special vehicles of the strange zone: same chassis box, their own weight, engine, wheels and look
+const KINDS = {
+  tank: { mass: 2600, force: 2.6, vmax: 80, r: 0.42, rest: 0.3, slip: 3.4, stiff: 40, travel: 0.25, wheels: [[1.5, 0.95], [1.5, -0.95], [-1.5, 0.95], [-1.5, -0.95]] },
+  truck: { mass: 1300, force: 1.8, vmax: 140, r: 0.72, rest: 0.55, slip: 2.6, stiff: 22, travel: 0.55, wheels: [[1.45, 1.05], [1.45, -1.05], [-1.45, 1.05], [-1.45, -1.05]] }
+};
 let carMats = null;
 function initCars() {
   carMats = { headOff: std({ color: 0xf0f0e0, emissive: 0xfff2c0, emissiveIntensity: 0 }), headOn: std({ color: 0xffffff, emissive: 0xfff2c0, emissiveIntensity: 4 }), tailOff: std({ color: 0x6a1010, emissive: 0xff2010, emissiveIntensity: 0.15 }), tailOn: std({ color: 0xff3020, emissive: 0xff2010, emissiveIntensity: 3 }) };
   const s = new THREE.SpotLight(0xfff0d0, 0, 45, 0.55, 0.45, 1.2); scene.add(s); scene.add(s.target); DRIVE.spot = s;
 }
-function carVisual(color) {
+function carVisual(color, kind) {
+  if (kind) return kindVisual(color, kind);
   const g = new THREE.Group(), m = W_M.car[color];
   rbox(4.1, 0.7, 1.62, 0.15, m, 0, 0.6, 0, g);
   rbox(2.2, 0.55, 1.5, 0.12, m, -0.15, 1.2, 0, g);
@@ -32,6 +38,40 @@ function carVisual(color) {
   });
   const proxy = mesh(new THREE.BoxGeometry(4.1, 1.5, 1.7), M.dark, 0, 0.75, 0, g); proxy.visible = false;
   return { g, heads, tails, wheels, proxy };
+}
+let _kindM = null;
+function kindVisual(color, kind) {
+  if (!_kindM) _kindM = { olive: std({ color: 0x4d5c2c, roughness: 0.8 }), dark: std({ color: 0x2a2f22, roughness: 0.9 }), flame: std({ color: 0xffa020, emissive: 0xff5000, emissiveIntensity: 0.6 }) };
+  const K = KINDS[kind], g = new THREE.Group(), m = W_M.car[color], parts = {};
+  if (kind === 'tank') {
+    rbox(4.4, 0.7, 2.0, 0.12, _kindM.olive, 0, 0.78, 0, g);
+    for (const s of [-1, 1]) { box(4.6, 0.62, 0.5, M.rubber, 0, 0.31, s * 1.0, g); for (let i = 0; i < 5; i++) cyl(0.26, 0.26, 0.52, _kindM.dark, -1.8 + i * 0.9, 0.3, s * 1.0, g, 10).rotation.x = Math.PI / 2; }
+    box(3.4, 0.08, 1.6, M.snow, -0.3, 1.16, 0, g, { cast: false });
+    const tur = dyn(group(-0.2, 1.13, 0, 0, g)); parts.turret = tur;
+    rbox(1.9, 0.62, 1.5, 0.2, _kindM.olive, 0, 0.31, 0, tur);
+    cyl(0.11, 0.13, 2.6, _kindM.dark, 2.15, 0.35, 0, tur, 10).rotation.z = Math.PI / 2;
+    box(1.0, 0.06, 0.9, M.snow, -0.2, 0.65, 0, tur, { cast: false });
+  } else {
+    rbox(3.9, 0.6, 1.85, 0.12, m, 0, 1.4, 0, g);
+    rbox(1.9, 0.6, 1.6, 0.12, m, -0.3, 1.98, 0, g);
+    for (const s of [-1, 1]) box(1.6, 0.4, 0.02, W_M.carGlass, -0.3, 2.0, s * 0.805, g, { cast: false });
+    box(0.02, 0.42, 1.4, W_M.carGlass, 0.66, 2.0, 0, g, { cast: false });
+    for (const s of [-1, 1]) box(2.2, 0.16, 0.02, _kindM.flame, 0.6, 1.42, s * 0.935, g, { cast: false });
+    box(0.1, 0.2, 2.0, M.chrome, 2.0, 1.2, 0, g, { cast: false });
+  }
+  bakeStatic(g);
+  const heads = [], tails = [], hy = kind === 'tank' ? 0.9 : 1.45, hx = kind === 'tank' ? 2.2 : 1.96;
+  for (const s of [-1, 1]) {
+    const h = sph(0.1, carMats.headOff, hx, hy, s * 0.6, g, { cast: false }); h.userData.keep = true; heads.push(h);
+    const t = box(0.04, 0.1, 0.22, carMats.tailOff, -hx, hy, s * 0.65, g, { cast: false }); t.userData.keep = true; tails.push(t);
+  }
+  const wheels = K.wheels.map(([x, z]) => {
+    const piv = dyn(group(x, K.r, z, 0, g)), spin = dyn(group(0, 0, 0, 0, piv));
+    if (kind === 'truck') { cyl(K.r, K.r, 0.5, M.rubber, 0, 0, 0, spin, 16).rotation.x = Math.PI / 2; box(K.r * 1.1, 0.08, 0.52, M.chrome, 0, 0, 0, spin, { cast: false }); }
+    return { piv, spin };
+  });
+  const proxy = mesh(new THREE.BoxGeometry(4.4, 2.2, 2.1), M.dark, 0, 1.1, 0, g); proxy.visible = false;
+  return { g, heads, tails, wheels, proxy, parts };
 }
 // parked cars are drawn all together: one instanced body tinted per car and one instanced rest (glass, snow, chrome,
 // wheels, lamps) - about 8 draw calls for every parked car instead of 16 each. A car that moves gets its own model back.
@@ -83,8 +123,8 @@ function parkSet(C, on) {
   PARK.body.instanceMatrix.needsUpdate = true; PARK.rest.instanceMatrix.needsUpdate = true;
 }
 function spawnCar(spec, owner) {
-  const V = carVisual(spec.color); scene.add(V.g);
-  const b = new CANNON.Body({ mass: 950, linearDamping: 0.05, angularDamping: 0.3, sleepSpeedLimit: 0.2, sleepTimeLimit: 0.8 });
+  const V = carVisual(spec.color, spec.kind); scene.add(V.g);
+  const b = new CANNON.Body({ mass: spec.kind ? KINDS[spec.kind].mass : 950, linearDamping: 0.05, angularDamping: 0.3, sleepSpeedLimit: 0.2, sleepTimeLimit: 0.8 });
   b.addShape(new CANNON.Box(V3(HALF[0], HALF[1], HALF[2])), V3(0, OFF_PARK, 0));
   b.position.set(spec.x, VOFF, spec.z); b.quaternion.setFromEuler(0, spec.ry, 0);
   PHYS.world.addBody(b); b.sleep();
@@ -107,10 +147,11 @@ function removeCar(C) {
 }
 function makeVehicle(C) {
   const v = new CANNON.RaycastVehicle({ chassisBody: C.b, indexRightAxis: 2, indexUpAxis: 1, indexForwardAxis: 0 });
-  for (const [x, z] of WHEELS) v.addWheel({
-    radius: 0.32, directionLocal: V3(0, -1, 0), suspensionStiffness: 34, suspensionRestLength: 0.32, frictionSlip: 2.2,
+  const K = KINDS[C.spec.kind] || { r: 0.32, rest: 0.32, slip: 2.2, stiff: 34, travel: 0.3, wheels: WHEELS };
+  for (const [x, z] of K.wheels) v.addWheel({
+    radius: K.r, directionLocal: V3(0, -1, 0), suspensionStiffness: K.stiff, suspensionRestLength: K.rest, frictionSlip: K.slip,
     dampingRelaxation: 2.4, dampingCompression: 4.2, maxSuspensionForce: 1e5, rollInfluence: 0.04, axleLocal: V3(0, 0, 1),
-    chassisConnectionPointLocal: V3(x, 0, z), maxSuspensionTravel: 0.3, customSlidingRotationalSpeed: -30, useCustomSlidingRotationalSpeed: true
+    chassisConnectionPointLocal: V3(x, 0, z), maxSuspensionTravel: K.travel, customSlidingRotationalSpeed: -30, useCustomSlidingRotationalSpeed: true
   });
   return v;
 }
@@ -124,10 +165,10 @@ function enterCar(C) {
   DRIVE.spot.intensity = 900;
   PL.yaw = 0; PL.pitch = -0.12;
   DRIVE.camPos.copy(camera.position);
-  $('speed').style.display = 'block'; $('jumpBtn').textContent = t('cars.tormoz'); $('useBtn').textContent = t('cars.vyyti'); $('ballBtn').textContent = t('cars.nitro');
+  $('speed').style.display = 'block'; $('jumpBtn').textContent = t('cars.tormoz'); $('useBtn').textContent = t('cars.vyyti'); $('ballBtn').textContent = t(C.spec.kind === 'tank' ? 'cars.fire' : 'cars.nitro');
   sfx('door'); setTimeout(() => sfx('thud'), 350);
   noiseBurst(0.8, 120, 1, 0.3, 'lowpass', 60);
-  toast(t('cars.w_s_gaz'), 4);
+  toast(t(C.spec.kind ? 'cars.kind_' + C.spec.kind : 'cars.w_s_gaz'), 4);
 }
 function exitCar() {
   const C = DRIVE.car; if (!C) return;
@@ -205,8 +246,9 @@ function updateDriving(dt) {
   let force = 0, brake = 0, braking = false;
   const boost = DRIVE.boost = thr > 0.05 && kmh > -3 && DRIVE.nitro > 0.02 && !!(keys.ShiftLeft || keys.ShiftRight || DRIVE.nitroHeld);
   DRIVE.nitro = clamp(DRIVE.nitro + (boost ? -0.33 : 0.1) * dt, 0, 1);
-  if (thr > 0.05) { if (kmh < -3) { brake = 45; braking = true; } else force = (boost ? 7600 : 3400) * thr * Math.max(0, 1 - kmh / (boost ? 175 : 120)); }
-  else if (thr < -0.05) { if (kmh > 3) { brake = 45; braking = true; } else force = 1800 * thr * Math.max(0, 1 + kmh / 35); }
+  const K = KINDS[C.spec.kind], fk = K ? K.force : 1, vmax = K ? K.vmax : 120;
+  if (thr > 0.05) { if (kmh < -3) { brake = 45 * fk; braking = true; } else force = (boost ? 7600 : 3400) * fk * thr * Math.max(0, 1 - kmh / (boost ? vmax * 1.45 : vmax)); }
+  else if (thr < -0.05) { if (kmh > 3) { brake = 45 * fk; braking = true; } else force = 1800 * fk * thr * Math.max(0, 1 + kmh / 35); }
   else brake = 4;
   for (const i of [2, 3]) v.applyEngineForce(ENGINE_SIGN * force, i);
   for (let i = 0; i < 4; i++) v.setBrake(brake, i);
@@ -215,6 +257,29 @@ function updateDriving(dt) {
   if (keys.KeyH && !DRIVE.hornT) { DRIVE.hornT = 0.5; tone(415, 0.5, 0.12, 'sawtooth'); tone(520, 0.5, 0.08, 'sawtooth'); netSend({ t: 'horn' }); }
   if (DRIVE.hornT) DRIVE.hornT = Math.max(0, DRIVE.hornT - dt);
   DRIVE.thr = thr; DRIVE.hand = hand;
+}
+// the turret follows where the camera looks; F or the ball button fires a shell from the barrel
+const TANK = { cd: 0 }, _tf = new THREE.Vector3(), _tc = new THREE.Vector3();
+function tankAim(C, dt) {
+  TANK.cd -= dt;
+  camera.getWorldDirection(_tc);
+  const carYaw = Math.atan2(-_fw.z, _fw.x), camYaw = Math.atan2(-_tc.z, _tc.x);
+  let want = camYaw - carYaw; want = Math.atan2(Math.sin(want), Math.cos(want));
+  const tur = C.V.parts.turret, d = Math.atan2(Math.sin(want - tur.rotation.y), Math.cos(want - tur.rotation.y));
+  tur.rotation.y += clamp(d, -2.2 * dt, 2.2 * dt);
+}
+function tankFire() {
+  const C = DRIVE.car; if (!C || C.spec.kind !== 'tank' || TANK.cd > 0) return;
+  TANK.cd = 1.1;
+  const tur = C.V.parts.turret; tur.updateWorldMatrix(true, false);
+  const p = tur.localToWorld(new THREE.Vector3(3.5, 0.35, 0)), o = tur.localToWorld(new THREE.Vector3(0, 0.35, 0));
+  _tf.copy(p).sub(o).normalize(); _tf.y += 0.03;
+  rocketFire(p, _tf, 75, 2);
+  for (let i = 0; i < 30; i++) emit(PART.soft, p.x, p.y, p.z, _tf.x * 6 + R_(2), _tf.y * 6 + R_(2), _tf.z * 6 + R_(2), 1.2, 0.6, 0.6, 0.6, 0.62, -0.3, 1.5, 1.2);
+  for (let i = 0; i < 20; i++) emit(PART.add, p.x, p.y, p.z, _tf.x * 14 + R_(3), _tf.y * 14 + R_(3), _tf.z * 14 + R_(3), 0.2, 0.4, 1, 0.7, 0.3, 0, 2);
+  C.b.velocity.x -= _tf.x * 1.5; C.b.velocity.z -= _tf.z * 1.5;
+  PHYS.shake = Math.min(1.2, PHYS.shake + 0.5);
+  noiseBurst(0.7, 140, 1, 0.6, 'lowpass', 80); tone(60, 0.5, 0.2, 'sine');
 }
 function syncCarVisual(C) {
   const b = C.b, g = C.V.g;
@@ -256,7 +321,7 @@ function updateCars(dt) {
   for (const C of CARS.values()) {
     const still = C.b.sleepState === CANNON.Body.SLEEPING;
     if (!still || !C.drawn) { syncCarVisual(C); C.drawn = true; }
-    const park = still && !C.veh && !C.remoteBy && C !== DRIVE.car;
+    const park = still && !C.veh && !C.remoteBy && C !== DRIVE.car && !C.spec.kind;
     if (park !== !!C.parked) parkSet(C, park);
     // a car left behind rolls to a stop and loses its wheels again
     if (C.parking && C.b.velocity.length() < 0.6) { C.veh.removeFromWorld(PHYS.world); C.veh = null; setDriveShape(C, false); C.parking = false; netParked(C); }
@@ -269,14 +334,17 @@ function updateCars(dt) {
   DRIVE.flipT = up < 0.35 ? DRIVE.flipT + dt : 0;
   if (DRIVE.flipT > 2.2) { b.quaternion.setFromEuler(0, Math.atan2(-_fw.z, _fw.x), 0); b.position.y += 1.2; b.velocity.set(0, 0, 0); b.angularVelocity.set(0, 0, 0); DRIVE.flipT = 0; toast(t('cars.postavili_na_kolesa')); }
   PL.x = b.position.x; PL.z = b.position.z; PL.y = 0;
+  if (C.spec.kind === 'tank') tankAim(C, dt);
   // chase camera, mouse drag orbits around the car
   if (!drag) PL.yaw *= Math.exp(-dt * 1.6);
   const back = _fw.clone().setY(0).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), PL.yaw);
   const target = new THREE.Vector3(b.position.x, b.position.y, b.position.z);
   const look = target.clone().addScaledVector(_fw, 2).add(new THREE.Vector3(0, 0.9, 0));
-  let dist = 6.4 + Math.min(2.5, Math.abs(kmh) / 40);
-  let want = target.clone().addScaledVector(back, -dist).add(new THREE.Vector3(0, 2.3 - PL.pitch * 4, 0));
-  for (let k = 0; k < 8 && insideStatic(want.x, want.y, want.z); k++) { dist *= 0.8; want = target.clone().addScaledVector(back, -dist).add(new THREE.Vector3(0, 2.3, 0)); }
+  // the big ones get the camera further back and higher
+  const big = C.spec.kind ? 1 : 0;
+  let dist = 6.4 + big * 1.8 + Math.min(2.5, Math.abs(kmh) / 40);
+  let want = target.clone().addScaledVector(back, -dist).add(new THREE.Vector3(0, 2.3 + big - PL.pitch * 4, 0));
+  for (let k = 0; k < 8 && insideStatic(want.x, want.y, want.z); k++) { dist *= 0.8; want = target.clone().addScaledVector(back, -dist).add(new THREE.Vector3(0, 2.3 + big, 0)); }
   DRIVE.camPos.lerp(want, 1 - Math.exp(-dt * 7));
   camera.position.copy(DRIVE.camPos);
   const sh = PHYS.shake * PHYS.shake * 0.35;

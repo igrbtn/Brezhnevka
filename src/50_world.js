@@ -140,6 +140,9 @@ function buildBlock(bx, bz) {
       const c = Math.cos(ry), s = Math.sin(ry);
       car(B, G, b[0] + lx * c + lz * s, b[1] - lx * s + lz * c, ry + (rnd() < 0.5 ? 0 : Math.PI));
     }
+    // the strange zone has a tank or a monster truck in some blocks, the ruins always a truck beside the foot of a slope
+    if (plan.ruin) { car(B, G, 38, 1.5, -Math.PI / 2); B.cars[B.cars.length - 1].kind = 'truck'; }
+    else if (B.cars.length && weirdAt((bx + 0.5) * BLOCK, (bz + 0.5) * BLOCK) > 0.2 && hash2(bx * 17 + 3, bz * 19 + 5) % 3 === 0) B.cars[0].kind = hash2(bx, bz * 7) % 2 ? 'tank' : 'truck';
   });
   // lamp glows: one Points per block, light pools merged into one mesh
   if (B.lamps.length) {

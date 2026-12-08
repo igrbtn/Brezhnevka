@@ -125,7 +125,7 @@ function bossTick(dt) {
   }
   const A = BOSS.at, d = Math.hypot(A.x - PL.x, A.z - PL.z);
   bossMark(d > 70 && !LOC.inSec, d);
-  if (!BOSS.on && d < BOSS_FIGHT && !LOC.inSec) bossStart();
+  if (!BOSS.on && d < BOSS_FIGHT && !LOC.inSec && !BIG.b) bossStart();
   if (BOSS.on && (d > BOSS_FIGHT + 120 || LOC.inSec)) { bossStop(); toast(t('boss.fled'), 3); }
   if (!BOSS.on) return false;
   BOSS.t += dt;
