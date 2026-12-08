@@ -116,9 +116,12 @@ function kickProp(C, o) {
   if (C === DRIVE.car) { PHYS.shake = Math.min(0.8, PHYS.shake + sp * 0.025); DRIVE.smash++; }
   noiseBurst(0.18, P.spec.type === 'bin' || P.spec.type === 'cont' ? 700 : 260, 1.4, Math.min(0.6, sp * 0.04), 'bandpass');
 }
+const BREAKQ = [], _zeroM = new THREE.Matrix4().makeScale(0, 0, 0);
 function carImpact(C, e) {
   const c = e.contact, other = c.bi === C.b ? c.bj : c.bi;
   if (other.userData && other.userData.prop) kickProp(C, other);
+  const L = other.userData && other.userData.col && other.userData.col.lamp;
+  if (L && !L.dead && Math.hypot(C.b.velocity.x, C.b.velocity.z) > 4) { L.dead = true; L.p.dead = true; L.col.on = () => false; L.v = [C.b.velocity.x, C.b.velocity.z]; L.mine = C === DRIVE.car; BREAKQ.push(L); }
   const v = Math.abs(c.getImpactVelocityAlongNormal());
   if (v < 2.5) return;
   const pt = c.bi === C.b ? c.bi.position.vadd(c.ri) : c.bj.position.vadd(c.rj);
@@ -178,7 +181,25 @@ function syncCarVisual(C) {
   C.col.y0 = b.position.y - VOFF; C.col.y1 = b.position.y + 0.95;
 }
 function insideStatic(x, y, z) { for (const c of worldCols) if (!c.on && x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1 && y > c.y0 && y < c.y1) return true; return false; }
+// a knocked lamp: the static pole goes away after the physics step, a falling one takes its place
+function breakLamps() {
+  for (const L of BREAKQ.splice(0)) {
+    const B = L.B, sb = PHYS.statics.get(L.col);
+    if (sb) { PHYS.world.removeBody(sb); PHYS.statics.delete(L.col); }
+    if (!blocks.has(B.key)) continue;
+    B.lampIM.setMatrixAt(L.i, _zeroM); B.lampIM.instanceMatrix.needsUpdate = true;
+    const pa = B.lampPts.geometry.attributes.position; pa.setY(L.i, -500); pa.needsUpdate = true;
+    if (B.lampPool) { const pp = B.lampPool.geometry.attributes.position; for (let k = 0; k < 4; k++) pp.setY(L.i * 4 + k, -500); pp.needsUpdate = true; }
+    const P = spawnProp({ id: B.key + ':L' + L.i, type: 'pole', x: L.base.x, y: 3.52, z: L.base.z, ry: L.ry, awake: true }, B.key);
+    const [vx, vz] = L.v;
+    if (P) { P.b.velocity.set(vx * 0.35, 0.5, vz * 0.35); P.b.angularVelocity.set(vz * 0.22, R_(0.6), -vx * 0.22); }
+    burst(L.p.x, L.p.y, L.p.z, 50, 'glass', 1.2); burst(L.p.x, L.p.y, L.p.z, 40, 'spark', 1.4); burst(L.base.x, 0.5, L.base.z, 30, 'spark', 1);
+    noiseBurst(0.6, 300, 0.8, 0.5, 'lowpass'); noiseBurst(0.3, 3000, 1, 0.25, 'bandpass', 900);
+    if (L.mine) { DRIVE.smash++; PHYS.shake = Math.min(1.2, PHYS.shake + 0.5); }
+  }
+}
 function updateCars(dt) {
+  breakLamps();
   for (const C of CARS.values()) {
     if (C.b.sleepState !== CANNON.Body.SLEEPING || !C.drawn) { syncCarVisual(C); C.drawn = true; }
     // a car left behind rolls to a stop and loses its wheels again

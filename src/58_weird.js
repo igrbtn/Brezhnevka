@@ -130,7 +130,7 @@ function takeArt(A) {
 // ---------- the silhouette on the horizon: always the same distance away ----------
 function initWeird() {
   for (const m of [...W_M.car, W_M.carGlass, M.snow, M.rubber, M.chrome]) bendMat(m);
-  for (const k in PT) if (PT[k] && PT[k].im) bendMat(PT[k].im.material);
+  for (const k in PT) if (PT[k] && PT[k].im) for (const m of [].concat(PT[k].im.material)) bendMat(m);
   bendMat(W_M.ground); bendMat(W_M.glowPts); bendMat(W_M.porchGlow); bendMat(W_M.pool);
   // the ground follows the camera in 40 m steps: give it vertices so it can bend
   SKY.ground.geometry.dispose();

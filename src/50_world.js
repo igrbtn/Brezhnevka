@@ -110,7 +110,7 @@ const yardAnims = [];
 function buildBlock(bx, bz) {
   const key = bx + ',' + bz, plan = blockPlan(bx, bz);
   const G = group(bx * BLOCK, 0, bz * BLOCK, 0, scene); G.name = 'block' + key;
-  const B = { key, bx, bz, g: G, cols: [], surfs: [], sections: [], lamps: [], anims: [], porch: [], props: [], cars: [] };
+  const B = { key, bx, bz, g: G, cols: [], surfs: [], sections: [], lamps: [], lampL: [], anims: [], porch: [], props: [], cars: [] };
   BUILD = B;
   withSeed(plan.h, () => {
     // roads on the west and south edges; some segments are missing, which turns crossings into T-junctions
@@ -140,10 +140,13 @@ function buildBlock(bx, bz) {
   });
   // lamp glows: one Points per block, light pools merged into one mesh
   if (B.lamps.length) {
+    const im = dyn(new THREE.InstancedMesh(lampGeo(), [W_M.pole, W_M.lampHead], B.lampL.length));
+    B.lampL.forEach((L, i) => im.setMatrixAt(i, L.m)); im.castShadow = true; im.receiveShadow = true;
+    G.add(im); B.lampIM = im;
     const pts = new THREE.BufferGeometry().setFromPoints(B.lamps.map(l => new THREE.Vector3(l.x - bx * BLOCK, l.y, l.z - bz * BLOCK)));
-    G.add(new THREE.Points(pts, W_M.glowPts));
+    B.lampPts = new THREE.Points(pts, W_M.glowPts); G.add(B.lampPts);
     const pools = B.lamps.map(l => new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2).translate(l.x - bx * BLOCK, 0.05, l.z - bz * BLOCK));
-    const pm = new THREE.Mesh(mergeGeometries(pools), W_M.pool); pm.renderOrder = 2; G.add(pm); pools.forEach(p => p.dispose());
+    const pm = new THREE.Mesh(mergeGeometries(pools), W_M.pool); pm.renderOrder = 2; G.add(pm); B.lampPool = pm; pools.forEach(p => p.dispose());
   }
   if (B.porch.length) G.add(new THREE.Points(new THREE.BufferGeometry().setFromPoints(B.porch), W_M.porchGlow));
   bakeStatic(G);
@@ -190,11 +193,7 @@ function buildBuilding(B, G, x, z, ry, n, j, plan) {
     sph(0.07, W_M.lampHead, -0.75, 2.38, hz + 0.5, sg, { cast: false });
     B.porch.push(toB(sg, -0.75, 2.38, hz + 0.5).sub(new THREE.Vector3(B.bx * BLOCK, 0, B.bz * BLOCK)));
     { const u = toB(sg, 0.9, 0.3, hz + 0.9); prop(B, 'urn', u.x - B.bx * BLOCK, 0.3, u.z - B.bz * BLOCK); }
-    const bench = group(2.6, 0, hz + 1.4, 0, sg);
-    box(1.6, 0.05, 0.4, M.pine, 0, 0.45, 0, bench); box(1.6, 0.3, 0.04, M.pine, 0, 0.7, -0.2, bench);
-    for (const sx of [-0.7, 0.7]) box(0.06, 0.45, 0.4, M.dark, sx, 0.22, 0, bench);
-    box(1.5, 0.04, 0.36, M.snow, 0, 0.49, 0.02, bench, { cast: false });
-    col(bench, -0.8, 0.8, 0, 0.8, -0.22, 0.2);
+    benchAt(B, sg, 2.6, hz + 1.4, 0);
     const m4 = new THREE.Matrix4().makeTranslation(c - 0.75, 1.05, hz - 0.05);
     doorIM.setMatrixAt(i, m4);
     const sec = { B, bg, i, p: i + 1, n, floors: fl, street, house, doorIM, m4: m4.clone() };
@@ -212,15 +211,28 @@ function buildBuilding(B, G, x, z, ry, n, j, plan) {
   });
   doorIM.instanceMatrix.needsUpdate = true;
 }
+// street lamp geometry (base at y=0), pole and lens as two material groups
+let _lampGeo = null;
+function lampGeo() {
+  if (_lampGeo) return _lampGeo;
+  const ni = (g) => g.index ? g.toNonIndexed() : g;
+  const pole = new THREE.CylinderGeometry(0.08, 0.12, 7, 8).translate(0, 3.5, 0);
+  const arm = new THREE.BoxGeometry(1.4, 0.06, 0.06).rotateZ(0.1).translate(-0.6, 6.9, 0);
+  const head = new RoundedBoxGeometry(0.5, 0.14, 0.26, 2, 0.05).translate(-1.2, 6.86, 0);
+  const lens = new THREE.BoxGeometry(0.4, 0.03, 0.18).translate(-1.2, 6.78, 0);
+  const strip = (g) => { for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); return g; };
+  _lampGeo = mergeGeometries([mergeGeometries([pole, arm, head].map(ni).map(strip)), strip(ni(lens))], true);
+  _lampGeo.userData.shared = true;
+  return _lampGeo;
+}
 function lamp(B, P, x, z) {
   const g = group(x, 0, z, 0, P);
-  cyl(0.08, 0.12, 7, W_M.pole, 0, 3.5, 0, g, 8);
-  const arm = box(1.4, 0.06, 0.06, W_M.pole, -0.6, 6.9, 0, g); arm.rotation.z = 0.1;
-  rbox(0.5, 0.14, 0.26, 0.05, W_M.pole, -1.2, 6.86, 0, g);
-  box(0.4, 0.03, 0.18, W_M.lampHead, -1.2, 6.78, 0, g, { cast: false });
-  col(g, -0.12, 0.12, 0, 7, -0.12, 0.12);
+  const c = col(g, -0.12, 0.12, 0, 7, -0.12, 0.12);
   const p = toB(g, -1.2, 6.7, 0);
-  B.lamps.push(p);
+  g.updateWorldMatrix(true, false);
+  const L = { B, i: B.lamps.length, col: c, p, base: toB(g, 0, 0, 0), m: new THREE.Matrix4().copy(B.g.matrixWorld).invert().multiply(g.matrixWorld), ry: new THREE.Euler().setFromRotationMatrix(g.matrixWorld, 'YXZ').y, dead: false };
+  c.lamp = L;
+  B.lamps.push(p); B.lampL.push(L);
 }
 // parked cars are spawned as physics vehicles near the player (56_cars.js); here only the spec
 function car(B, G, x, z, ry) {
@@ -292,6 +304,12 @@ function funStrip(B, G, axis) {
   for (let i = 0; i < 6; i++) { const [cx, cz] = P(12 + i * 1.8, (i % 2 ? 1.6 : -1.6)); prop(B, 'cone', cx, 0.3, cz); }
   for (let i = 0; i < 6; i++) { const [cx, cz] = P(82 + i * 1.6, (i % 2 ? 1.6 : -1.6)); prop(B, 'cone', cx, 0.3, cz); }
 }
+function benchAt(B, parent, x, z, r) {
+  const g = group(x, 0, z, r, parent), p = toB(g, 0, 0, 0);
+  const ry = new THREE.Euler().setFromRotationMatrix(g.matrixWorld, 'YXZ').y;
+  parent.remove(g);
+  prop(B, 'bench', p.x - B.bx * BLOCK, 0.43, p.z - B.bz * BLOCK, { ry });
+}
 function prop(B, type, x, y, z, o = {}) { B.props.push(Object.assign({ id: B.key + ':p' + B.props.length, type, x: x + B.bx * BLOCK, y, z: z + B.bz * BLOCK, ry: rnd() * 6.28 }, o)); }
 function buildYard(B, G, plan) {
   const [cx, cz] = plan.yc;
@@ -349,7 +367,7 @@ function buildYard(B, G, plan) {
     snowman(B, cx - 3, cz + 5);
     for (let i = 0; i < 4; i++) prop(B, 'box', cx + 6 + (i % 2) * 0.52, 0.25 + Math.floor(i / 2) * 0.5, cz - 6, { ry: 0 });
     // benches round the yard
-    for (const [x, z, r] of [[-7, -3, Math.PI / 2], [7, 3, -Math.PI / 2]]) { const bn = group(x, 0, z, r, Y); box(1.6, 0.05, 0.4, M.pine, 0, 0.45, 0, bn); box(1.6, 0.3, 0.04, M.pine, 0, 0.7, -0.2, bn); for (const sx of [-0.7, 0.7]) box(0.06, 0.45, 0.4, M.dark, sx, 0.22, 0, bn); col(bn, -0.8, 0.8, 0, 0.8, -0.22, 0.2); }
+    for (const [x, z, r] of [[-7, -3, Math.PI / 2], [7, 3, -Math.PI / 2]]) benchAt(B, Y, x, z, r);
   } else {
     // park: frozen paths, a monument, benches
     mesh(quadsGeo([[-1.5, 1.5, -18, 18]], (u, v) => [u, 0.011, v], [0, 1, 0]), W_M.path, 0, 0, 0, Y, { cast: false });
@@ -362,7 +380,7 @@ function buildYard(B, G, plan) {
     for (const s of [-1, 1]) { cyl(0.11, 0.1, 0.9, bm, s * 0.16, 0.0 + 0.45, 0, st, 8); const a = cyl(0.08, 0.08, 0.8, bm, s * 0.42, 1.55, 0, st, 8); a.rotation.z = -s * 2.6; }
     col(Y, -0.7, 0.7, 0, 6, -0.7, 0.7);
     surf(Y, -3, 3, -3, 3, 0.4);
-    for (const [x, z, r] of [[4, -6, Math.PI / 2], [-4, 6, -Math.PI / 2], [6, 4, Math.PI], [-6, -4, 0]]) { const bn = group(x, 0, z, r, Y); box(1.6, 0.05, 0.4, M.pine, 0, 0.45, 0, bn); box(1.6, 0.3, 0.04, M.pine, 0, 0.7, -0.2, bn); for (const sx of [-0.7, 0.7]) box(0.06, 0.45, 0.4, M.dark, sx, 0.22, 0, bn); col(bn, -0.8, 0.8, 0, 0.8, -0.22, 0.2); }
+    for (const [x, z, r] of [[4, -6, Math.PI / 2], [-4, 6, -Math.PI / 2], [6, 4, Math.PI], [-6, -4, 0]]) benchAt(B, Y, x, z, r);
   }
   // garbage containers with a pile of boxes, crates, a snowman in the park, road works
   const gx = rr(20, 76);
@@ -468,7 +486,7 @@ function updateSky(t, cam, dt) {
   if (ACT.sec) { SKY.snowU.uInv.value.copy(ACT.sec.inv); SKY.snowU.uSec.value = 1; } else SKY.snowU.uSec.value = 0;
   // the three lamps nearest the camera get real spot lights
   _lampTmp.length = 0;
-  for (const B of blocks.values()) for (const l of B.lamps) { const d = (l.x - cam.position.x) ** 2 + (l.z - cam.position.z) ** 2; if (d < 3600) _lampTmp.push([d, l]); }
+  for (const B of blocks.values()) for (const l of B.lamps) { const d = (l.x - cam.position.x) ** 2 + (l.z - cam.position.z) ** 2; if (d < 3600 && !l.dead) _lampTmp.push([d, l]); }
   _lampTmp.sort((a, b) => a[0] - b[0]);
   SKY.spots.forEach((s, i) => {
     const e = _lampTmp[i];

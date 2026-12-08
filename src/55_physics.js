@@ -33,7 +33,7 @@ function syncStatics() {
       b.userData = { static: true }; PHYS.world.addBody(b); PHYS.statics.set(c, b); continue;
     }
     const b = new CANNON.Body({ mass: 0, shape: new CANNON.Box(V3((c.x1 - c.x0) / 2, (c.y1 - c.y0) / 2, (c.z1 - c.z0) / 2)), position: V3((c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2, (c.z0 + c.z1) / 2) });
-    b.userData = { static: true };
+    b.userData = { static: true, col: c };
     PHYS.world.addBody(b); PHYS.statics.set(c, b);
   }
 }
@@ -55,6 +55,13 @@ function initPropTypes() {
   add('urn', new THREE.CylinderGeometry(0.3, 0.2, 0.6, 12), M.concreteWall, () => new CANNON.Cylinder(0.3, 0.2, 0.6, 10), 18);
   add('cont', new THREE.BoxGeometry(1.2, 1.1, 0.9), W_M.green, () => new CANNON.Box(V3(0.6, 0.55, 0.45)), 110, 60);
   add('snow', new THREE.SphereGeometry(1, 16, 12), M.snow, null, 0, 300);
+  { const ni = (g) => g.index ? g.toNonIndexed() : g;
+    const seat = [new THREE.BoxGeometry(1.6, 0.05, 0.4).translate(0, 0.45, 0), new THREE.BoxGeometry(1.6, 0.3, 0.04).translate(0, 0.7, -0.2)];
+    const legs = [-0.7, 0.7].map(sx => new THREE.BoxGeometry(0.06, 0.45, 0.4).translate(sx, 0.22, 0));
+    const snow = new THREE.BoxGeometry(1.5, 0.04, 0.36).translate(0, 0.49, 0.02);
+    const g = mergeGeometries([mergeGeometries(seat.map(ni)), mergeGeometries(legs.map(ni)), ni(snow)], true).translate(0, -0.425, 0);
+    add('bench', g, [M.pine, M.dark, M.snow], () => new CANNON.Box(V3(0.8, 0.425, 0.22)), 35, 200); }
+  add('pole', lampGeo().clone().translate(0, -3.5, 0), [W_M.pole, W_M.lampHead], () => new CANNON.Box(V3(0.11, 3.5, 0.11)), 90, 40);
   // snowman face rides on the head ball
   const face = mergeGeometries([
     new THREE.ConeGeometry(0.05, 0.3, 8).rotateX(Math.PI / 2).translate(0, 0, 0.42),
