@@ -1,7 +1,7 @@
 // ===== the far city goes strange: the further from home, the more the world bends, glows and breaks =====
 // weirdness W is 0 around home and grows to 1 about three kilometres out. Everything here is seeded by
 // block coordinates, so friends in one room meet the same anomalies.
-const WEIRD = { w: 0, g: 1, bend: { value: 0 }, fovKick: 0, warpT: 0, gravT: 25, said: 0, zoneSaid: {}, sil: null, art: new Set(), nearZone: null, mirror: false, ride: null, kleinT: 0, drift: null, invT: 0 };
+const WEIRD = { w: 0, g: 1, bend: { value: 0 }, fovKick: 0, warpT: 0, gravT: 25, said: 0, zoneSaid: {}, sil: null, art: new Set(), nearZone: null, mirror: false, ride: null, kleinT: 0, drift: null, invT: 0, opened: {} };
 const mir = () => (WEIRD.mirror ? -1 : 1);
 const weirdAt = (x, z) => clamp((Math.hypot(x, z) - 320) / 2600, 0, 1);
 const ART_KINDS = [
@@ -260,19 +260,23 @@ function seams(K, G, x, z) {
   for (const s of [-1, 1]) { const m = curtain(0xff6ad5); m.position.set(x + s * h, 0, z); m.rotation.y = Math.PI / 2; }
   if (K.type === 'klein') for (const s of [-1, 1]) { const m = curtain(0x6ad8ff); m.position.set(x, 0, z + s * h); }
   for (const m of list) bendTree(m);
-  K.B.anims.push((dt, tt) => { for (let i = 0; i < list.length; i++) { list[i].material.map.offset.x = tt * (i % 2 ? 0.05 : -0.05); list[i].material.opacity = 0.35 + 0.15 * Math.sin(tt * 1.5 + i); } });
+  K.B.anims.push((dt, tt) => { const open = glueOpen(K); for (let i = 0; i < list.length; i++) { list[i].visible = !open; list[i].material.map.offset.x = tt * (i % 2 ? 0.05 : -0.05); list[i].material.opacity = 0.35 + 0.15 * Math.sin(tt * 1.5 + i); } });
 }
 const _ge = new THREE.Euler(0, 0, 0, 'YXZ');
+// once a square has carried you across, it comes unglued for three minutes: the walls go out and you can walk away
+function glueOpen(K) { return TT - (WEIRD.opened[K.B.key + K.type] ?? -1e9) < 180; }
 function glueTick(K) {
   const C = DRIVE.car, p = C ? C.b.position : _kp.set(PL.x, PL.y, PL.z);
   const lx = p.x - K.x, lz = p.z - K.z, h = K.h;
   const inside = Math.abs(lx) <= h && Math.abs(lz) <= h;
-  if (inside && !K.inside && (!WEIRD.zoneSaid[K.B.key + K.type] || TT - WEIRD.zoneSaid[K.B.key + K.type] > 60)) { WEIRD.zoneSaid[K.B.key + K.type] = TT; toast(t(`weird.glue_${K.type}`), 5); }
-  if (K.inside && !inside) {
+  const open = glueOpen(K);
+  if (inside && !K.inside && !open && (!WEIRD.zoneSaid[K.B.key + K.type] || TT - WEIRD.zoneSaid[K.B.key + K.type] > 60)) { WEIRD.zoneSaid[K.B.key + K.type] = TT; toast(t(`weird.glue_${K.type}`), 5); }
+  if (K.inside && !inside && open) { if (WEIRD.mirror) setMirror(false); }
+  else if (K.inside && !inside) {
     let nx = p.x, nz = p.z, flip = false;
     if (Math.abs(lx) > h && Math.abs(lz) <= h) { nx = p.x - Math.sign(lx) * 2 * h; nz = K.z - lz; flip = true; }
     else if (K.type === 'klein' && Math.abs(lz) > h && Math.abs(lx) <= h) nz = p.z - Math.sign(lz) * 2 * h;
-    if (nx !== p.x || nz !== p.z) { glueMove(nx, nz, flip); K.inside = true; return; }
+    if (nx !== p.x || nz !== p.z) { glueMove(nx, nz, flip); K.inside = true; WEIRD.opened[K.B.key + K.type] = TT; toast(t('weird.glue_open'), 4); return; }
   }
   K.inside = inside;
 }
