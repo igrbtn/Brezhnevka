@@ -33,14 +33,14 @@ function buildWC(A) {
   const w = group(3.22, 0, 0.7, -Math.PI / 2, A); // local +z faces the door (-x)
   mesh(lathe([[0.1, 0], [0.12, 0], [0.11, 0.1], [0.08, 0.2], [0.17, 0.33], [0.19, 0.4], [0, 0.4]], 24), M.porcelain, 0, 0, 0.05, w).scale.z = 1.25;
   const seat = mesh(new THREE.TorusGeometry(0.16, 0.025, 8, 24), std({ color: 0x2a1a10, roughness: 0.4 }), 0, 0.42, 0.06, w); seat.rotation.x = Math.PI / 2; seat.scale.y = 1.2;
-  hinge(w, 0, 0.44, -0.12, (p) => { const l = mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.02, 24), std({ color: 0x2a1a10, roughness: 0.4 }), 0, 0.01, 0.18, p); l.scale.z = 1.15; }, -1.5, { axis: 'x', labels: ['поднять крышку', 'опустить крышку'], sOpen: 'thud' });
+  hinge(w, 0, 0.44, -0.12, (p) => { const l = mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.02, 24), std({ color: 0x2a1a10, roughness: 0.4 }), 0, 0.01, 0.18, p); l.scale.z = 1.15; }, -1.5, { axis: 'x', labels: [t('rooms.podnyat_kryshku'), t('rooms.opustit_kryshku')], sOpen: 'thud' });
   box(0.42, 0.24, 0.18, std({ color: 0x5a6a6a, roughness: 0.5 }), 0, 1.95, -0.2, w);
   cyl(0.02, 0.02, 1.55, M.metal, 0, 1.12, -0.25, w, 8);
   const chainG = group(0.15, 1.85, -0.1, 0, w);
   cyl(0.003, 0.003, 0.55, M.metal, 0, -0.27, 0, chainG, 4);
   const hnd = cyl(0.014, 0.012, 0.07, M.porcelain, 0, -0.58, 0, chainG, 8);
   dyn(chainG);
-  tagIt([chainG], { label: () => 'смыть', act: () => { sfx('flush'); KIT.flushT = 1.2; } });
+  tagIt([chainG], { label: () => t('rooms.smyt'), act: () => { sfx('flush'); KIT.flushT = 1.2; } });
   onFrame((dt) => { if (KIT.flushT > 0) { KIT.flushT -= dt; chainG.position.y = 1.85 - Math.sin(Math.min(1, KIT.flushT) * Math.PI) * 0.08; } });
   hnd.castShadow = false;
   col(A, 2.95, 3.5, 0, 0.45, 0.42, 0.98);
@@ -77,12 +77,12 @@ function buildKids(A) {
   const sh = mesh(new THREE.ConeGeometry(0.09, 0.13, 20, 1, true), lampM, 0, 0.36, -0.06, lamp); sh.rotation.x = -0.5;
   const lb = std({ color: 0xffffff, emissive: 0xfff0c0, emissiveIntensity: 0 }); DL.emis.push({ m: lb, lo: 0, hi: 3 }); sph(0.025, lb, 0, 0.33, -0.05, lamp, { cast: false });
   pointLight(lamp, 0, 0.25, -0.1, 'desklamp', 1.2, 0xffe2a8, 3);
-  tagIt(lamp, { label: () => rooms.desklamp.on ? 'выключить лампу' : 'включить лампу', act: () => setRoom('desklamp') });
+  tagIt(lamp, { label: () => rooms.desklamp.on ? t('rooms.vyklyuchit_lampu') : t('rooms.vklyuchit_lampu'), act: () => setRoom('desklamp') });
   const globe = group(0.3, 0.735, 0.05, 0, desk);
   cyl(0.05, 0.06, 0.02, M.dark, 0, 0.01, 0, globe, 16); cyl(0.005, 0.005, 0.12, M.brass, 0, 0.07, 0, globe, 6);
   const gtex = canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#3a6aa8'; g.fillRect(0, 0, w, h); g.fillStyle = '#c8b070'; for (let i = 0; i < 18; i++) { g.beginPath(); g.ellipse(rnd() * w, rr(20, 108), rr(8, 30), rr(6, 20), rnd() * 3, 0, 7); g.fill(); } g.strokeStyle = 'rgba(255,255,255,.3)'; for (let x = 0; x < w; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } });
   const ball = dyn(mesh(new THREE.SphereGeometry(0.1, 24, 16), std({ map: gtex, roughness: 0.4 }), 0, 0.2, 0, globe)); ball.rotation.z = 0.4;
-  let spin = 0; tagIt(ball, { label: () => 'крутануть глобус', act: () => { spin = 8; sfx('drawer'); } });
+  let spin = 0; tagIt(ball, { label: () => t('rooms.krutanut_globus'), act: () => { spin = 8; sfx('drawer'); } });
   onFrame((dt) => { if (spin > 0.01) { ball.rotation.y += spin * dt; spin *= Math.exp(-dt * 0.8); } });
   for (let i = 0; i < 3; i++) box(0.21, 0.015, 0.29, std({ color: [0x2a4a8a, 0x8a2a2a, 0x2a6a3a][i], roughness: 0.8 }), -0.05 + i * 0.01, 0.745 + i * 0.016, -0.05, desk);
   cyl(0.03, 0.03, 0.09, std({ color: 0x8a2a2a }), 0.48, 0.78, 0.15, desk, 12);
@@ -103,7 +103,7 @@ function buildKids(A) {
     g.fillStyle = '#fff'; for (let i = 0; i < 40; i++) g.fillRect(rnd() * w, rnd() * h * 0.7, 1.5, 1.5);
     g.fillStyle = '#c8302a'; g.beginPath(); g.moveTo(w / 2, h * 0.2); g.lineTo(w / 2 + 12, h * 0.45); g.lineTo(w / 2 + 12, h * 0.7); g.lineTo(w / 2 - 12, h * 0.7); g.lineTo(w / 2 - 12, h * 0.45); g.fill();
     g.fillStyle = '#ffb040'; g.beginPath(); g.moveTo(w / 2 - 9, h * 0.7); g.lineTo(w / 2, h * 0.86); g.lineTo(w / 2 + 9, h * 0.7); g.fill();
-    g.fillStyle = '#fff'; g.font = 'bold 16px sans-serif'; g.textAlign = 'center'; g.fillText('КОСМОС', w / 2, h - 10);
+    g.fillStyle = '#fff'; g.font = 'bold 16px sans-serif'; g.textAlign = 'center'; g.fillText(t('rooms.kosmos'), w / 2, h - 10);
   });
   mesh(new THREE.PlaneGeometry(1.6, 1.2).rotateX(-Math.PI / 2), M.rugKids, 1.9, 0.004, 3.3, A, { cast: false });
   const car = group(2.2, 0, 3.0, 0.7, A), cm = std({ color: 0x2a7ad0, roughness: 0.3 });
@@ -132,7 +132,7 @@ function buildBedroom(A) {
   const alarm = group(0.42, 0.5, -2.1, Math.PI / 2, A);
   cyl(0.05, 0.05, 0.03, M.red, 0, 0.07, 0, alarm, 20).rotation.x = Math.PI / 2;
   for (const s of [-1, 1]) sph(0.02, M.chrome, s * 0.03, 0.125, 0, alarm);
-  tagIt(alarm, { label: () => 'завести будильник', act: () => { for (let i = 0; i < 8; i++) tone(2600, 0.06, 0.12, 'square', i * 0.09); } });
+  tagIt(alarm, { label: () => t('rooms.zavesti_budilnik'), act: () => { for (let i = 0; i < 8; i++) tone(2600, 0.06, 0.12, 'square', i * 0.09); } });
   const wr = cabinet(A, 2.92, 0, -3.4, -Math.PI / 2, 1.4, 2.0, 0.56, { shelves: [1.7] });
   cyl(0.01, 0.01, 1.35, M.chrome, 0, 1.6, 0, wr.g, 8).rotation.z = Math.PI / 2;
   for (let i = 0; i < 7; i++) rbox(0.05, rr(0.7, 1.2), 0.4, 0.02, M.coat[i % 4], -0.55 + i * 0.18, 1.6 - 0.55, 0, wr.g);
@@ -140,7 +140,7 @@ function buildBedroom(A) {
   const tr = group(2.85, 0, -4.98, 0, A);
   box(0.6, 0.04, 0.42, M.walnut, 0, 0.72, 0, tr); box(0.56, 0.68, 0.38, M.walnut, 0, 0.36, 0, tr);
   box(0.32, 0.6, 0.02, M.walnut, 0, 1.06, -0.17, tr); box(0.29, 0.56, 0.005, M.mirror, 0, 1.06, -0.157, tr, { cast: false });
-  for (const s of [-1, 1]) hinge(tr, s * 0.16, 0.8, -0.17, (p) => { bnd(s > 0 ? 0 : -0.16, s > 0 ? 0.16 : 0, 0, 0.5, -0.01, 0.01, M.walnut, p); bnd(s > 0 ? 0.01 : -0.15, s > 0 ? 0.15 : -0.01, 0.02, 0.48, 0.01, 0.014, M.mirror, p, { cast: false }); }, -s * 0.7, { labels: ['раскрыть зеркало', 'сложить зеркало'], sOpen: 'latch' });
+  for (const s of [-1, 1]) hinge(tr, s * 0.16, 0.8, -0.17, (p) => { bnd(s > 0 ? 0 : -0.16, s > 0 ? 0.16 : 0, 0, 0.5, -0.01, 0.01, M.walnut, p); bnd(s > 0 ? 0.01 : -0.15, s > 0 ? 0.15 : -0.01, 0.02, 0.48, 0.01, 0.014, M.mirror, p, { cast: false }); }, -s * 0.7, { labels: [t('rooms.raskryt_zerkalo'), t('rooms.slozhit_zerkalo')], sOpen: 'latch' });
   for (let i = 0; i < 3; i++) mesh(lathe([[0, 0], [0.02, 0], [0.02, 0.06], [0.006, 0.08], [0.006, 0.1]], 12), std({ color: [0xc8a0d0, 0x80c0b0, 0xe0b070][i], transparent: true, opacity: 0.7 }), -0.15 + i * 0.12, 0.74, 0.08, tr, { cast: false });
   col(A, 2.53, 3.2, 0, 1.4, -5.2, -4.75);
   const rug = mesh(new THREE.PlaneGeometry(1.8, 1.25), M.rugBed, 0.205, 1.55, -3.2, A, { cast: false }); rug.rotation.y = Math.PI / 2;
@@ -161,10 +161,10 @@ function buildBath(A) {
   for (const s of [-1, 1]) { const k = cyl(0.025, 0.025, 0.03, std({ color: s < 0 ? 0x2a6ad0 : 0xd03a2a }), s * 0.1, 0.03, 0.03, tap, 10); k.castShadow = false; }
   BATH.stream = dyn(mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.5, 8, 1, true), M.water, 0, -0.27, 0.18, tap, { cast: false }));
   BATH.stream.visible = false;
-  tagIt(tap, { label: () => BATH.tapOn ? 'закрыть кран' : 'открыть кран', act: () => { BATH.tapOn = !BATH.tapOn; sfx('latch'); } });
+  tagIt(tap, { label: () => BATH.tapOn ? t('rooms.zakryt_kran') : t('rooms.otkryt_kran'), act: () => { BATH.tapOn = !BATH.tapOn; sfx('latch'); } });
   const plug = group(0.62, 0.6, 0, 0, tub);
   cyl(0.003, 0.003, 0.18, M.chrome, 0, -0.08, 0, plug, 4); cyl(0.02, 0.02, 0.012, M.rubber, 0, -0.18, 0, plug, 10);
-  tagIt(plug, { label: () => 'выдернуть пробку', act: () => { BATH.drain = 4; sfx('drawer'); } });
+  tagIt(plug, { label: () => t('rooms.vydernut_probku'), act: () => { BATH.drain = 4; sfx('drawer'); } });
   col(A, 3.32, 4.88, 0, 0.6, -3.4, -2.7);
   // washbasin, mirror cabinet, machine, basin on the wall
   const sk = group(3.3, 0, -2.05, Math.PI / 2, A);
@@ -173,9 +173,9 @@ function buildBath(A) {
   const st = group(0, 0.95, 0.05, 0, sk);
   cyl(0.01, 0.01, 0.12, M.chrome, 0, 0, 0.06, st, 8).rotation.x = Math.PI / 2;
   BATH.sinkStream = dyn(mesh(new THREE.CylinderGeometry(0.006, 0.008, 0.13, 8, 1, true), M.water, 0, -0.07, 0.11, st, { cast: false })); BATH.sinkStream.visible = false;
-  tagIt(st, { label: () => BATH.sinkOn ? 'закрыть кран' : 'открыть кран', act: () => { BATH.sinkOn = !BATH.sinkOn; sfx('latch'); } });
+  tagIt(st, { label: () => BATH.sinkOn ? t('rooms.zakryt_kran') : t('rooms.otkryt_kran'), act: () => { BATH.sinkOn = !BATH.sinkOn; sfx('latch'); } });
   const mc = cabinet(sk, 0, 1.25, 0.08, 0, 0.45, 0.55, 0.14, { doors: 1, shelves: [0.27], col: false });
-  mc.doors[0].it.label = () => mc.doors[0].target ? 'закрыть шкафчик' : 'открыть шкафчик';
+  mc.doors[0].it.label = () => mc.doors[0].target ? t('rooms.zakryt_shkafchik') : t('rooms.otkryt_shkafchik');
   box(0.4, 0.5, 0.004, M.mirror, 0, 1.25 + 0.275, 0.165, sk, { cast: false }).userData.keep = true;
   for (let i = 0; i < 3; i++) cyl(0.02, 0.02, 0.1, std({ color: [0xe0c040, 0x40a0c0, 0xe06040][i] }), -0.12 + i * 0.08, 1.33, 0.06, mc.g, 10);
   col(A, 3.3, 3.72, 0, 1.0, -2.3, -1.8);
@@ -217,10 +217,10 @@ function buildKitchen(A) {
     const kn = cyl(0.02, 0.02, 0.025, M.ivory, -0.18 + i * 0.12, 0.76, 0.3, sv, 12); kn.rotation.x = Math.PI / 2;
     const B = { on: false, fl, kn };
     const pk = mesh(new THREE.BoxGeometry(0.11, 0.1, 0.1), M.dark, -0.18 + i * 0.12, 0.76, 0.3, sv); pk.visible = false;
-    tagIt([kn, pk], { label: () => B.on ? 'выключить конфорку' : 'зажечь конфорку', act: () => { B.on = !B.on; fl.visible = B.on; kn.rotation.z = B.on ? 1.2 : 0; sfx(B.on ? 'ignite' : 'click'); } });
+    tagIt([kn, pk], { label: () => B.on ? t('rooms.vyklyuchit_konforku') : t('rooms.zazhech_konforku'), act: () => { B.on = !B.on; fl.visible = B.on; kn.rotation.z = B.on ? 1.2 : 0; sfx(B.on ? 'ignite' : 'click'); } });
     dyn(kn); KIT.burners.push(B);
   });
-  hinge(sv, -0.22, 0.08, 0.29, (p) => { bnd(0, 0.44, 0, 0.55, 0, 0.02, M.enamel, p); mesh(new THREE.PlaneGeometry(0.3, 0.25), std({ color: 0x1a1a1a, roughness: 0.1 }), 0.22, 0.3, 0.021, p, { cast: false }); box(0.3, 0.02, 0.03, M.chrome, 0.22, 0.5, 0.035, p); }, 0, { axis: 'x', labels: ['открыть духовку', 'закрыть духовку'], sOpen: 'drawer', sClose: 'thud' });
+  hinge(sv, -0.22, 0.08, 0.29, (p) => { bnd(0, 0.44, 0, 0.55, 0, 0.02, M.enamel, p); mesh(new THREE.PlaneGeometry(0.3, 0.25), std({ color: 0x1a1a1a, roughness: 0.1 }), 0.22, 0.3, 0.021, p, { cast: false }); box(0.3, 0.02, 0.03, M.chrome, 0.22, 0.5, 0.035, p); }, 0, { axis: 'x', labels: [t('rooms.otkryt_duhovku'), t('rooms.zakryt_duhovku')], sOpen: 'drawer', sClose: 'thud' });
   // swap oven to rotate down around its bottom edge
   const ovP = sv.children[sv.children.length - 1];
   const ovM = movers[movers.length - 1]; ovM.apply = (v) => { ovP.rotation.z = 0; ovP.rotation.x = v * 1.4; };
@@ -241,7 +241,7 @@ function buildKitchen(A) {
   const kt = group(0.3, 0.86, -0.24, 0, K);
   cyl(0.012, 0.012, 0.3, M.chrome, 0, 0.15, 0, kt, 8); cyl(0.01, 0.01, 0.2, M.chrome, 0, 0.3, 0.1, kt, 8).rotation.x = Math.PI / 2;
   KIT.stream = dyn(mesh(new THREE.CylinderGeometry(0.007, 0.01, 0.28, 8, 1, true), M.water, 0, 0.16, 0.2, kt, { cast: false })); KIT.stream.visible = false;
-  tagIt(kt, { label: () => KIT.tapOn ? 'закрыть кран' : 'открыть кран', act: () => { KIT.tapOn = !KIT.tapOn; sfx('latch'); } });
+  tagIt(kt, { label: () => KIT.tapOn ? t('rooms.zakryt_kran') : t('rooms.otkryt_kran'), act: () => { KIT.tapOn = !KIT.tapOn; sfx('latch'); } });
   // fridge with a light inside
   const fr = group(0.83, 0, -0.03, 0, K);
   rbox(0.6, 1.5, 0.58, 0.06, M.enamel, 0, 0.75, -0.01, fr);
@@ -251,7 +251,7 @@ function buildKitchen(A) {
   for (let i = 0; i < 3; i++) { cyl(0.03, 0.03, 0.2, std({ color: 0xf4f4f4, roughness: 0.2 }), -0.15 + i * 0.07, 0.96, 0.05, fr, 10); cyl(0.031, 0.031, 0.02, std({ color: 0x2a8a3a }), -0.15 + i * 0.07, 1.07, 0.05, fr, 10); }
   rbox(0.3, 0.08, 0.08, 0.03, std({ color: 0xa84a4a, roughness: 0.6 }), 0.05, 0.5, 0.05, fr);
   for (let i = 0; i < 6; i++) sph(0.022, std({ color: 0xf0e6d0 }), -0.18 + (i % 3) * 0.05, 1.18, -0.05 + Math.floor(i / 3) * 0.05, fr);
-  const fd = hinge(fr, 0.3, 0.02, 0.28, (p) => { rbox(0.6, 1.46, 0.06, 0.03, M.enamel, -0.3, 0.73, 0.03, p); box(0.04, 0.3, 0.05, M.chrome, -0.54, 0.95, 0.08, p); box(0.25, 0.04, 0.01, M.chrome, -0.3, 1.3, 0.062, p); }, 1.7, { labels: ['открыть холодильник', 'закрыть холодильник'], sOpen: 'drawer', sClose: 'thud' });
+  const fd = hinge(fr, 0.3, 0.02, 0.28, (p) => { rbox(0.6, 1.46, 0.06, 0.03, M.enamel, -0.3, 0.73, 0.03, p); box(0.04, 0.3, 0.05, M.chrome, -0.54, 0.95, 0.08, p); box(0.25, 0.04, 0.01, M.chrome, -0.3, 1.3, 0.062, p); }, 1.7, { labels: [t('rooms.otkryt_holodilnik'), t('rooms.zakryt_holodilnik')], sOpen: 'drawer', sClose: 'thud' });
   onFrame(() => { KIT.fridgeIn.emissiveIntensity = fd.v * 0.9; if (fd.v > 0.1) loopSound('fridge', true, { f: 120, type: 'lowpass', gain: 0.04 }); else loopSound('fridge', false); });
   col(A, 7.15, 7.8, 0, 1.6, -3.98, -1.7);
   // wall cabinets and gas pipe
@@ -271,7 +271,7 @@ function buildKitchen(A) {
   const rt = group(5.0, 1.65, -3.6, Math.PI / 2, A);
   rbox(0.2, 0.15, 0.08, 0.02, std({ color: 0x8a6a4a, roughness: 0.6 }), 0, 0, 0.04, rt);
   box(0.14, 0.09, 0.005, std({ color: 0x4a3a2a }), 0, 0, 0.081, rt);
-  tagIt(rt, { label: () => KIT.radio ? 'выключить радиоточку' : 'включить радиоточку', act: () => { KIT.radio = !KIT.radio; sfx('click'); KIT.radioT = 0; } });
+  tagIt(rt, { label: () => KIT.radio ? t('rooms.vyklyuchit_radiotochku') : t('rooms.vklyuchit_radiotochku'), act: () => { KIT.radio = !KIT.radio; sfx('click'); KIT.radioT = 0; } });
   // pendulum wall clock
   const hc = group(5.0, 1.85, -1.85, Math.PI / 2, A);
   box(0.2, 0.24, 0.06, M.walnut, 0, 0, 0.03, hc); mesh(new THREE.CircleGeometry(0.075, 24), M.ivory, 0, 0.02, 0.061, hc);
@@ -290,7 +290,7 @@ function buildCorridor(A) {
   // mezzanine cupboard over the end of the corridor
   const an = group(7.4, 2.05, -0.9, -Math.PI / 2, A);
   bnd(-0.5, 0.5, 0, 0.55, -0.4, 0.38, M.walnut, an);
-  for (const [hx, sg] of [[-0.5, 1], [0.5, -1]]) hinge(an, hx, 0.02, 0.39, (p) => { bnd(sg > 0 ? 0 : -0.5, sg > 0 ? 0.5 : 0, 0, 0.5, 0, 0.02, M.walnut, p); box(0.012, 0.08, 0.02, M.brass, sg * 0.45, 0.25, 0.03, p); }, -sg * 1.5, { speed: 2.4, sOpen: 'drawer', sClose: 'latch', labels: ['открыть антресоль', 'закрыть антресоль'] });
+  for (const [hx, sg] of [[-0.5, 1], [0.5, -1]]) hinge(an, hx, 0.02, 0.39, (p) => { bnd(sg > 0 ? 0 : -0.5, sg > 0 ? 0.5 : 0, 0, 0.5, 0, 0.02, M.walnut, p); box(0.012, 0.08, 0.02, M.brass, sg * 0.45, 0.25, 0.03, p); }, -sg * 1.5, { speed: 2.4, sOpen: 'drawer', sClose: 'latch', labels: [t('rooms.otkryt_antresol'), t('rooms.zakryt_antresol')] });
   const shoe = group(1.0, 0, -1.25, 0, A);
   box(0.7, 0.35, 0.28, M.walnut, 0, 0.175, 0, shoe);
   for (let i = 0; i < 3; i++) rbox(0.1, 0.08, 0.26, 0.04, M.felt, -0.2 + i * 0.2, 0.39, 0, shoe);

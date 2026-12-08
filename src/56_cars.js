@@ -42,7 +42,7 @@ function spawnCar(spec, owner) {
   const C = { spec, owner, b, V, veh: null, col: { x0: 0, x1: 0, y0: 0, y1: 1.5, z0: 0, z1: 0 }, hurt: 0 };
   b.userData = { car: C };
   b.addEventListener('collide', (e) => carImpact(C, e));
-  tagIt(V.proxy, { label: () => 'сесть за руль', act: () => enterCar(C) });
+  tagIt(V.proxy, { label: () => t('cars.sest_za_rul'), act: () => enterCar(C) });
   CARS.set(spec.id, C); dynCols.push(C.col);
   syncCarVisual(C);
   return C;
@@ -73,10 +73,10 @@ function enterCar(C) {
   DRIVE.spot.intensity = 900;
   PL.yaw = 0; PL.pitch = -0.12;
   DRIVE.camPos.copy(camera.position);
-  $('speed').style.display = 'block'; $('jumpBtn').textContent = 'ТОРМОЗ'; $('useBtn').textContent = 'ВЫЙТИ'; $('ballBtn').textContent = 'НИТРО';
+  $('speed').style.display = 'block'; $('jumpBtn').textContent = t('cars.tormoz'); $('useBtn').textContent = t('cars.vyyti'); $('ballBtn').textContent = t('cars.nitro');
   sfx('door'); setTimeout(() => sfx('thud'), 350);
   noiseBurst(0.8, 120, 1, 0.3, 'lowpass', 60);
-  toast('W/S: газ и тормоз, A/D: руль, Shift: нитро, пробел: ручник, H: гудок, E: выйти', 4);
+  toast(t('cars.w_s_gaz'), 4);
 }
 function exitCar() {
   const C = DRIVE.car; if (!C) return;
@@ -96,7 +96,7 @@ function exitCar() {
   const f = q.vmult(V3(1, 0, 0));
   tp(spot[0], 0, spot[1], Math.atan2(-f.x, -f.z), 0);
   camera.fov = 70; camera.updateProjectionMatrix();
-  $('speed').style.display = 'none'; $('jumpBtn').textContent = 'ПРЫГ'; $('useBtn').textContent = 'РУКА'; $('ballBtn').textContent = 'СНЕЖОК'; DRIVE.nitroHeld = false;
+  $('speed').style.display = 'none'; $('jumpBtn').textContent = t('ui.jump'); $('useBtn').textContent = t('ui.use'); $('ballBtn').textContent = t('ui.ball'); DRIVE.nitroHeld = false;
   loopSound('engine', false); loopSound('skid', false);
   sfx('door'); setTimeout(() => sfx('thud'), 300);
 }
@@ -189,7 +189,7 @@ function updateCars(dt) {
   // flipped over: put it back on its wheels
   const up = _tmpV.set(0, 1, 0).applyQuaternion(_cq).y;
   DRIVE.flipT = up < 0.35 ? DRIVE.flipT + dt : 0;
-  if (DRIVE.flipT > 2.2) { b.quaternion.setFromEuler(0, Math.atan2(-_fw.z, _fw.x), 0); b.position.y += 1.2; b.velocity.set(0, 0, 0); b.angularVelocity.set(0, 0, 0); DRIVE.flipT = 0; toast('Поставили на колёса'); }
+  if (DRIVE.flipT > 2.2) { b.quaternion.setFromEuler(0, Math.atan2(-_fw.z, _fw.x), 0); b.position.y += 1.2; b.velocity.set(0, 0, 0); b.angularVelocity.set(0, 0, 0); DRIVE.flipT = 0; toast(t('cars.postavili_na_kolesa')); }
   PL.x = b.position.x; PL.z = b.position.z; PL.y = 0;
   // chase camera, mouse drag orbits around the car
   if (!drag) PL.yaw *= Math.exp(-dt * 1.6);
@@ -237,5 +237,5 @@ function updateCars(dt) {
   const L = AU.loops.engine;
   if (L && AU.ctx) { const gear = Math.abs(kmh) % 32; L.src.frequency.setTargetAtTime(38 + gear * 2.6 + Math.abs(DRIVE.thr) * 18 + Math.abs(kmh) * 0.35, AU.ctx.currentTime, 0.06); }
   loopSound('skid', slip > 0.35 && Math.abs(kmh) > 6, { f: 1300, q: 1.6, gain: 0.06 });
-  $('speed').innerHTML = Math.round(Math.abs(kmh)) + '<small>км/ч</small><div class="nbar"><i style="width:' + Math.round(DRIVE.nitro * 100) + '%"></i></div>' + (DRIVE.smash ? '<div class="smash">сбито: ' + DRIVE.smash + '</div>' : '');
+  $('speed').innerHTML = Math.round(Math.abs(kmh)) + '<small>' + t('cars.kmh') + '</small><div class="nbar"><i style="width:' + Math.round(DRIVE.nitro * 100) + '%"></i></div>' + (DRIVE.smash ? '<div class="smash">' + t('cars.smashed', { n: DRIVE.smash }) + '</div>' : '');
 }

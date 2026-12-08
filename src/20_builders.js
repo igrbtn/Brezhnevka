@@ -143,13 +143,13 @@ function windowUnit(F, o = {}) {
   const mk = (pair, sgn, label) => {
     const [pi, po] = pair;
     const id = {};
-    return openable(dyn(group(0, 0, 0, 0, F)), [pi, po], (v) => { pi.rotation.y = -sgn * 1.45 * v; po.rotation.y = -sgn * 1.15 * v; if (v > 0.05) openWindows.add(id); else openWindows.delete(id); }, { labels: [label, 'закрыть ' + label.split(' ').slice(1).join(' ')], sOpen: 'latch', speed: 1.4 });
+    return openable(dyn(group(0, 0, 0, 0, F)), [pi, po], (v) => { pi.rotation.y = -sgn * 1.45 * v; po.rotation.y = -sgn * 1.15 * v; if (v > 0.05) openWindows.add(id); else openWindows.delete(id); }, { labels: [label, t('builders.zakryt') + label.split(' ').slice(1).join(' ')], sOpen: 'latch', speed: 1.4 });
   };
   const L = leafPair(x - w / 2 + fw, y0 + fw, pw, ph - fh - 0.04, 1);
   const Rr = leafPair(x + w / 2 - fw, y0 + fw, pw, ph, -1);
   const Fo = leafPair(x - w / 2 + fw, y0 + h - fw - fh, pw, fh, 1);
   for (const p of [...L.slice(0, 2), ...Rr.slice(0, 2), ...Fo.slice(0, 2)]) dyn(p);
-  mk(L, 1, 'открыть окно'); mk(Rr, -1, 'открыть окно'); mk(Fo, 1, 'открыть форточку');
+  mk(L, 1, t('builders.otkryt_okno')); mk(Rr, -1, t('builders.otkryt_okno')); mk(Fo, 1, t('builders.otkryt_fortochku'));
 }
 function radiator(F, x, z, n = 11) {
   const g = group(x, 0, z, 0, F);
@@ -197,7 +197,7 @@ function lightSwitch(P, x, y, z, ry, name) {
   rbox(0.085, 0.085, 0.02, 0.008, mat, 0, 0, 0.01, g, { cast: false });
   const rock = rbox(0.036, 0.05, 0.016, 0.005, mat, 0, 0, 0.022, g, { cast: false }); dyn(rock);
   rock.rotation.x = r.on ? -0.28 : 0.28; r.rockers.push(rock);
-  tagIt(g, { label: () => rooms[name].on ? 'выключить свет' : 'включить свет', act: () => setRoom(name) });
+  tagIt(g, { label: () => rooms[name].on ? t('builders.vyklyuchit_svet') : t('builders.vklyuchit_svet'), act: () => setRoom(name) });
   return g;
 }
 function pointLight(P, x, y, z, name, max, color = 0xffc27a, dist = 7) {

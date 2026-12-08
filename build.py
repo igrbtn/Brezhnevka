@@ -4,6 +4,7 @@
 Output dist/index.html is a single self-contained file: it opens from file://, from Telegram and offline.
 Needs `npm install` once (pinned versions in package.json).
 """
+import json
 import pathlib
 import re
 import subprocess
@@ -20,6 +21,10 @@ def build(minify: bool = True) -> pathlib.Path:
     parts = sorted(p for p in SRC.glob("*.js") if re.match(r"\d\d_", p.name))
     code = "\n".join(f"// ---- {p.name} ----\n{p.read_text()}" for p in parts)
     code = code.replace("__VERSION__", version)
+    strings = json.loads((SRC / "locale" / "ru.json").read_text())
+    if "/*__L10N__*/{}" not in code:
+        sys.exit("core has no /*__L10N__*/{} placeholder")
+    code = code.replace("/*__L10N__*/{}", json.dumps(strings, ensure_ascii=False))
     entry = ROOT / "dist" / ".entry.js"
     entry.parent.mkdir(exist_ok=True)
     entry.write_text(code)

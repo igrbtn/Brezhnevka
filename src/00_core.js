@@ -5,6 +5,8 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as CANNON from 'cannon-es';
 window.__ok = true;
+const L10N = /*__L10N__*/{};
+function t(k, p) { let s = L10N[k] ?? k; if (p) for (const n in p) s = s.split('{' + n + '}').join(p[n]); return s; }
 
 const VERSION = '__VERSION__';
 const FLOORS = 9, FH = 2.8, F1 = 1.2, CEIL = 2.6;
@@ -230,7 +232,7 @@ function updateMovers(dt) {
 function tagIt(objs, it) { for (const o of [].concat(objs)) o.traverse(n => { if (n.isMesh) n.userData.it = it; }); return it; }
 function openable(node, parts, apply, o = {}) {
   const m = mover(apply, o.speed || 2.2, node);
-  const labels = o.labels || ['открыть', 'закрыть'];
+  const labels = o.labels || [t('core.otkryt'), t('core.zakryt')];
   m.it = tagIt(parts || node, {
     label: () => m.target ? labels[1] : labels[0],
     act: () => { m.target = m.target ? 0 : 1; sfx(m.target ? (o.sOpen || 'door') : (o.sClose || o.sOpen || 'door')); if (o.onToggle) o.onToggle(m.target); }
@@ -245,7 +247,7 @@ function hinge(parent, x, y, z, build, angle, o = {}) {
 }
 function slider(parent, x, y, z, build, dx, dy, dz, o = {}) {
   const p = group(x, y, z, 0, parent); build(p);
-  return openable(p, o.parts || p, (v) => { p.position.set(x + dx * v, y + dy * v, z + dz * v); }, Object.assign({ sOpen: 'drawer', labels: ['выдвинуть', 'задвинуть'] }, o));
+  return openable(p, o.parts || p, (v) => { p.position.set(x + dx * v, y + dy * v, z + dz * v); }, Object.assign({ sOpen: 'drawer', labels: [t('core.vydvinut'), t('core.zadvinut')] }, o));
 }
 const devices = [];
 const onFrame = (fn) => devices.push(fn);

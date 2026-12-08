@@ -115,7 +115,7 @@ function updateProps(dt) {
   for (const im of touched) im.instanceMatrix.needsUpdate = true;
 }
 function throwSnowball() {
-  if (LOC.inSec || DRIVE.car) { toast('Снежки только на улице'); return; }
+  if (LOC.inSec || DRIVE.car) { toast(t('physics.snezhki_tolko_na')); return; }
   const d = new THREE.Vector3(); camera.getWorldDirection(d);
   const p = camera.position.clone().addScaledVector(d, 0.5);
   const P = spawnProp({ id: 'ball' + Math.random(), type: 'snow', r: 0.1, x: p.x, y: p.y, z: p.z, awake: true, thrown: true, life: 6 });

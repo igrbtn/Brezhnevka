@@ -38,11 +38,12 @@ function goHome() {
   tp(p.x, p.y, p.z, Math.atan2(-(q.x - p.x), -(q.z - p.z)), -0.05);
   updateBlocks(PL.x, PL.z, true);
 }
-$('bHome').addEventListener('click', () => { if (DRIVE.car) exitCar(); goHome(); toast('Дома'); });
+$('bHome').addEventListener('click', () => { if (DRIVE.car) exitCar(); goHome(); toast(t('main.doma')); });
 
-// quality
-const QN = ['Качество: низкое', 'Качество: среднее', 'Качество: высокое'];
-let Q = +(localStorage.getItem('brezh.q') ?? (isTouch ? 0 : 1));
+// quality: 'auto' starts low on touch devices and drops a level when the frame rate stays low
+const QK = ['ui.q_low', 'ui.q_mid', 'ui.q_high'];
+let QMODE = localStorage.getItem('brezh.q') ?? 'auto';
+let Q = QMODE === 'auto' ? (isTouch ? 0 : 1) : +QMODE;
 function applyQuality() {
   renderer.setPixelRatio(Q === 0 ? Math.min(1, devicePixelRatio) * 0.8 : Q === 1 ? Math.min(1.5, devicePixelRatio) : Math.min(2, devicePixelRatio));
   renderer.setSize(innerWidth, innerHeight);
@@ -51,15 +52,77 @@ function applyQuality() {
   if (cl.shadow.map) { cl.shadow.map.dispose(); cl.shadow.map = null; }
   scene.traverse(o => { if (o.material && !Array.isArray(o.material)) o.material.needsUpdate = true; });
   worldR = Q === 0 ? 1 : 2;
-  $('bQuality').textContent = QN[Q].split(': ')[1].replace(/^./, c => c.toUpperCase());
-  localStorage.setItem('brezh.q', Q);
 }
-$('bQuality').addEventListener('click', () => { Q = (Q + 1) % 3; applyQuality(); updateBlocks(PL.x, PL.z, true); toast(QN[Q]); });
+function setQualityMode(m) {
+  QMODE = m; localStorage.setItem('brezh.q', m);
+  Q = m === 'auto' ? (isTouch ? 0 : 1) : +m;
+  applyQuality(); updateBlocks(PL.x, PL.z, true);
+}
+const FPS = { t: 0, n: 0, low: 0 };
+function watchFps(dt) {
+  if (QMODE !== 'auto' || Q === 0 || paused) return;
+  FPS.t += dt; FPS.n++;
+  if (FPS.t < 1) return;
+  const fps = FPS.n / FPS.t; FPS.t = 0; FPS.n = 0;
+  FPS.low = fps < 26 ? FPS.low + 1 : 0;
+  if (FPS.low >= 4) { FPS.low = 0; Q--; applyQuality(); updateBlocks(PL.x, PL.z, true); toast(t('ui.q_down', { q: t(QK[Q]) }), 3); }
+}
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+// save: where the player is, and which entrance and apartment were active
+const SAVE_KEY = 'brezh.save.v1';
+function saveGame() {
+  if (!started) return;
+  try {
+    if (DRIVE.car) { const p = DRIVE.car.b.position; PL.x = p.x; PL.z = p.z; PL.y = 0; }
+    let sec = null;
+    if (ACT.sec) for (const B of blocks.values()) { const i = B.sections.indexOf(ACT.sec); if (i >= 0) { sec = [B.key, i]; break; } }
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ x: PL.x, y: PL.y, z: PL.z, yaw: PL.yaw, sec, k: ACT.k, s: ACT.s, inside: LOC.inSec }));
+  } catch (e) { /* private mode or full storage: just play without saving */ }
+}
+function loadGame() {
+  let S = null;
+  try { S = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { S = null; }
+  if (!S || !isFinite(S.x) || !isFinite(S.z)) return false;
+  updateBlocks(S.x, S.z, true);
+  if (S.sec) {
+    const B = blocks.get(S.sec[0]), sec = B && B.sections[S.sec[1]];
+    if (sec) activate(sec, S.k || 1, S.s || 1);
+  }
+  if (S.inside && !S.sec) return false;
+  tp(S.x, S.inside ? S.y : 0, S.z, S.yaw, 0);
+  return true;
+}
+addEventListener('pagehide', saveGame);
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(); });
+
+// menu
+for (const el of document.querySelectorAll('[data-i18n]')) el.innerHTML = t(el.dataset.i18n);
+let started = false;
+function showMenu(on) {
+  paused = on;
+  $('menu').classList.toggle('off', !on);
+  $('mPlay').textContent = t(started || localStorage.getItem(SAVE_KEY) ? 'ui.continue' : 'ui.play');
+  $('mNew').classList.toggle('hide', !started && !localStorage.getItem(SAVE_KEY));
+  $('mQuality').value = QMODE;
+  if (on) { saveGame(); for (const k in keys) keys[k] = false; }
+}
+function startPlay(fresh) {
+  audio();
+  if (!started) {
+    started = true;
+    if (fresh || !loadGame()) goHome(); else toast(t('ui.welcome_back'), 2);
+  } else if (fresh) { if (DRIVE.car) exitCar(); goHome(); }
+  showMenu(false); clock.getDelta();
+}
+$('mPlay').addEventListener('click', () => startPlay(false));
+$('mNew').addEventListener('click', () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ } startPlay(true); });
+$('mQuality').addEventListener('change', (e) => { setQualityMode(e.target.value); toast(t('ui.q_toast', { q: e.target.selectedOptions[0].textContent }), 2); });
 
 applyQuality();
 goHome();
 for (const r of ['living', 'torsher', 'kit', 'corr']) setRoom(r, true, false);
+showMenu(true);
 
 // where the player is relative to the active section
 const LOC = { inSec: false, inApt: false, inStair: false, lp: new THREE.Vector3(), ap: new THREE.Vector3() };
@@ -85,9 +148,9 @@ let whereT = 0;
 function updateWhere(dt) {
   whereT -= dt; if (whereT > 0) return; whereT = 0.25;
   const sec = ACT.sec; let txt = '';
-  if (LOC.inApt) txt = `${sec.street}, д. ${sec.house}, кв. ${aptNumber(sec.p, ACT.k, ACT.s)} · ${ACT.k} этаж`;
-  else if (LOC.inStair) { const k = clamp(Math.round((LOC.lp.y - F1) / FH) + 1, 1, FLOORS); txt = `${sec.street}, д. ${sec.house}, подъезд ${sec.p} · ${LOC.lp.y < F1 - 0.3 ? 'вход' : k + ' этаж'}${inCabin(LOC.lp) ? ' · лифт' : ''}`; }
-  else { const n = nearestSection(PL, 40); txt = n ? `${n.street}, д. ${n.house}, подъезд ${n.p}` : (Math.abs(((PL.x % BLOCK) + BLOCK) % BLOCK - 0) < 8 || Math.abs(((PL.x % BLOCK) + BLOCK) % BLOCK - BLOCK) < 8 ? STREETS_X[((Math.floor((PL.x + BLOCK / 2) / BLOCK) % 10) + 10) % 10] : STREETS_Z[((Math.floor((PL.z + BLOCK / 2) / BLOCK) % 10) + 10) % 10]); }
+  if (LOC.inApt) txt = t('where.apt', { street: sec.street, house: sec.house, apt: aptNumber(sec.p, ACT.k, ACT.s), floor: ACT.k });
+  else if (LOC.inStair) { const k = clamp(Math.round((LOC.lp.y - F1) / FH) + 1, 1, FLOORS); txt = t('where.stair', { street: sec.street, house: sec.house, p: sec.p, at: LOC.lp.y < F1 - 0.3 ? t('where.entrance') : t('where.floor', { k }) }) + (inCabin(LOC.lp) ? t('where.lift') : ''); }
+  else { const n = nearestSection(PL, 40); txt = n ? t('where.street', { street: n.street, house: n.house, p: n.p }) : (Math.abs(((PL.x % BLOCK) + BLOCK) % BLOCK - 0) < 8 || Math.abs(((PL.x % BLOCK) + BLOCK) % BLOCK - BLOCK) < 8 ? STREETS_X[((Math.floor((PL.x + BLOCK / 2) / BLOCK) % 10) + 10) % 10] : STREETS_Z[((Math.floor((PL.z + BLOCK / 2) / BLOCK) % 10) + 10) % 10]); }
   $('where').textContent = txt;
 }
 
@@ -132,11 +195,12 @@ function step(dt) {
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.opacity = 0; }
   if (hintT > 0) { hintT -= dt * (PL.moved ? 2 : 1); if (hintT <= 0) $('hint').style.opacity = 0; }
   if (PL.y < -20) goHome();
+  if (frameN % 600 === 0) saveGame();
 }
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, clock.getDelta());
-  if (!paused) step(dt);
+  if (!paused) { step(dt); watchFps(dt); }
   renderer.render(scene, camera);
 }
 frame();
@@ -147,6 +211,7 @@ window.__game = {
   get hover() { return hover ? hover.label() : null; },
   look(yaw, pitch) { PL.yaw = yaw; PL.pitch = pitch; },
   // deterministic stepping for automated tests (rAF is throttled in hidden tabs)
+  play() { startPlay(false); },
   sim(n, codes = []) { for (const c of codes) keys[c] = true; for (let i = 0; i < n; i++) step(1 / 60); for (const c of codes) keys[c] = false; renderer.render(scene, camera); return this.info(); },
   aptToWorld, secToWorld: (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(ACT.sec.m),
   info: () => ({ v: VERSION, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, blocks: blocks.size, pos: [PL.x, PL.y, PL.z].map(v => +v.toFixed(2)), where: $('where').textContent })

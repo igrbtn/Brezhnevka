@@ -27,7 +27,7 @@ function buildApartment() {
   APT.plateTex = new THREE.CanvasTexture(plateC); APT.plateTex.colorSpace = THREE.SRGBColorSpace; APT.plateC = plateC;
   APT_DOORS.entrance = door(A, {
     axis: 'z', c: 0.1, t: 0.2, a0: 0.15, a1: 0.95, h: 2.05, swing: 1, hinge: 'a0', mat: M.padded, frame: M.doorPaint,
-    opts: { sOpen: 'latch', sClose: 'thud', labels: ['открыть дверь', 'закрыть дверь'] },
+    opts: { sOpen: 'latch', sClose: 'thud', labels: [t('apartment.otkryt_dver'), t('apartment.zakryt_dver')] },
     decor: (p, off, lw, lh, th) => {
       for (let i = 0; i < 3; i++) for (let j = 0; j < 5; j++) sph(0.008, M.brass, -th / 2 - 0.004, 0.35 + j * 0.35, off - 0.25 + i * 0.25, p, { cast: false });
       cyl(0.009, 0.009, th + 0.02, M.brass, 0, 1.55, off, p, 10).rotation.z = Math.PI / 2;

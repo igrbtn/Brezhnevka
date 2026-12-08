@@ -1,3 +1,4 @@
+import json
 import pathlib
 import re
 import shutil
@@ -27,3 +28,18 @@ def test_build_produces_single_file(tmp_path):
         subprocess.run(["node", "--check", str(mod)], check=True)
     else:
         pytest.skip("node not installed")
+
+
+def test_every_ui_string_key_exists():
+    strings = json.loads((ROOT / "src" / "locale" / "ru.json").read_text())
+    used = set()
+    for p in (ROOT / "src").glob("[0-9][0-9]_*.js"):
+        used |= set(re.findall(r"\bt\('([a-z0-9_.]+)'", p.read_text()))
+    used |= set(re.findall(r'data-i18n="([a-z0-9_.]+)"', (ROOT / "src" / "template.html").read_text()))
+    assert not used - strings.keys()
+    # no Cyrillic literals left in code: UI text lives in the locale file
+    for p in (ROOT / "src").glob("[0-9][0-9]_*.js"):
+        for line in p.read_text().splitlines():
+            if line.strip().startswith("//"):
+                continue
+            assert not re.search(r"[а-яА-ЯёЁ]", line), (p.name, line[:80])

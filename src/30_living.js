@@ -99,7 +99,7 @@ function buildLiving(LR) {
   mesh(new RoundedBoxGeometry(0.44, 0.34, 0.03, 3, 0.03), LIV.screen, -0.07, 0.86, 0.218, tv, { cast: false });
   const knobs = [];
   for (let i = 0; i < 3; i++) { const k = cyl(0.017, 0.017, 0.02, M.ivory, 0.23, 0.98 - i * 0.07, 0.235, tv, 14); k.rotation.x = Math.PI / 2; knobs.push(k); }
-  tagIt(knobs, { label: () => LIV.tvOn ? 'выключить телевизор' : 'включить телевизор', act: () => { LIV.tvOn = !LIV.tvOn; sfx('click'); } });
+  tagIt(knobs, { label: () => LIV.tvOn ? t('living.vyklyuchit_televizor') : t('living.vklyuchit_televizor'), act: () => { LIV.tvOn = !LIV.tvOn; sfx('click'); } });
   box(0.1, 0.12, 0.005, std({ color: 0x3a3530, roughness: 1 }), 0.23, 0.69, 0.228, tv);
   doily(tv, 0, 1.107, 0, 0.2);
   box(0.06, 0.03, 0.05, M.plastic, -0.1, 1.12, -0.05, tv);
@@ -140,7 +140,7 @@ function buildLiving(LR) {
   cyl(0.002, 0.002, 0.16, M.chrome, 0.012, 0.09, 0, gh, 4).rotation.z = 0.15;
   mesh(lathe([[0, 0], [0.04, 0], [0.055, 0.05], [0.05, 0.06], [0, 0.06]], 20), M.porcelain, -0.36, 0.764, 0.2, table);
   const np = mesh(new THREE.PlaneGeometry(0.3, 0.42).rotateX(-Math.PI / 2), std({ map: canvasTex(128, 180, (g, w, h) => {
-    g.fillStyle = '#e4ddc8'; g.fillRect(0, 0, w, h); g.fillStyle = '#222'; g.font = 'bold 16px serif'; g.fillText('ВЕЧЕРНИЙ', 10, 20);
+    g.fillStyle = '#e4ddc8'; g.fillRect(0, 0, w, h); g.fillStyle = '#222'; g.font = 'bold 16px serif'; g.fillText(t('living.vecherniy'), 10, 20);
     g.fillStyle = 'rgba(40,40,40,.55)'; for (let c = 0; c < 3; c++) for (let y = 34; y < h - 6; y += 5) g.fillRect(8 + c * 40, y, 34 - (rnd() < 0.15 ? 12 : 0), 2);
     g.fillStyle = 'rgba(60,60,60,.5)'; g.fillRect(48, 40, 70, 46);
   }), roughness: 1 }), -0.25, 0.766, -0.12, table, { cast: false });
@@ -160,12 +160,12 @@ function buildLiving(LR) {
   box(0.1, 0.03, 0.005, LIV.dial, 0.11, 0.14, 0.081, radio);
   const rk = [];
   for (const y of [0.08, 0.04]) { const k = cyl(0.014, 0.014, 0.015, M.ivory, 0.11, y, 0.085, radio, 12); k.rotation.x = Math.PI / 2; rk.push(k); }
-  tagIt(radio, { label: () => LIV.radioOn ? 'выключить радио' : 'включить радио', act: () => { LIV.radioOn = !LIV.radioOn; sfx('click'); } });
+  tagIt(radio, { label: () => LIV.radioOn ? t('living.vyklyuchit_radio') : t('living.vklyuchit_radio'), act: () => { LIV.radioOn = !LIV.radioOn; sfx('click'); } });
   const phone = group(0.22, 0.72, 0.02, 0.2, km);
   rbox(0.2, 0.09, 0.22, 0.03, M.red, 0, 0.045, 0, phone);
   const hs = mesh(new THREE.CapsuleGeometry(0.026, 0.15, 4, 10), M.red, 0, 0.115, -0.03, phone); hs.rotation.z = Math.PI / 2;
   const dial = cyl(0.058, 0.058, 0.01, M.ivory, 0, 0.083, 0.06, phone, 24); dial.rotation.x = 0.35;
-  tagIt(phone, { label: () => 'снять трубку', act: () => { tone(425, 1.2, 0.08); toast('Гудок... Никто не звонит.'); } });
+  tagIt(phone, { label: () => t('living.snyat_trubku'), act: () => { tone(425, 1.2, 0.08); toast(t('living.gudok_nikto_ne')); } });
   const shelf = group(-1.05, 0, Z1 - 0.1, Math.PI, LR);
   for (const y of [1.32, 1.7]) { box(0.86, 0.02, 0.2, M.walnut, 0, y, 0, shelf); bookRow(shelf, -0.42, 0.42, y + 0.01, -0.09, 0.24, 0.17); }
   for (const x of [-0.44, 0.44]) box(0.02, 0.52, 0.2, M.walnut, x, 1.55, 0, shelf);
@@ -186,9 +186,9 @@ function buildLiving(LR) {
   const cal = group(0.12, 1.56, Z1 - 0.004, Math.PI, LR);
   mesh(new THREE.PlaneGeometry(0.2, 0.27), std({ roughness: 1, map: canvasTex(128, 172, (g, w, h) => {
     g.fillStyle = '#f2eee2'; g.fillRect(0, 0, w, h); g.fillStyle = '#b02a20'; g.fillRect(0, 0, w, 34);
-    g.fillStyle = '#fff'; g.font = 'bold 17px sans-serif'; g.textAlign = 'center'; g.fillText('ДЕКАБРЬ', 64, 24);
+    g.fillStyle = '#fff'; g.font = 'bold 17px sans-serif'; g.textAlign = 'center'; g.fillText(t('living.dekabr'), 64, 24);
     g.fillStyle = '#b02a20'; g.font = 'bold 64px serif'; g.fillText('17', 64, 104);
-    g.fillStyle = '#333'; g.font = '13px sans-serif'; g.fillText('воскресенье', 64, 130); g.fillText('1978', 64, 154);
+    g.fillStyle = '#333'; g.font = '13px sans-serif'; g.fillText(t('living.voskresene'), 64, 130); g.fillText('1978', 64, 154);
   }) }), 0, 0, 0, cal, { cast: false });
   const portrait = (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#b89a6a'); gr.addColorStop(1, '#6a5232'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = '#3a2a18'; g.beginPath(); g.ellipse(w / 2, h * 0.42, w * 0.16, h * 0.15, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(w / 2, h * 0.95, w * 0.36, h * 0.3, 0, 0, 7); g.fill(); noise(g, w, h, 30); };
   framePic(LR, X0 + 0.005, 1.7, -1.35, Math.PI / 2, 0.22, 0.3, portrait);
@@ -199,7 +199,7 @@ function buildLiving(LR) {
   const tsm = M.lampShade.clone(); const TL = roomLight('torsher'); TL.emis.push({ m: tsm, lo: 0, hi: 0.9 });
   mesh(new THREE.CylinderGeometry(0.12, 0.22, 0.3, 24, 1, true), tsm, 0, 1.58, 0, tor);
   pointLight(tor, 0, 1.5, 0, 'torsher', 1.6, 0xffb060, 4);
-  tagIt(tor, { label: () => rooms.torsher.on ? 'выключить торшер' : 'включить торшер', act: () => setRoom('torsher') });
+  tagIt(tor, { label: () => rooms.torsher.on ? t('living.vyklyuchit_torsher') : t('living.vklyuchit_torsher'), act: () => setRoom('torsher') });
   col(LR, -2.1, -1.66, 0, 1.8, 1.53, 1.97);
 }
 function drawTV(t) {

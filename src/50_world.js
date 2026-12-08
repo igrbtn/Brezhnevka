@@ -1,7 +1,7 @@
 // ===== the endless city: deterministic blocks of nine-storey panel buildings =====
 const SEC_L = SEC_W;
-const STREETS_X = ['ул. Строителей', 'ул. Гагарина', 'ул. Космонавтов', 'ул. Садовая', 'ул. Энтузиастов', 'ул. Молодёжная', 'ул. Пушкина', 'ул. Терешковой', 'ул. Ломоносова', 'ул. Северная'];
-const STREETS_Z = ['пр. Мира', 'ул. Ленина', 'ул. Комсомольская', 'ул. Победы', 'ул. Шахтёров', 'ул. Чехова', 'ул. Весенняя', 'ул. Циолковского', 'ул. Лесная', 'ул. Заводская'];
+const STREETS_X = [t('world.ul_stroiteley'), t('world.ul_gagarina'), t('world.ul_kosmonavtov'), t('world.ul_sadovaya'), t('world.ul_entuziastov'), t('world.ul_molodezhnaya'), t('world.ul_pushkina'), t('world.ul_tereshkovoy'), t('world.ul_lomonosova'), t('world.ul_severnaya')];
+const STREETS_Z = [t('world.pr_mira'), t('world.ul_lenina'), t('world.ul_komsomolskaya'), t('world.ul_pobedy'), t('world.ul_shahterov'), t('world.ul_chehova'), t('world.ul_vesennyaya'), t('world.ul_tsiolkovskogo'), t('world.ul_lesnaya'), t('world.ul_zavodskaya')];
 
 // ---------- facade atlas: 4 sections = 76 m by 27 m ----------
 function facadeAtlas(back) {
@@ -323,7 +323,7 @@ function buildYard(B, G, plan) {
     for (const s of [-1, 1]) cyl(0.012, 0.012, 1.95, M.metal, s * 0.25, -0.98, 0, seat, 4);
     box(0.6, 0.05, 0.3, W_M.yellow, 0, -1.95, 0, seat);
     const SW = { a: 0.05 };
-    tagIt(seat, { label: () => 'раскачать качели', act: () => { SW.a = Math.min(1.0, SW.a + 0.45); noiseBurst(0.4, 1800, 8, 0.05, 'bandpass', 1400); } });
+    tagIt(seat, { label: () => t('world.raskachat_kacheli'), act: () => { SW.a = Math.min(1.0, SW.a + 0.45); noiseBurst(0.4, 1800, 8, 0.05, 'bandpass', 1400); } });
     B.anims.push((dt, t) => { seat.rotation.x = SW.a * Math.sin(t * 2.24); SW.a = Math.max(0.03, SW.a * Math.exp(-dt * 0.12)); });
     col(sw, -1.3, 1.3, 0, 2.5, -0.9, 0.9);
     // carousel
@@ -331,7 +331,7 @@ function buildYard(B, G, plan) {
     cyl(1.3, 1.3, 0.08, W_M.green, 0, 0.35, 0, car0, 24); cyl(0.06, 0.06, 1.1, M.metal, 0, 0.85, 0, car0, 8);
     for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; const r = cyl(0.03, 0.03, 1.2, W_M.yellow, Math.cos(a) * 0.6, 1.0, Math.sin(a) * 0.6, car0, 6); r.rotation.z = Math.PI / 2; r.rotation.y = -a; }
     const CR = { w: 0 };
-    tagIt(car0, { label: () => 'раскрутить карусель', act: () => { CR.w = Math.min(6, CR.w + 2.5); noiseBurst(0.5, 600, 2, 0.08, 'bandpass', 300); } });
+    tagIt(car0, { label: () => t('world.raskrutit_karusel'), act: () => { CR.w = Math.min(6, CR.w + 2.5); noiseBurst(0.5, 600, 2, 0.08, 'bandpass', 300); } });
     B.anims.push((dt) => { car0.rotation.y += CR.w * dt; CR.w *= Math.exp(-dt * 0.35); });
     col(Y, 2.7, 5.3, 0, 1.0, -1.3, 1.3);
     // slide, sandbox, horizontal bar

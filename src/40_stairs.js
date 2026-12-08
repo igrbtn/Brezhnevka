@@ -52,7 +52,7 @@ function buildStairs() {
     windowUnit(F, { w: 1.2, h: 1.2, y0: 0.9, open: false, outside: false });
     radiator(F, 0, 0.1, 7);
   }
-  entranceDoor = door(G, { axis: 'x', c: 5.45, t: 0.1, a0: -1.25, a1: -0.25, h: 2.1, swing: 1, hinge: 'a0', mat: std({ color: 0x6a3a22, roughness: 0.6 }), frame: M.doorPaint, opts: { sOpen: 'door', sClose: 'thud', labels: ['открыть дверь подъезда', 'закрыть дверь подъезда'] } });
+  entranceDoor = door(G, { axis: 'x', c: 5.45, t: 0.1, a0: -1.25, a1: -0.25, h: 2.1, swing: 1, hinge: 'a0', mat: std({ color: 0x6a3a22, roughness: 0.6 }), frame: M.doorPaint, opts: { sOpen: 'door', sClose: 'thud', labels: [t('stairs.otkryt_dver_podezda'), t('stairs.zakryt_dver_podezda')] } });
   let edT = 0;
   onFrame((dt) => { if (entranceDoor.target === 1) { edT += dt; if (edT > 6) { entranceDoor.target = 0; sfx('thud'); edT = 0; } } else edT = 0; });
   // back wall with elevator doors
@@ -71,9 +71,9 @@ function buildStairs() {
   const mbm = std({ color: 0x5a7a9a, roughness: 0.5, metalness: 0.3 });
   box(1.2, 0.75, 0.2, mbm, 0, 0.375, 0.1, mb);
   for (let r = 0; r < 3; r++) for (let c = 0; c < 6; c++) { box(0.17, 0.2, 0.01, std({ color: 0x6a8aaa, roughness: 0.5, metalness: 0.3 }), -0.5 + c * 0.2, 0.15 + r * 0.24, 0.205, mb, { cast: false }); box(0.08, 0.01, 0.012, M.dark, -0.5 + c * 0.2, 0.2 + r * 0.24, 0.212, mb, { cast: false }); }
-  tagIt(mb, { label: () => 'заглянуть в почтовый ящик', act: () => { sfx('latch'); toast(pick(['Газета «Правда» и квитанция за свет', 'Журнал «Мурзилка»!', 'Пусто. Только реклама кружка юных техников', 'Открытка от бабушки из Ташкента'])); } });
+  tagIt(mb, { label: () => t('stairs.zaglyanut_v_pochtovyy'), act: () => { sfx('latch'); toast(pick([t('stairs.gazeta_pravda_i'), t('stairs.zhurnal_murzilka'), t('stairs.pusto_tolko_reklama'), t('stairs.otkrytka_ot_babushki')])); } });
   const nb = group(-1.495, 1.45, 4.35, Math.PI / 2, G);
-  mesh(new THREE.PlaneGeometry(0.6, 0.42), std({ roughness: 1, map: canvasTex(256, 180, (g, w, h) => { g.fillStyle = '#efe9d6'; g.fillRect(0, 0, w, h); g.fillStyle = '#222'; g.font = 'bold 20px serif'; g.textAlign = 'center'; g.fillText('ОБЪЯВЛЕНИЕ', w / 2, 30); g.font = '15px serif'; ['С 10 по 24 декабря', 'горячей воды не будет.', 'Собрание жильцов', 'в субботу в 18:00.', 'Домком'].forEach((t, i) => g.fillText(t, w / 2, 60 + i * 23)); }) }), 0, 0, 0, nb, { cast: false });
+  mesh(new THREE.PlaneGeometry(0.6, 0.42), std({ roughness: 1, map: canvasTex(256, 180, (g, w, h) => { g.fillStyle = '#efe9d6'; g.fillRect(0, 0, w, h); g.fillStyle = '#222'; g.font = 'bold 20px serif'; g.textAlign = 'center'; g.fillText(t('stairs.obyavlenie'), w / 2, 30); g.font = '15px serif'; [t('stairs.s_10_po'), t('stairs.goryachey_vody_ne'), t('stairs.sobranie_zhiltsov'), t('stairs.v_subbotu_v'), t('stairs.domkom')].forEach((t, i) => g.fillText(t, w / 2, 60 + i * 23)); }) }), 0, 0, 0, nb, { cast: false });
   // landings, flights, intermediate landings
   for (let k = 1; k <= FLOORS; k++) {
     const y = floorY(k);
@@ -101,7 +101,7 @@ function buildStairs() {
     const btnM = std({ color: 0xb0302a, emissive: 0xff3010, emissiveIntensity: 0 });
     cyl(0.022, 0.022, 0.02, btnM, 0, 0, 0.025, cb, 14).rotation.x = Math.PI / 2;
     const kk = k; dyn(cb);
-    tagIt(cb, { label: () => 'вызвать лифт', act: () => { sfx('click'); elevCall(kk); } });
+    tagIt(cb, { label: () => t('stairs.vyzvat_lift'), act: () => { sfx('click'); elevCall(kk); } });
     ELEV['btn' + k] = btnM;
     cyl(0.04, 0.04, 0.02, M.paint, 0, y + CEIL - 0.01, -0.3, G, 12, { cast: false });
     sph(0.045, M.stairBulb, 0, y + CEIL - 0.08, -0.3, G, { cast: false, recv: false });
@@ -129,7 +129,7 @@ function buildStairs() {
       rbox(0.05, 0.07, 0.015, 0.006, std({ color: 0xe8e0d0 }), 0, 0, 0.007, bell, { cast: false });
       cyl(0.012, 0.012, 0.012, M.dark, 0, 0, 0.018, bell, 10).rotation.x = Math.PI / 2;
       const ss = s;
-      tagIt(bell, { label: () => 'позвонить', act: () => { sfx('bell'); setTimeout(() => toast(ACT.k === kk && ACT.s === ss ? 'Это же наша квартира. Дома никого, все в гостиной!' : pick(['Тишина... никого нет дома', 'Из-за двери: «Кто там?»', 'Гавкает собака', 'Из-за двери: «Мы ничего не покупаем!»', 'Слышно телевизор, но никто не открывает', 'Шаркают тапочки... и тишина'])), 900); } });
+      tagIt(bell, { label: () => t('stairs.pozvonit'), act: () => { sfx('bell'); setTimeout(() => toast(ACT.k === kk && ACT.s === ss ? t('stairs.eto_zhe_nasha') : pick([t('stairs.tishina_nikogo_net'), t('stairs.iz_za_dveri'), t('stairs.gavkaet_sobaka'), t('stairs.iz_za_dveri_2'), t('stairs.slyshno_televizor_no'), t('stairs.sharkayut_tapochki_i')])), 900); } });
     }
   }
   // elevator cabin
@@ -153,7 +153,7 @@ function buildStairs() {
     const r = (k - 1) % 2, row = Math.floor((k - 1) / 2);
     const b = dyn(mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.015, 14).rotateX(Math.PI / 2), bm, -0.035 + r * 0.07, 0.07 + row * 0.11, 0.012, pan, { cast: false }));
     const kk = k; ELEV['cb' + k] = bm;
-    tagIt(b, { label: () => 'этаж ' + kk, act: () => { sfx('click'); elevCall(kk, true); } });
+    tagIt(b, { label: () => t('stairs.etazh') + kk, act: () => { sfx('click'); elevCall(kk, true); } });
   }
   col(G, -0.9, -0.8, 0, 2.2, -3.4, -1.85, { dy }); col(G, 0.8, 0.9, 0, 2.2, -3.4, -1.85, { dy });
   col(G, -0.8, 0.8, 0, 2.2, -3.5, -3.4, { dy });
