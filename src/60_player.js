@@ -65,10 +65,16 @@ function updatePlayer(dt, indoor) {
     const nz = PL.z + vz * dt / n; if (!blockedAt(PL.x, nz, PL.y, PL.x, PL.z)) PL.z = nz;
   }
   const g = groundAt(PL.x, PL.z, PL.y);
-  if (PL.vy <= 0 && g >= PL.y - (PL.ground ? 0.32 : 0.001) && g <= PL.y + STEP) { PL.y = g; PL.vy = 0; PL.ground = true; }
+  if (PL.vy <= 0 && g >= PL.y - (PL.ground ? 0.32 : 0.001) && g <= PL.y + (PL.ground ? STEP : 0.05)) { PL.y = g; PL.vy = 0; PL.ground = true; PL.airFrom = null; }
   else {
+    if (PL.ground || PL.airFrom == null) PL.airFrom = PL.y;
+    const y0 = PL.y;
     PL.vy -= 9.8 * dt; PL.y += PL.vy * dt; PL.ground = false;
-    const g2 = groundAt(PL.x, PL.z, Math.max(PL.y, g));
+    // head bump: slabs are about 0.3 m thick under their walkable top
+    const ceil = ceilAt(PL.x, PL.z, PL.airFrom);
+    if (PL.vy > 0 && PL.y + BODY > ceil - 0.32) { PL.y = ceil - 0.32 - BODY; PL.vy = 0; sfx('thud'); }
+    // in the air only land on what is under the feet, never on a step overhead
+    const g2 = groundAt(PL.x, PL.z, Math.max(PL.y, y0) - STEP + 0.05);
     if (PL.y <= g2 && PL.vy <= 0) { if (PL.vy < -5) sfx('thud'); PL.y = g2; PL.vy = 0; PL.ground = true; }
   }
   // the eye follows the feet smoothly over steps, quickly when riding or falling

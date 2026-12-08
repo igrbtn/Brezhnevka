@@ -205,6 +205,13 @@ function groundAt(x, z, y) {
   for (const s of worldSurfs) { const h = surfH(s, x, z); if (h !== null && h <= lim && h > best) best = h; }
   return best;
 }
+// lowest walkable surface clearly above the feet: the underside of a flight or landing overhead
+function ceilAt(x, z, y) {
+  let best = Infinity; const lim = y + STEP;
+  for (const sp of spaces) if (sp.on) for (const s of sp.wsurfs) { const h = surfH(s, x, z); if (h !== null && h > lim && h < best) best = h; }
+  for (const s of worldSurfs) { const h = surfH(s, x, z); if (h !== null && h > lim && h < best) best = h; }
+  return best;
+}
 
 // ---------- movers and interaction ----------
 const movers = [];
