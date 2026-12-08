@@ -73,9 +73,8 @@ function weirdBlock(B, G) {
   });
   // far out the sky holds the same city upside down
   let twins = 0; for (const o of blocks.values()) if (o.twin) twins++;
-  if (w > 0.55 && Q > 0 && !isTouch && twins < 5 && hash2(B.bx, B.bz * 3) % 3 !== 0) {
-    const tw = G.clone(true);
-    tw.traverse(o => { o.castShadow = false; o.receiveShadow = false; });
+  if (w > 0.55 && twins < 9 && hash2(B.bx, B.bz * 3) % 3 !== 0) {
+    const tw = skyTwin(B.bx, B.bz);
     tw.scale.y = -1; tw.position.y = 130 + (hash2(B.bx * 9, B.bz) % 50);
     scene.add(tw); B.twin = tw;
   }

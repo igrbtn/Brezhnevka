@@ -21,7 +21,7 @@ function lodApply() {
   for (const k of [...LOD.lite.keys()]) liteDrop(k);
   LOD.t = 0;
 }
-function liteGeo(bx, bz) {
+function liteGeo(bx, bz, houses) {
   const plan = blockPlan(bx, bz), Bq = { bx, bz }, fac = [], rest = [], road = [];
   plan.bld.forEach(([x, z, ry, n], j) => {
     const L = n * SEC_L, hx = L / 2, hz = SEC_D / 2, BH = F1 + FH * floorsOf(Bq, j) + 0.6;
@@ -33,6 +33,7 @@ function liteGeo(bx, bz) {
     for (const s of [-1, 1]) put(rest, quadsGeo([[-hz, hz, 0, BH]], (u, v) => [s * hx, v, s * u], [s, 0, 0]));
     put(rest, quadsGeo([[-hx, hx, -hz, hz]], (u, v) => [u, BH, v], [0, 1, 0]));
   });
+  if (houses) { const g = mergeGeometries([mergeGeometries(fac), mergeGeometries(rest)], true); for (const a of [...fac, ...rest]) a.dispose(); return g; }
   road.push(quadsGeo([[-ROAD / 2, ROAD / 2, -ROAD / 2, ROAD / 2]], (u, v) => [u, 0.012, v], [0, 1, 0]));
   if (roadW(bx, bz)) road.push(quadsGeo([[-ROAD / 2, ROAD / 2, ROAD / 2, BLOCK - ROAD / 2]], (u, v) => [u, 0.012, v], [0, 1, 0]));
   if (roadS(bx, bz)) road.push(quadsGeo([[ROAD / 2, BLOCK - ROAD / 2, -ROAD / 2, ROAD / 2]], (u, v) => [u, 0.014, v], [0, 1, 0]));
@@ -89,4 +90,18 @@ function lodTick(dt) {
     LOD.g.add(m); LOD.lite.set(k, m);
   }
   for (const [k, m] of LOD.lite) m.visible = !blocks.has(k);
+}
+
+// the upside-down city in the far sky (58_weird.js): houses only, no fog so the windows stay lit
+let _skyM = null;
+function skyTwin(bx, bz) {
+  if (!_skyM) {
+    _skyM = [W_M.front.clone(), W_M.gable.clone()];
+    for (const m of _skyM) { m.fog = false; m.color.multiplyScalar(0.55); }
+    _skyM[0].emissiveIntensity = 1.6;
+    for (const m of _skyM) bendMat(m);
+  }
+  const m = new THREE.Mesh(liteGeo(bx, bz, true), _skyM);
+  m.position.set(bx * BLOCK, 0, bz * BLOCK);
+  return m;
 }

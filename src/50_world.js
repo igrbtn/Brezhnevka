@@ -397,7 +397,7 @@ function snowman(B, x, z) {
 }
 function disposeBlock(B) {
   scene.remove(B.g);
-  if (B.twin) scene.remove(B.twin);
+  if (B.twin) { scene.remove(B.twin); B.twin.geometry.dispose(); }
   B.g.traverse(o => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); });
   blocks.delete(B.key);
 }
