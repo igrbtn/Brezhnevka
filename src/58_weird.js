@@ -46,9 +46,11 @@ function weirdBlock(B, G) {
   withSeed(hash2(B.bx * 13 + 5, B.bz * 29 + 7), () => {
     const n = Math.min(3, Math.floor(w * 3.2 + rnd()));
     const plan = blockPlan(B.bx, B.bz);
-    const lm = hash2(B.bx * 7 + 3, B.bz * 11 + 1) % 4;
-    if (w > 0.28 && lm === 0) B.marks.push(mobiusAt(B, G, plan.yc[0], plan.yc[1], rnd() * Math.PI));
-    else if (w > 0.42 && lm === 1) B.marks.push(kleinAt(B, G, plan.yc[0], plan.yc[1], rnd() * 6.28));
+    // glued squares only around every third block, so they never overlap
+    const lm = hash2(B.bx * 7 + 3, B.bz * 11 + 1) % 4, host = ((B.bx % 3) + 3) % 3 === 1 && ((B.bz % 3) + 3) % 3 === 1;
+    if (host && w > 0.28 && (lm < 2 || w <= 0.42)) B.marks.push(mobiusAt(B, G, plan.yc[0], plan.yc[1], rnd() * Math.PI));
+    else if (host && w > 0.42) B.marks.push(kleinAt(B, G, plan.yc[0], plan.yc[1], rnd() * 6.28));
+    else if (!host && w > 0.32 && lm === 2) B.marks.push(moonBeamAt(B, G, plan.yc[0], plan.yc[1]));
     const spots = [];
     if (roadW(B.bx, B.bz)) spots.push(() => [0, rr(18, 82)]);
     if (roadS(B.bx, B.bz)) spots.push(() => [rr(18, 82), 0]);
@@ -170,7 +172,8 @@ function mobiusAt(B, G, x, z, ry) {
   box(1.0, 0.45, 1.9, std({ color: 0xe8c23a, roughness: 0.5 }), 0, 0.32, 0, ant);
   box(0.9, 0.35, 1.0, std({ color: 0x9ad0ff, emissive: 0x2a4a70, roughness: 0.2 }), 0, 0.7, -0.1, ant);
   bendTree(g);
-  const K = { B, type: 'mobius', g, R, x: x + B.bx * BLOCK, z: z + B.bz * BLOCK, y: R + 0.12, ry, big: 26, side: null, carSide: null, ph: rnd() * 10 };
+  const K = { B, type: 'mobius', g, R, x: x + B.bx * BLOCK, z: z + B.bz * BLOCK, y: R + 0.12, ry, big: 26, h: GLUE_H, ph: rnd() * 10 };
+  seams(K, G, x, z);
   const T = new THREE.Vector3(), Pv = new THREE.Vector3(), N = new THREE.Vector3(), Mx = new THREE.Matrix4(), c = new THREE.Vector3();
   B.anims.push((dt, tt) => {
     const u = ((tt + K.ph) * 0.18) % (Math.PI * 4);
@@ -205,7 +208,8 @@ function kleinAt(B, G, x, z, ry) {
   ring.position.set(base.x, 0.07, 0); g.add(ring);
   bendTree(g);
   const cs = Math.cos(ry), sn = Math.sin(ry);
-  const K = { B, type: 'klein', g, x: x + B.bx * BLOCK, z: z + B.bz * BLOCK, ry, big: 30, px: x + B.bx * BLOCK + base.x * cs, pz: z + B.bz * BLOCK - base.x * sn, ph: rnd() * 6 };
+  const K = { B, type: 'klein', g, x: x + B.bx * BLOCK, z: z + B.bz * BLOCK, ry, big: 30, h: GLUE_H, px: x + B.bx * BLOCK + base.x * cs, pz: z + B.bz * BLOCK - base.x * sn, ph: rnd() * 6 };
+  seams(K, G, x, z);
   B.anims.push((dt, tt) => {
     ring.scale.setScalar(1 + (tt * 0.8 % 1) * 0.25); ring.material.opacity = 0.35 + 0.3 * Math.sin(tt * 3);
     glass.material.emissiveIntensity = 0.7 + 0.25 * Math.sin(tt * 0.9 + K.ph);
@@ -220,16 +224,11 @@ function kleinWorld(K, u, o) {
   return o.set(K.x + lx * cs + lz * sn, o.y, K.z - lx * sn + lz * cs);
 }
 function markTick(K, dt, tt) {
+  if (K.h) glueTick(K);
   if (K.type === 'mobius') {
-    // walking (or driving) through the arch turns the world into its mirror image
-    const who = DRIVE.car ? DRIVE.car.b.position : _kp.set(PL.x, PL.y, PL.z);
-    const dx = who.x - K.x, dz = who.z - K.z, cs = Math.cos(K.ry), sn = Math.sin(K.ry);
-    const lx = dx * cs - dz * sn, lz = dx * sn + dz * cs, ly = who.y + 1 - K.y;
-    const side = lz > 0;
-    if (K.side !== null && side !== K.side && Math.hypot(lx, ly) < K.R + 0.5 && Math.abs(lz) < 4) setMirror(!WEIRD.mirror);
-    K.side = side;
     if (Math.random() < dt * 8) { const a = Math.random() * 6.28; emit(PART.add, K.x + Math.cos(a) * 3, 0.2, K.z + Math.sin(a) * 3, 0, 0.8, 0, 1.6, 0.06, 1, 0.42, 0.84, 0, 0.1); }
-  } else if (K.type === 'klein') {
+  } else if (K.type === 'moonbeam') beamTick(K, dt);
+  else if (K.type === 'klein') {
     if (Math.random() < dt * 14) { const u = Math.random() * Math.PI * 2; kleinWorld(K, u, _kq); emit(PART.add, _kq.x, _kq.y, _kq.z, R_(0.4), R_(0.4), R_(0.4), 1.4, 0.09, 0.62, 0.94, 1, 0, 0); }
     if (!WEIRD.ride && !DRIVE.car && !LOC.inSec && tt > WEIRD.kleinT && PL.y < 1.2 && Math.hypot(PL.x - K.px, PL.z - K.pz) < 2.1) {
       WEIRD.ride = { K, t: 0, dur: 5 };
@@ -237,6 +236,63 @@ function markTick(K, dt, tt) {
     }
   }
 }
+// ---------- glued space: around the arch the city is a Moebius strip, around the bottle a Klein bottle ----------
+// a square of side 2h: leaving through the east or west edge brings you back through the opposite edge,
+// reflected across the middle line, so you come back mirror-reversed (the world flips left and right);
+// in the Klein square the north and south edges are glued too, without a flip
+const GLUE_H = 140;
+let _seamTex = null;
+function seamTex() {
+  if (_seamTex) return _seamTex;
+  _seamTex = canvasTex(128, 64, (c, w, h) => {
+    for (let x = 0; x < w; x++) { const a = 0.25 + 0.25 * Math.sin(x * 0.4) + 0.2 * Math.sin(x * 0.13 + 1); c.fillStyle = `rgba(255,255,255,${a.toFixed(2)})`; c.fillRect(x, 0, 1, h); }
+    const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    c.globalCompositeOperation = 'destination-out'; c.fillStyle = gr; c.fillRect(0, 0, w, h);
+  });
+  _seamTex.wrapS = THREE.RepeatWrapping; _seamTex.repeat.set(10, 1);
+  return _seamTex;
+}
+function seams(K, G, x, z) {
+  const h = K.h, list = [];
+  const curtain = (col, along) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(2 * h, 26, 36, 1).translate(0, 13, 0), new THREE.MeshBasicMaterial({ map: seamTex().clone(), color: col, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    m.material.map.needsUpdate = true; list.push(m); G.add(dyn(m)); return m;
+  };
+  for (const s of [-1, 1]) { const m = curtain(0xff6ad5); m.position.set(x + s * h, 0, z); m.rotation.y = Math.PI / 2; }
+  if (K.type === 'klein') for (const s of [-1, 1]) { const m = curtain(0x6ad8ff); m.position.set(x, 0, z + s * h); }
+  for (const m of list) bendTree(m);
+  K.B.anims.push((dt, tt) => { for (let i = 0; i < list.length; i++) { list[i].material.map.offset.x = tt * (i % 2 ? 0.05 : -0.05); list[i].material.opacity = 0.35 + 0.15 * Math.sin(tt * 1.5 + i); } });
+}
+const _ge = new THREE.Euler(0, 0, 0, 'YXZ');
+function glueTick(K) {
+  const C = DRIVE.car, p = C ? C.b.position : _kp.set(PL.x, PL.y, PL.z);
+  const lx = p.x - K.x, lz = p.z - K.z, h = K.h;
+  const inside = Math.abs(lx) <= h && Math.abs(lz) <= h;
+  if (inside && !K.inside && (!WEIRD.zoneSaid[K.B.key + K.type] || TT - WEIRD.zoneSaid[K.B.key + K.type] > 60)) { WEIRD.zoneSaid[K.B.key + K.type] = TT; toast(t(`weird.glue_${K.type}`), 5); }
+  if (K.inside && !inside) {
+    let nx = p.x, nz = p.z, flip = false;
+    if (Math.abs(lx) > h && Math.abs(lz) <= h) { nx = p.x - Math.sign(lx) * 2 * h; nz = K.z - lz; flip = true; }
+    else if (K.type === 'klein' && Math.abs(lz) > h && Math.abs(lx) <= h) nz = p.z - Math.sign(lz) * 2 * h;
+    if (nx !== p.x || nz !== p.z) { glueMove(nx, nz, flip); K.inside = true; return; }
+  }
+  K.inside = inside;
+}
+function glueMove(nx, nz, flip) {
+  const C = DRIVE.car;
+  if (C) {
+    const b = C.b; b.position.x = nx; b.position.z = nz; b.aabbNeedsUpdate = true;
+    if (flip) { b.velocity.z = -b.velocity.z; _ge.setFromQuaternion(_gq.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w)); b.quaternion.setFromEuler(_ge.x, Math.PI - _ge.y, _ge.z, 'YXZ'); }
+    PL.x = nx; PL.z = nz;
+  } else {
+    PL.x = nx; PL.z = nz;
+    if (flip) PL.yaw = Math.PI - PL.yaw;
+  }
+  updateBlocks(nx, nz, true); syncDynamic();
+  if (flip) setMirror(!WEIRD.mirror);
+  else { tone(520, 0.3, 0.06, 'triangle'); const el = $('warp'); el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); }
+}
+const _gq = new THREE.Quaternion();
+
 function setMirror(on) {
   WEIRD.mirror = on;
   renderer.domElement.classList.toggle('mirror', on);
@@ -279,7 +335,8 @@ function initWeird() {
   const dark = new THREE.MeshBasicMaterial({ color: 0x07050c, transparent: true, fog: false });
   const body = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.2, 0.78, 16).translate(0, 0.39, 0), dark); g.add(body);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12).translate(0, 0.86, 0), dark); g.add(head);
-  for (const s of [-1, 1]) { const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.03, 0.5, 8).translate(0, -0.25, 0), dark); arm.position.set(s * 0.1, 0.72, 0); arm.rotation.z = s * 0.22; g.add(arm); }
+  const arms = [];
+  for (const s of [-1, 1]) { const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.03, 0.5, 8).translate(0, -0.25, 0), dark); arm.position.set(s * 0.1, 0.72, 0); arm.rotation.z = s * 0.22; g.add(arm); arms.push(arm); }
   const ringM = new THREE.MeshBasicMaterial({ color: 0xc89bff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.006, 8, 48), ringM); ring.position.y = 0.96; ring.rotation.x = Math.PI / 2 - 0.25; g.add(ring);
   const eyeM = new THREE.MeshBasicMaterial({ color: 0xffd6a0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
@@ -287,7 +344,7 @@ function initWeird() {
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.glow, color: 0x8a50ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
   glow.position.set(0, 0.55, 0.3); glow.scale.set(1.6, 1.6, 1); g.add(glow);
   g.renderOrder = -5; g.visible = false;
-  WEIRD.sil = { g, dark, ringM, eyeM, glow, ring };
+  WEIRD.sil = { g, dark, ringM, eyeM, glow, ring, arms };
 }
 const SIL_DIR = new THREE.Vector3(0.62, 0, -0.78).normalize();
 function updateSilhouette(w, tt) {
@@ -348,15 +405,16 @@ function weirdUpdate(dt) {
   let near = null, nd = 1e9;
   for (const B of blocks.values()) {
     if (!B.zones || (!B.zones.length && !(B.marks && B.marks.length))) continue;
-    if (Math.abs((B.bx + 0.5) * BLOCK - PL.x) > 140 || Math.abs((B.bz + 0.5) * BLOCK - PL.z) > 140) continue;
-    if (B.marks) for (const K of B.marks) if (Math.abs(K.x - PL.x) < 90 && Math.abs(K.z - PL.z) < 90) markTick(K, dt, tt);
+    if (Math.abs((B.bx + 0.5) * BLOCK - PL.x) > 260 || Math.abs((B.bz + 0.5) * BLOCK - PL.z) > 260) continue;
+    if (B.marks) for (const K of B.marks) if (Math.abs(K.x - PL.x) < (K.h || 50) + 40 && Math.abs(K.z - PL.z) < (K.h || 50) + 40) markTick(K, dt, tt);
     for (const Z of B.zones) {
       const d = Math.hypot(Z.x - PL.x, Z.z - PL.z);
       if (d < nd) { nd = d; near = Z; }
       if (d < 75) zoneTick(Z, dt, tt, d);
     }
   }
-  loopSound('anom', !!near && nd < near.R + 18 && !LOC.inSec, { osc: 'triangle', f: near && near.type === 'warp' ? 48 : 66, gain: 0.05, vib: 5 });
+  loopSound('anom', !!near && nd < near.R + 18 && !LOC.inSec && !MAD.mode, { osc: 'triangle', f: near && near.type === 'warp' ? 48 : 66, gain: 0.05, vib: 5 });
+  madUpdate(dt);
 }
 function zoneTick(Z, dt, tt, d) {
   const col = Z.col || (Z.col = new THREE.Color(ZONE_COL[Z.type]));

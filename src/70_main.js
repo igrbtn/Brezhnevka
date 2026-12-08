@@ -130,7 +130,7 @@ showMenu(true);
 const LOC = { inSec: false, inApt: false, inStair: false, lp: new THREE.Vector3(), ap: new THREE.Vector3() };
 function locate() {
   const L = LOC; L.inSec = L.inApt = L.inStair = false;
-  if (!ACT.sec) return;
+  if (!ACT.sec || MAD.mode) return;
   L.lp.set(PL.x, PL.y, PL.z).applyMatrix4(ACT.sec.inv);
   const lp = L.lp;
   L.inSec = Math.abs(lp.x) < 9.6 && lp.z > -5.6 && lp.z < 5.45 && lp.y > -1;
@@ -164,7 +164,7 @@ function step(dt) {
   locate();
   const indoor = LOC.inSec;
   // switch the active section when walking up to another entrance
-  if (!LOC.inSec) { const s = nearestSection(PL, 7); if (s && s !== ACT.sec) { activate(s, 1, 1); locate(); } }
+  if (!LOC.inSec && !MAD.mode) { const s = nearestSection(PL, 7); if (s && s !== ACT.sec) { activate(s, 1, 1); locate(); } }
   followDoor();
   APT.on = APT.group.visible = LOC.inSec;
   STAIR.on = !!ACT.sec; STAIR.group.visible = ACT.sec && (LOC.inSec || ACT.sec.ent.distanceTo(_p.set(PL.x, 0, PL.z)) < 40);
@@ -172,7 +172,7 @@ function step(dt) {
   for (const f of devices) f(dt, TT);
   updateElevator(dt, LOC.inSec ? LOC.lp : null);
   weirdUpdate(dt);
-  if (!DRIVE.car && !WEIRD.ride) updatePlayer(dt, indoor);
+  if (!DRIVE.car && !WEIRD.ride && !MAD.mode) updatePlayer(dt, indoor);
   if (updateBlocks(PL.x, PL.z) || frameN % 30 === 0) syncDynamic(); else if (frameN % 3 === 0) buildPending();
   netUpdate(dt);
   stepPhysics(dt);
@@ -211,7 +211,7 @@ frame();
 
 // test hooks
 window.__game = {
-  THREE, CANNON, PHYS, CARS, DRIVE, keys, roadW, roadS, enterCar, exitCar, throwSnowball, burst, scene, camera, PL, ACT, ELEV, LOC, APT_DOORS, rooms, blocks, spaces, setRoom, get worldCols() { return worldCols; }, tp, goHome, activate, placeApt, useHover, elevCall, WEIRD, weirdAt, warpFrom, NET, netCreate, netJoin, netLeave, netEmo, netPingHere,
+  THREE, CANNON, PHYS, CARS, DRIVE, keys, roadW, roadS, enterCar, exitCar, throwSnowball, burst, scene, camera, PL, ACT, ELEV, LOC, APT_DOORS, rooms, blocks, spaces, setRoom, get worldCols() { return worldCols; }, tp, goHome, activate, placeApt, useHover, elevCall, WEIRD, weirdAt, warpFrom, MAD, explode, moonEnter, fallStart, dropSpawn, strikeStart, NET, netCreate, netJoin, netLeave, netEmo, netPingHere,
   get hover() { return hover ? hover.label() : null; },
   look(yaw, pitch) { PL.yaw = yaw; PL.pitch = pitch; },
   // deterministic stepping for automated tests (rAF is throttled in hidden tabs)
