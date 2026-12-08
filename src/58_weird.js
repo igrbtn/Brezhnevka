@@ -348,6 +348,7 @@ function initWeird() {
 const SIL_DIR = new THREE.Vector3(0.62, 0, -0.78).normalize();
 function updateSilhouette(w, tt) {
   const S = WEIRD.sil, a = clamp((w - 0.04) / 0.3, 0, 1);
+  if (bossPlace(S, w, tt)) return;
   S.g.visible = a > 0.01;
   if (!S.g.visible) return;
   const D = 380 - 110 * w, H = 70 + 300 * w;
@@ -370,7 +371,8 @@ function weirdUpdate(dt) {
   if (WEIRD.ride) rideTick(dt);
   if (WEIRD.drift) { const D = WEIRD.drift; D.t -= dt; const nx = PL.x + D.x * dt, nz = PL.z + D.z * dt; if (!DRIVE.car && !blockedAt(nx, nz, PL.y, PL.x, PL.z)) { PL.x = nx; PL.z = nz; } if (D.t <= 0 || PL.ground) WEIRD.drift = null; }
   if (WEIRD.invT > 0) { WEIRD.invT -= dt; if (WEIRD.invT <= 0) renderer.domElement.classList.remove('inv'); }
-  WEIRD.bend.value = 0.0026 * w * w;
+  // the arena of a fight is nearly flat so the giant stands on the ground
+  WEIRD.bend.value = 0.0026 * w * w * (BOSS.on || BOSS.dying ? 0.25 : 1);
   scene.fog.color.lerpColors(_base, _odd, w);
   scene.fog.density = LOD.fog * (1 + 0.5 * w);
   SKY.dome.material.uniforms.uW.value = w; SKY.dome.material.uniforms.uT.value = tt;

@@ -110,7 +110,7 @@ function dropLand(D) {
   else { burst(D.x, 0.4, D.z, 70, 'snow', 2); burst(D.x, 0.6, D.z, 40, 'spark', 1.5); burst(D.x, 0.3, D.z, 30, 'dust', 2.2); noiseBurst(0.9, 140, 1, 0.7, 'lowpass'); noiseBurst(0.4, 1800, 1, 0.25, 'bandpass', 500); }
   const who = DRIVE.car ? DRIVE.car.b.position : _p.set(PL.x, PL.y, PL.z), d = Math.hypot(who.x - D.x, who.z - D.z);
   PHYS.shake = Math.min(1.2, PHYS.shake + clamp(1.2 - d / 20, 0, 1));
-  if (d < (DRIVE.car ? 3.4 : 2.8) && who.y < 3) { knock(D.x, D.z, 9); toast(t('mad.drop_hit'), 2.2); }
+  if (d < (DRIVE.car ? 3.4 : 2.8) && who.y < 3) { knock(D.x, D.z, 9); toast(t('mad.drop_hit'), 2.2); bossPlayerHit(); }
   else if (d < 10) { MAD.dodged++; if (MAD.dodged % 3 === 1) toast(t('mad.drop_miss', { n: MAD.dodged }), 1.8); }
 }
 // thrown away from a point: on foot with a short drift, in a car with a kick
@@ -128,17 +128,17 @@ function knock(x, z, power) {
 }
 
 // ---------- the creature strikes: a dark fist and a wave to jump over ----------
-function strikeStart() {
+function strikeStart(near) {
   const S = WEIRD.sil; if (!S || !S.g.visible) return;
   const dx = S.g.position.x - PL.x, dz = S.g.position.z - PL.z, l = Math.hypot(dx, dz) || 1;
-  const r = 9 + Math.random() * 6, side = R_(0.6);
+  const r = near ? Math.random() * 3 : 9 + Math.random() * 6, side = R_(0.6);
   const x = PL.x + (dx / l * Math.cos(side) - dz / l * Math.sin(side)) * r, z = PL.z + (dz / l * Math.cos(side) + dx / l * Math.sin(side)) * r;
   const dark = new THREE.MeshBasicMaterial({ color: 0x07050c, transparent: true, opacity: 0, depthWrite: false });
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(4, 40).rotateX(-Math.PI / 2), dark); shadow.position.set(x, 0.08, z); scene.add(shadow);
   const fist = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 4, 160, 20, 1).translate(0, 80, 0), new THREE.MeshBasicMaterial({ color: 0x0a0612 })); fist.position.set(x, 400, z); scene.add(fist);
   const waveM = new THREE.MeshBasicMaterial({ color: 0xb060ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   const wave = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.7, 64, 1, true).translate(0, 0.35, 0), waveM); wave.position.set(x, 0, z); wave.visible = false; scene.add(wave);
-  MAD.strike = { x, z, t: 0, tele: 2.6, shadow, fist, wave, R: 3.5, hit: false, done: false };
+  MAD.strike = { x, z, t: 0, tele: near ? 2.1 : 2.6, shadow, fist, wave, R: 3.5, hit: false, done: false };
   noiseBurst(2.4, 60, 1, 0.5, 'lowpass', 200);
   if (!MAD.said.strike || TT - MAD.said.strike > 60) { MAD.said.strike = TT; toast(t('mad.creature'), 3); }
 }
@@ -159,7 +159,7 @@ function strikeTick(dt) {
     PHYS.shake = Math.min(1.5, PHYS.shake + 1.2);
     const who = DRIVE.car ? DRIVE.car.b.position : _p.set(PL.x, PL.y, PL.z);
     K.hitMe = Math.hypot(who.x - K.x, who.z - K.z) < K.R + 0.6;
-    if (K.hitMe) { knock(K.x, K.z, 14); toast(t('mad.creature_hit'), 2); }
+    if (K.hitMe) { knock(K.x, K.z, 14); toast(t('mad.creature_hit'), 2); bossPlayerHit(); }
     for (const P of PHYS.props.values()) { if (P.b.type !== CANNON.Body.DYNAMIC) continue; const d = Math.hypot(P.b.position.x - K.x, P.b.position.z - K.z); if (d < 25) { P.b.wakeUp(); P.b.velocity.y += 8 * (1 - d / 25); } }
   }
   // the wave rolls outward: jump over it or get thrown
@@ -170,7 +170,7 @@ function strikeTick(dt) {
   K.fist.position.y = Math.max(0, (K.t - K.tele - 0.4) * 120);
   const who = DRIVE.car ? DRIVE.car.b.position : _p.set(PL.x, PL.y, PL.z), d = Math.hypot(who.x - K.x, who.z - K.z);
   const low = DRIVE.car ? who.y < 1.2 : PL.y - groundAt(PL.x, PL.z, PL.y + 0.1) < 0.45;
-  if (!K.hitMe && d > prev - 0.4 && d <= K.waveR + 0.4 && low) { K.hitMe = true; knock(K.x, K.z, 10); toast(t('mad.creature_hit'), 2); }
+  if (!K.hitMe && d > prev - 0.4 && d <= K.waveR + 0.4 && low) { K.hitMe = true; knock(K.x, K.z, 10); toast(t('mad.creature_hit'), 2); bossPlayerHit(); }
   else if (!K.hitMe && !K.jumped && d > prev - 0.4 && d <= K.waveR + 0.4) { K.jumped = true; toast(t('mad.wave_jumped'), 1.6); tone(990, 0.2, 0.08, 'triangle'); }
   if (K.waveR > 52) strikeEnd();
 }
@@ -363,7 +363,7 @@ function buildMoon() {
   g.visible = false;
 }
 function moonEnter(fromX, fromZ) {
-  blackHoleEnd();
+  blackHoleEnd(); tornadoEnd(); bossStop();
   if (!MAD.moon) buildMoon();
   MAD.mode = 'moon'; MAD.from = { x: fromX, z: fromZ };
   MAD.moon.g.visible = true;
@@ -515,21 +515,26 @@ function madUpdate(dt) {
   if (PL.y > 600 && !LOC.inSec) { fallStart(PL.x, PL.z); return; }
   const w = WEIRD.w;
   const outside = !LOC.inSec && !WEIRD.ride && !paused;
+  // a fight with the creature (63_boss.js) takes over: no other madness meanwhile
+  const fight = bossTick(dt);
   MAD.dropT -= dt;
-  if (outside && w > 0.4 && MAD.dropT <= 0) { MAD.dropT = 4 + Math.random() * 7 * (1.4 - w); dropSpawn(); }
+  if (!fight && outside && w > 0.4 && MAD.dropT <= 0) { MAD.dropT = 4 + Math.random() * 7 * (1.4 - w); dropSpawn(); }
   for (let i = MAD.drops.length - 1; i >= 0; i--) {
     const D = MAD.drops[i]; dropTick(D, dt);
     if (D.landed && (D.life <= 0 || Math.hypot(D.x - PL.x, D.z - PL.z) > 200)) { scene.remove(D.g); MAD.drops.splice(i, 1); }
   }
   MAD.strikeT -= dt;
-  if (!MAD.strike && outside && w > 0.6 && MAD.strikeT <= 0) { MAD.strikeT = 18 + Math.random() * 20; strikeStart(); }
-  if (MAD.strike) strikeTick(dt);
+  if (!fight && !MAD.strike && outside && w > 0.6 && MAD.strikeT <= 0) { MAD.strikeT = 18 + Math.random() * 20; strikeStart(); }
+  if (MAD.strike && !fight) strikeTick(dt);
   MAD.bhT = (MAD.bhT === undefined ? 40 : MAD.bhT) - dt;
-  if (!MAD.bh && outside && w > 0.45 && MAD.bhT <= 0) { MAD.bhT = 80 + Math.random() * 60; blackHole(); }
+  if (!fight && !MAD.bh && outside && w > 0.45 && MAD.bhT <= 0) { MAD.bhT = 80 + Math.random() * 60; blackHole(); }
   if (MAD.bh) blackHoleTick(dt);
+  TOR.t -= dt;
+  if (!fight && !TOR.s && outside && w > 0.5 && TOR.t <= 0) { TOR.t = 70 + Math.random() * 60; tornado(); }
+  if (TOR.s) tornadoTick(dt);
   // now and then something goes off in the distance
   MAD.boomT = (MAD.boomT || 6) - dt;
-  if (outside && w > 0.5 && MAD.boomT <= 0) {
+  if (!fight && outside && w > 0.5 && MAD.boomT <= 0) {
     MAD.boomT = 5 + Math.random() * 9;
     const a = Math.random() * 6.28, r = 25 + Math.random() * 50, x = PL.x + Math.cos(a) * r, z = PL.z + Math.sin(a) * r;
     if (!blockedAt(x, z, 0.5, x, z)) explode(x, groundAt(x, z, 2), z, 0.8 + Math.random() * 0.8);

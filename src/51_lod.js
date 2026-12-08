@@ -79,7 +79,7 @@ function lodTick(dt) {
       if (B.behind > 3) disposeBlock(B);
     }
     // and the ones that came into view get built
-    if (worldR > 1) for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
+    if (fullR() > 1) for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
       const k = (bx0 + dx) + ',' + (bz0 + dz);
       if (blocks.has(k) || Math.max(Math.abs(dx), Math.abs(dz)) < 2) continue;
       if (frontOf((bx0 + dx + 0.5) * BLOCK, (bz0 + dz + 0.5) * BLOCK, -0.35) && !pendingBlocks.some(([x, z]) => x === bx0 + dx && z === bz0 + dz)) pendingBlocks.push([bx0 + dx, bz0 + dz]);

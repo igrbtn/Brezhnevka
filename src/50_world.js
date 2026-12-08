@@ -402,13 +402,16 @@ function disposeBlock(B) {
   blocks.delete(B.key);
 }
 let worldR = 2, curBlock = '';
+// fast in a car: full blocks only right around it, the lite city (51_lod.js) covers the rest
+function fullR() { return DRIVE.car && DRIVE.car.b.velocity.length() > 14 ? 1 : worldR; }
 function updateBlocks(px, pz, force) {
   const bx = Math.floor(px / BLOCK), bz = Math.floor(pz / BLOCK), key = bx + ',' + bz;
   if (key === curBlock && !force) return false;
   curBlock = key;
   const need = new Set();
   // the outer ring of full blocks only in front of the camera (51_lod.js builds and drops the rest as the view turns)
-  for (let dx = -worldR; dx <= worldR; dx++) for (let dz = -worldR; dz <= worldR; dz++) {
+  const R = fullR();
+  for (let dx = -R; dx <= R; dx++) for (let dz = -R; dz <= R; dz++) {
     const k = (bx + dx) + ',' + (bz + dz);
     if (Math.max(Math.abs(dx), Math.abs(dz)) >= 2 && !blocks.has(k) && !frontOf((bx + dx + 0.5) * BLOCK, (bz + dz + 0.5) * BLOCK, -0.35)) continue;
     need.add(k);

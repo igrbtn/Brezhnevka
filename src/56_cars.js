@@ -33,6 +33,54 @@ function carVisual(color) {
   const proxy = mesh(new THREE.BoxGeometry(4.1, 1.5, 1.7), M.dark, 0, 0.75, 0, g); proxy.visible = false;
   return { g, heads, tails, wheels, proxy };
 }
+// parked cars are drawn all together: one instanced body tinted per car and one instanced rest (glass, snow, chrome,
+// wheels, lamps) - about 8 draw calls for every parked car instead of 16 each. A car that moves gets its own model back.
+const PARK = { body: null, rest: null, free: [], N: 96 };
+function parkInit() {
+  const V = carVisual(0), g = V.g; g.updateMatrixWorld(true);
+  const body = [], rest = new Map();
+  g.traverse(o => {
+    if (!o.isMesh || o === V.proxy) return;
+    const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(k)) geo.deleteAttribute(k);
+    if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
+    geo.applyMatrix4(o.matrixWorld);
+    if (o.material === W_M.car[0]) body.push(geo);
+    else { if (!rest.has(o.material)) rest.set(o.material, []); rest.get(o.material).push(geo); }
+  });
+  g.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+  const bm = W_M.car[0].clone(); bm.color.set(0xffffff); bendMat(bm); bendMat(carMats.headOff); bendMat(carMats.tailOff);
+  PARK.body = new THREE.InstancedMesh(mergeGeometries(body), bm, PARK.N);
+  const mats = [...rest.keys()];
+  PARK.rest = new THREE.InstancedMesh(mergeGeometries(mats.map(m => mergeGeometries(rest.get(m))), true), mats, PARK.N);
+  for (const im of [PARK.body, PARK.rest]) {
+    im.frustumCulled = false; im.castShadow = false;
+    for (let i = 0; i < PARK.N; i++) im.setMatrixAt(i, _zeroM);
+    scene.add(im);
+  }
+  for (let i = 0; i < PARK.N; i++) PARK.body.setColorAt(i, W_M.car[0].color);
+  for (let i = PARK.N - 1; i >= 0; i--) PARK.free.push(i);
+}
+const _pm = new THREE.Matrix4();
+function parkSet(C, on) {
+  if (!PARK.body) parkInit();
+  if (on) {
+    if (!PARK.free.length) return;
+    const i = C.slot = PARK.free.pop(), g = C.V.g;
+    _pm.compose(g.position, g.quaternion, g.scale);
+    PARK.body.setMatrixAt(i, _pm); PARK.rest.setMatrixAt(i, _pm);
+    PARK.body.setColorAt(i, W_M.car[C.spec.color].color);
+    PARK.body.instanceColor.needsUpdate = true;
+    g.visible = false;
+  } else {
+    if (C.slot === undefined) return;
+    PARK.body.setMatrixAt(C.slot, _zeroM); PARK.rest.setMatrixAt(C.slot, _zeroM);
+    PARK.free.push(C.slot); C.slot = undefined;
+    C.V.g.visible = true;
+  }
+  C.parked = on;
+  PARK.body.instanceMatrix.needsUpdate = true; PARK.rest.instanceMatrix.needsUpdate = true;
+}
 function spawnCar(spec, owner) {
   const V = carVisual(spec.color); scene.add(V.g);
   const b = new CANNON.Body({ mass: 950, linearDamping: 0.05, angularDamping: 0.3, sleepSpeedLimit: 0.2, sleepTimeLimit: 0.8 });
@@ -49,6 +97,7 @@ function spawnCar(spec, owner) {
   return C;
 }
 function removeCar(C) {
+  parkSet(C, false);
   if (C.veh) C.veh.removeFromWorld(PHYS.world);
   PHYS.world.removeBody(C.b); scene.remove(C.V.g);
   C.V.g.traverse(o => { if (o.geometry && o.isMesh) o.geometry.dispose(); });
@@ -202,7 +251,10 @@ function breakLamps() {
 function updateCars(dt) {
   breakLamps();
   for (const C of CARS.values()) {
-    if (C.b.sleepState !== CANNON.Body.SLEEPING || !C.drawn) { syncCarVisual(C); C.drawn = true; }
+    const still = C.b.sleepState === CANNON.Body.SLEEPING;
+    if (!still || !C.drawn) { syncCarVisual(C); C.drawn = true; }
+    const park = still && !C.veh && !C.remoteBy && C !== DRIVE.car;
+    if (park !== !!C.parked) parkSet(C, park);
     // a car left behind rolls to a stop and loses its wheels again
     if (C.parking && C.b.velocity.length() < 0.6) { C.veh.removeFromWorld(PHYS.world); C.veh = null; setDriveShape(C, false); C.parking = false; netParked(C); }
   }
