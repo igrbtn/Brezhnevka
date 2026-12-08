@@ -81,7 +81,7 @@ function buildStairs() {
     bnd(-0.45, 0.45, y + 2.08, y + 2.8 - 0.25, -1.72, -1.62, shaft, G, { cast: false });
   }
   // ground floor: vestibule, entrance flight, block under the first flight, mailboxes
-  mesh(quadsGeo([[-1.5, 1.5, 1.0, 5.5]], (u, v) => [u, 0, v], [0, 1, 0]), M.stairFloor, 0, 0, 0, G, { cast: false });
+  mesh(quadsGeo([[-1.5, 1.5, 1.0, 5.5]], (u, v) => [u, 0.02, v], [0, 1, 0]), M.stairFloor, 0, 0, 0, G, { cast: false });
   flight(G, -1.5, -0.05, 3.2, 1.0, 0, F1, 6, -0.05);
   surf(G, -1.5, -0.05, 1.0, 3.2, F1, 0);
   bnd(0.05, 1.5, 0, F1, 1.0, 3.8, M.concreteWall, G); col(G, 0.0, 1.5, 0, F1, 1.0, 3.8);
