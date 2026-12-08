@@ -62,6 +62,20 @@ function buildStairs() {
   col(G, -0.45, 0.45, 0, floorY(1), -1.8, -1.6);
   for (let k = 1; k <= FLOORS; k++) col(G, -0.45, 0.45, floorY(k) + 2.0, floorY(k) + FH, -1.8, -1.6);
   mesh(quadsGeo([[-1.5, 1.5, -1.6, 5.2]], (u, v) => [u, TOP, v], [0, -1, 0]), M.ceil, 0, 0, 0, G);
+  // elevator shaft behind the landing doors: without it the hole showed the street through the gaps
+  const shaft = std({ map: T.concrete, color: 0x8a867c, roughness: 0.95, side: THREE.DoubleSide });
+  bnd(-0.9, -0.86, -0.3, TOP, -3.5, -1.62, shaft, G, { cast: false });
+  bnd(0.86, 0.9, -0.3, TOP, -3.5, -1.62, shaft, G, { cast: false });
+  bnd(-0.9, 0.9, -0.3, TOP, -3.54, -3.5, shaft, G, { cast: false });
+  bnd(-0.9, 0.9, -0.34, -0.3, -3.54, -1.62, shaft, G, { cast: false });
+  bnd(-0.9, 0.9, TOP, TOP + 0.04, -3.54, -1.62, shaft, G, { cast: false });
+  // door portals: jambs and head cover the cut edges of the wall
+  for (let k = 1; k <= FLOORS; k++) {
+    const y = floorY(k);
+    for (const sx of [-1, 1]) bnd(sx > 0 ? 0.45 : -0.53, sx > 0 ? 0.53 : -0.45, y, y + 2.08, -1.72, -1.57, M.metal, G, { cast: false });
+    bnd(-0.53, 0.53, y + 2.0, y + 2.08, -1.72, -1.57, M.metal, G, { cast: false });
+    bnd(-0.45, 0.45, y + 2.08, y + 2.8 - 0.25, -1.72, -1.62, shaft, G, { cast: false });
+  }
   // ground floor: vestibule, entrance flight, block under the first flight, mailboxes
   mesh(quadsGeo([[-1.5, 1.5, 1.0, 5.5]], (u, v) => [u, 0, v], [0, 1, 0]), M.stairFloor, 0, 0, 0, G, { cast: false });
   flight(G, -1.5, -0.05, 3.2, 1.0, 0, F1, 6, -0.05);
