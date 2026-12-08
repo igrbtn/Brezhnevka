@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as CANNON from 'cannon-es';
 window.__ok = true;
 
 const VERSION = '__VERSION__';
@@ -175,6 +176,7 @@ function placeSpace(sp, matrix) {
   sp.wcols = sp.cols.map(c => xfBox(m, c)); sp.wsurfs = sp.surfs.map(s => xfSurf(m, s));
 }
 let worldCols = [], worldSurfs = [];
+const dynCols = [];   // colliders of moving physics objects (cars), refreshed every frame
 function overlapCol(c, x, z, b0, b1) {
   if (c.on && !c.on()) return false;
   const dy = c.dy ? c.dy() : 0;
@@ -187,6 +189,7 @@ function blockedAt(x, z, y, ox, oz) {
   const b0 = y + 0.38, b1 = y + BODY;
   for (const sp of spaces) if (sp.on) for (const c of sp.wcols) if (overlapCol(c, x, z, b0, b1) && !overlapCol(c, ox, oz, b0, b1)) return true;
   for (const c of worldCols) if (overlapCol(c, x, z, b0, b1) && !overlapCol(c, ox, oz, b0, b1)) return true;
+  for (const c of dynCols) if (overlapCol(c, x, z, b0, b1) && !overlapCol(c, ox, oz, b0, b1)) return true;
   return false;
 }
 function surfH(s, x, z) {

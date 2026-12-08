@@ -110,7 +110,7 @@ const yardAnims = [];
 function buildBlock(bx, bz) {
   const key = bx + ',' + bz, plan = blockPlan(bx, bz);
   const G = group(bx * BLOCK, 0, bz * BLOCK, 0, scene); G.name = 'block' + key;
-  const B = { key, bx, bz, g: G, cols: [], surfs: [], sections: [], lamps: [], anims: [], porch: [] };
+  const B = { key, bx, bz, g: G, cols: [], surfs: [], sections: [], lamps: [], anims: [], porch: [], props: [], cars: [] };
   BUILD = B;
   withSeed(plan.h, () => {
     // roads on the west and south edges, walkways
@@ -180,6 +180,7 @@ function buildBuilding(B, G, x, z, ry, n, j, plan) {
     const uv = plate.geometry.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setX(k, (uv.getX(k) + i % 8) / 8);
     sph(0.07, W_M.lampHead, -0.75, 2.38, hz + 0.5, sg, { cast: false });
     B.porch.push(toB(sg, -0.75, 2.38, hz + 0.5).sub(new THREE.Vector3(B.bx * BLOCK, 0, B.bz * BLOCK)));
+    { const u = toB(sg, 0.9, 0.3, hz + 0.9); prop(B, 'urn', u.x - B.bx * BLOCK, 0.3, u.z - B.bz * BLOCK); }
     const bench = group(2.6, 0, hz + 1.4, 0, sg);
     box(1.6, 0.05, 0.4, M.pine, 0, 0.45, 0, bench); box(1.6, 0.3, 0.04, M.pine, 0, 0.7, -0.2, bench);
     for (const sx of [-0.7, 0.7]) box(0.06, 0.45, 0.4, M.dark, sx, 0.22, 0, bench);
@@ -212,20 +213,12 @@ function lamp(B, P, x, z) {
   const p = toB(g, -1.2, 6.7, 0);
   B.lamps.push(p);
 }
+// parked cars are spawned as physics vehicles near the player (56_cars.js); here only the spec
 function car(B, G, x, z, ry) {
-  const g = group(x, 0, z, ry, G), m = pick(W_M.car);
-  rbox(4.1, 0.7, 1.62, 0.15, m, 0, 0.6, 0, g);
-  rbox(2.2, 0.55, 1.5, 0.12, m, -0.15, 1.2, 0, g);
-  for (const s of [-1, 1]) box(1.8, 0.4, 0.02, W_M.carGlass, -0.15, 1.22, s * 0.755, g, { cast: false });
-  for (const s of [-1, 1]) { const w = box(0.02, 0.42, 1.3, W_M.carGlass, s * 1.12 - 0.15, 1.2, 0, g, { cast: false }); w.rotation.z = -s * 0.35; }
-  box(2.1, 0.12, 1.4, M.snow, -0.15, 1.53, 0, g, { cast: false });
-  box(1.1, 0.06, 1.5, M.snow, 1.45, 0.98, 0, g, { cast: false });
-  for (const [wx, wz] of [[-1.3, 0.75], [1.3, 0.75], [-1.3, -0.75], [1.3, -0.75]]) cyl(0.32, 0.32, 0.2, M.rubber, wx, 0.32, wz, g, 14).rotation.x = Math.PI / 2;
-  for (const s of [-1, 1]) sph(0.09, std({ color: 0xf0f0e0, emissive: 0x000000 }), 2.05, 0.65, s * 0.55, g, { cast: false });
-  col(g, -2.05, 2.05, 0, 1.5, -0.82, 0.82);
-  const proxy = mesh(new THREE.BoxGeometry(4.1, 1.5, 1.7), M.dark, 0, 0.75, 0, g); proxy.visible = false;
-  tagIt(proxy, { label: () => 'посигналить', act: () => { tone(415, 0.45, 0.12, 'sawtooth'); tone(520, 0.45, 0.08, 'sawtooth'); } });
+  B.cars.push({ id: B.key + ':c' + B.cars.length, x: x + B.bx * BLOCK, z: z + B.bz * BLOCK, ry, color: rnd() * W_M.car.length | 0 });
 }
+// knockable things: world coords, spawned by 55_physics.js
+function prop(B, type, x, y, z, o = {}) { B.props.push(Object.assign({ id: B.key + ':p' + B.props.length, type, x: x + B.bx * BLOCK, y, z: z + B.bz * BLOCK, ry: rnd() * 6.28 }, o)); }
 function buildYard(B, G, plan) {
   const [cx, cz] = plan.yc;
   const fir = [], birch = [];
@@ -279,12 +272,8 @@ function buildYard(B, G, plan) {
     for (const [w, d, x, z] of [[3, 0.12, 0, 1.5], [3, 0.12, 0, -1.5], [0.12, 3, 1.5, 0], [0.12, 3, -1.5, 0]]) box(w, 0.3, d, M.pine, x, 0.15, z, sb);
     box(2.9, 0.2, 2.9, M.snow, 0, 0.1, 0, sb, { cast: false });
     // snowman
-    const sm = group(-3, 0, 5, 0.6, Y);
-    sph(0.6, M.snow, 0, 0.55, 0, sm); sph(0.42, M.snow, 0, 1.35, 0, sm); sph(0.3, M.snow, 0, 1.95, 0, sm);
-    mesh(new THREE.ConeGeometry(0.05, 0.3, 8).rotateX(Math.PI / 2), std({ color: 0xe06a20 }), 0, 1.95, 0.42, sm);
-    for (const s of [-1, 1]) sph(0.035, M.dark, s * 0.1, 2.05, 0.26, sm);
-    cyl(0.22, 0.25, 0.25, std({ color: 0x8a8a8a, metalness: 0.6, roughness: 0.4 }), 0, 2.3, 0, sm, 14).rotation.z = 0.2;
-    col(sm, -0.6, 0.6, 0, 2.2, -0.6, 0.6);
+    snowman(B, cx - 3, cz + 5);
+    for (let i = 0; i < 4; i++) prop(B, 'box', cx + 6 + (i % 2) * 0.52, 0.25 + Math.floor(i / 2) * 0.5, cz - 6, { ry: 0 });
     // benches round the yard
     for (const [x, z, r] of [[-7, -3, Math.PI / 2], [7, 3, -Math.PI / 2]]) { const bn = group(x, 0, z, r, Y); box(1.6, 0.05, 0.4, M.pine, 0, 0.45, 0, bn); box(1.6, 0.3, 0.04, M.pine, 0, 0.7, -0.2, bn); for (const sx of [-0.7, 0.7]) box(0.06, 0.45, 0.4, M.dark, sx, 0.22, 0, bn); col(bn, -0.8, 0.8, 0, 0.8, -0.22, 0.2); }
   } else {
@@ -301,10 +290,18 @@ function buildYard(B, G, plan) {
     surf(Y, -3, 3, -3, 3, 0.4);
     for (const [x, z, r] of [[4, -6, Math.PI / 2], [-4, 6, -Math.PI / 2], [6, 4, Math.PI], [-6, -4, 0]]) { const bn = group(x, 0, z, r, Y); box(1.6, 0.05, 0.4, M.pine, 0, 0.45, 0, bn); box(1.6, 0.3, 0.04, M.pine, 0, 0.7, -0.2, bn); for (const sx of [-0.7, 0.7]) box(0.06, 0.45, 0.4, M.dark, sx, 0.22, 0, bn); col(bn, -0.8, 0.8, 0, 0.8, -0.22, 0.2); }
   }
-  // garbage containers and a kiosk-sized snowdrift near the road
-  const gc = group(rr(20, 80), 0, 9.5, 0, G);
-  for (let i = 0; i < 3; i++) { box(1.2, 1.1, 0.9, W_M.green, i * 1.35, 0.55, 0, gc); box(1.2, 0.08, 0.9, M.snow, i * 1.35, 1.14, 0, gc, { cast: false }); }
-  col(gc, -0.6, 3.3, 0, 1.2, -0.45, 0.45);
+  // garbage containers with a pile of boxes, crates, a snowman in the park, road works
+  const gx = rr(20, 76);
+  for (let i = 0; i < 3; i++) prop(B, 'cont', gx + i * 1.35, 0.55, 9.5, { ry: 0 });
+  for (let i = 0; i < 6; i++) prop(B, i < 3 ? 'box' : 'crate', gx + 4.6 + (i % 3) * 0.62, 0.3 + (i < 3 ? 0 : 0.62), 9.6, { ry: rr(-0.2, 0.2) });
+  for (let i = 0; i < 4; i++) prop(B, 'bin', rr(14, 86), 0.38, rr(14, 86));
+  if (plan.yard === 'park') { snowman(B, cx + rr(5, 9), cz + rr(-9, -5)); for (let i = 0; i < 3; i++) prop(B, 'crate', cx - 8 + i * 0.7, 0.3, cz + 8); }
+  if (rnd() < 0.5) { const z0 = rr(20, 70); for (let i = 0; i < 6; i++) prop(B, 'cone', rr(-2.5, 2.5) * 0, 0.25, z0 + i * 2.5, { ry: 0 }); }
+}
+function snowman(B, x, z) {
+  prop(B, 'snow', x, 0.6, z, { r: 0.6 });
+  prop(B, 'snow', x, 1.58, z, { r: 0.42 });
+  prop(B, 'snow', x, 2.28, z, { r: 0.3, deco: 'face' });
 }
 function disposeBlock(B) {
   scene.remove(B.g);

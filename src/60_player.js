@@ -23,6 +23,7 @@ addEventListener('keydown', (e) => {
   audio(); keys[e.code] = true;
   if (e.code === 'KeyE' || e.code === 'Enter') useHover();
   if (e.code === 'Space') { jump(); e.preventDefault(); }
+  if (e.code === 'KeyF') throwSnowball();
   if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -39,10 +40,12 @@ function joyMove(e) {
   joy.x = dx; joy.y = dy; knob.style.transform = `translate(${dx * 33}px,${dy * 33}px)`;
 }
 $('useBtn').addEventListener('pointerdown', (e) => { audio(); e.preventDefault(); useHover(); });
-$('jumpBtn').addEventListener('pointerdown', (e) => { audio(); e.preventDefault(); jump(); });
+$('jumpBtn').addEventListener('pointerdown', (e) => { audio(); e.preventDefault(); DRIVE.brakeHeld = true; jump(); });
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('jumpBtn').addEventListener(ev, () => { DRIVE.brakeHeld = false; });
+$('ballBtn').addEventListener('pointerdown', (e) => { audio(); e.preventDefault(); throwSnowball(); });
 function togglePause() { paused = !paused; $('paused').style.display = paused ? 'block' : 'none'; $('bPause').textContent = paused ? 'Дальше' : 'Пауза'; }
 $('bPause').addEventListener('click', togglePause);
-function jump() { if (PL.ground && !paused) { PL.vy = 3.6; PL.ground = false; sfx('jump'); } }
+function jump() { if (PL.ground && !paused && !DRIVE.car) { PL.vy = 3.6; PL.ground = false; sfx('jump'); } }
 
 function tp(x, y, z, yaw, pitch = 0) { PL.x = x; PL.y = y; PL.z = z; PL.vy = 0; PL.eye = y + EYE; if (yaw !== undefined) PL.yaw = yaw; PL.pitch = pitch; }
 function updatePlayer(dt, indoor) {
@@ -71,7 +74,8 @@ function updatePlayer(dt, indoor) {
   // the eye follows the feet smoothly over steps, quickly when riding or falling
   const target = PL.y + EYE;
   PL.eye += (target - PL.eye) * Math.min(1, dt * (Math.abs(target - PL.eye) > 0.6 ? 30 : 14));
-  camera.position.set(PL.x, PL.eye, PL.z);
+  const sh = PHYS.shake * PHYS.shake * 0.12;
+  camera.position.set(PL.x + R_(sh), PL.eye + R_(sh), PL.z + R_(sh));
   camera.rotation.set(PL.pitch, PL.yaw, 0);
 }
 
@@ -92,4 +96,4 @@ function updateHover(targets) {
   if (hover) { p.textContent = (isTouch ? 'РУКА: ' : 'E: ') + hover.label(); p.style.opacity = 1; } else p.style.opacity = 0;
   $('cross').classList.toggle('on', !!hover); $('useBtn').classList.toggle('on', !!hover);
 }
-function useHover() { if (hover && !paused) { hover.act(); } }
+function useHover() { if (paused) return; if (DRIVE.car) { exitCar(); return; } if (hover) hover.act(); }

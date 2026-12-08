@@ -28,16 +28,20 @@ canvas.drag{cursor:grabbing}
 #jumpBtn{bottom:104px;width:52px;height:52px;right:26px;border-color:rgba(255,255,255,.35);background:rgba(20,22,30,.5);color:#ddd}
 body.touch #joy,body.touch .rbtn{display:block}
 .th{display:none}body.touch .th{display:inline}body.touch .dh{display:none}
+#ballBtn{bottom:28px;right:96px;width:56px;height:56px;font-size:10px;border-color:rgba(200,220,255,.5);background:rgba(20,30,50,.5);color:#dfe8ff}
+#speed{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);font:700 30px/1 system-ui,sans-serif;color:#fff;text-shadow:0 2px 8px #000;display:none;z-index:5;pointer-events:none}
+#speed small{font-size:13px;opacity:.75;margin-left:4px}
 #ver{position:fixed;right:8px;bottom:5px;font:10px system-ui;color:rgba(255,255,255,.3);z-index:5;pointer-events:none}
 #err{position:fixed;inset:0;display:none;align-items:center;justify-content:center;color:#ddd;font:14px system-ui;text-align:center;padding:20px}
 @media (max-width:700px){#hint{top:52px;max-width:60vw}#where{top:auto;bottom:150px}}
 </style>
 <script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+ "cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"}}
 </script>
 </head>
 <body>
-<div id="hint"><b>Брежневка. Декабрьский вечер.</b><br><span class="dh">WASD / стрелки: идти, Shift: быстрее, пробел: прыжок<br>Тянуть мышью: осмотреться<br>Наведи точку на дверь, ящик, кран, выключатель: <b>E</b> или клик</span><span class="th">Левый круг: идти, тянуть экран: смотреть<br>Наведи точку на предмет и жми <b>РУКА</b></span><br>Выйди в подъезд, спустись на улицу, зайди в любой дом.</div>
+<div id="hint"><b>Брежневка. Декабрьский вечер.</b><br><span class="dh">WASD / стрелки: идти, Shift: быстрее, пробел: прыжок<br>Тянуть мышью: осмотреться<br>Наведи точку на дверь, ящик, кран, выключатель: <b>E</b> или клик<br>У машины <b>E</b>: за руль, <b>F</b>: кинуть снежок</span><span class="th">Левый круг: идти, тянуть экран: смотреть<br>Наведи точку на предмет и жми <b>РУКА</b>, у машины: за руль</span><br>Выйди в подъезд, спустись на улицу, зайди в любой дом.</div>
 <div id="where"></div>
 <div id="ui"><button id="bHome">Домой</button><button id="bPause">Пауза</button><button id="bQuality">Качество</button></div>
 <div id="cross"></div>
@@ -47,6 +51,8 @@ body.touch #joy,body.touch .rbtn{display:block}
 <div id="joy"><div id="knob"></div></div>
 <button id="useBtn" class="rbtn">РУКА</button>
 <button id="jumpBtn" class="rbtn">ПРЫГ</button>
+<button id="ballBtn" class="rbtn">СНЕЖОК</button>
+<div id="speed"></div>
 <div id="ver"></div>
 <div id="err">Не удалось загрузить Three.js с CDN. Нужен интернет, затем обнови страницу.</div>
 <script>setTimeout(()=>{if(!window.__ok)document.getElementById('err').style.display='flex'},9000)</script>

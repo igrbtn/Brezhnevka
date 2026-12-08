@@ -1,0 +1,231 @@
+// ===== drivable cars: every parked car near the player is a physics body, the driven one gets wheels =====
+const CARS = new Map();
+const DRIVE = { car: null, steer: 0, flipT: 0, brakeHeld: false, camPos: new THREE.Vector3(), spot: null, smokeT: 0 };
+const VOFF = 0.6, HALF = [2.05, 0.55, 0.82], OFF_PARK = -0.05, OFF_DRIVE = 0.2;
+const WHEELS = [[1.3, 0.75], [1.3, -0.75], [-1.3, 0.75], [-1.3, -0.75]];   // front two steer, rear two drive
+const ENGINE_SIGN = 1;
+let carMats = null;
+function initCars() {
+  carMats = { headOff: std({ color: 0xf0f0e0, emissive: 0xfff2c0, emissiveIntensity: 0 }), headOn: std({ color: 0xffffff, emissive: 0xfff2c0, emissiveIntensity: 4 }), tailOff: std({ color: 0x6a1010, emissive: 0xff2010, emissiveIntensity: 0.15 }), tailOn: std({ color: 0xff3020, emissive: 0xff2010, emissiveIntensity: 3 }) };
+  const s = new THREE.SpotLight(0xfff0d0, 0, 45, 0.55, 0.45, 1.2); scene.add(s); scene.add(s.target); DRIVE.spot = s;
+}
+function carVisual(color) {
+  const g = new THREE.Group(), m = W_M.car[color];
+  rbox(4.1, 0.7, 1.62, 0.15, m, 0, 0.6, 0, g);
+  rbox(2.2, 0.55, 1.5, 0.12, m, -0.15, 1.2, 0, g);
+  for (const s of [-1, 1]) box(1.8, 0.4, 0.02, W_M.carGlass, -0.15, 1.22, s * 0.755, g, { cast: false });
+  for (const s of [-1, 1]) { const w = box(0.02, 0.42, 1.3, W_M.carGlass, s * 1.12 - 0.15, 1.2, 0, g, { cast: false }); w.rotation.z = -s * 0.35; }
+  box(2.1, 0.12, 1.4, M.snow, -0.15, 1.53, 0, g, { cast: false });
+  box(1.1, 0.06, 1.5, M.snow, 1.45, 0.98, 0, g, { cast: false });
+  box(0.06, 0.16, 1.5, M.chrome, 2.07, 0.42, 0, g, { cast: false }); box(0.06, 0.16, 1.5, M.chrome, -2.07, 0.42, 0, g, { cast: false });
+  bakeStatic(g);
+  const heads = [], tails = [];
+  for (const s of [-1, 1]) {
+    const h = sph(0.09, carMats.headOff, 2.05, 0.65, s * 0.55, g, { cast: false }); h.userData.keep = true; heads.push(h);
+    const t = box(0.04, 0.1, 0.22, carMats.tailOff, -2.06, 0.68, s * 0.6, g, { cast: false }); t.userData.keep = true; tails.push(t);
+  }
+  const wheels = WHEELS.map(([x, z]) => {
+    const piv = dyn(group(x, 0.32, z, 0, g)), spin = dyn(group(0, 0, 0, 0, piv));
+    cyl(0.32, 0.32, 0.2, M.rubber, 0, 0, 0, spin, 14).rotation.x = Math.PI / 2;
+    box(0.36, 0.06, 0.21, M.chrome, 0, 0, 0, spin, { cast: false });
+    return { piv, spin };
+  });
+  const proxy = mesh(new THREE.BoxGeometry(4.1, 1.5, 1.7), M.dark, 0, 0.75, 0, g); proxy.visible = false;
+  return { g, heads, tails, wheels, proxy };
+}
+function spawnCar(spec, owner) {
+  const V = carVisual(spec.color); scene.add(V.g);
+  const b = new CANNON.Body({ mass: 950, linearDamping: 0.05, angularDamping: 0.3, sleepSpeedLimit: 0.2, sleepTimeLimit: 0.8 });
+  b.addShape(new CANNON.Box(V3(HALF[0], HALF[1], HALF[2])), V3(0, OFF_PARK, 0));
+  b.position.set(spec.x, VOFF, spec.z); b.quaternion.setFromEuler(0, spec.ry, 0);
+  PHYS.world.addBody(b); b.sleep();
+  const C = { spec, owner, b, V, veh: null, col: { x0: 0, x1: 0, y0: 0, y1: 1.5, z0: 0, z1: 0 }, hurt: 0 };
+  b.userData = { car: C };
+  b.addEventListener('collide', (e) => carImpact(C, e));
+  tagIt(V.proxy, { label: () => 'сесть за руль', act: () => enterCar(C) });
+  CARS.set(spec.id, C); dynCols.push(C.col);
+  syncCarVisual(C);
+  return C;
+}
+function removeCar(C) {
+  if (C.veh) C.veh.removeFromWorld(PHYS.world);
+  PHYS.world.removeBody(C.b); scene.remove(C.V.g);
+  C.V.g.traverse(o => { if (o.geometry && o.isMesh) o.geometry.dispose(); });
+  dynCols.splice(dynCols.indexOf(C.col), 1);
+  CARS.delete(C.spec.id);
+}
+function makeVehicle(C) {
+  const v = new CANNON.RaycastVehicle({ chassisBody: C.b, indexRightAxis: 2, indexUpAxis: 1, indexForwardAxis: 0 });
+  for (const [x, z] of WHEELS) v.addWheel({
+    radius: 0.32, directionLocal: V3(0, -1, 0), suspensionStiffness: 34, suspensionRestLength: 0.32, frictionSlip: 2.2,
+    dampingRelaxation: 2.4, dampingCompression: 4.2, maxSuspensionForce: 1e5, rollInfluence: 0.04, axleLocal: V3(0, 0, 1),
+    chassisConnectionPointLocal: V3(x, 0, z), maxSuspensionTravel: 0.3, customSlidingRotationalSpeed: -30, useCustomSlidingRotationalSpeed: true
+  });
+  return v;
+}
+function setDriveShape(C, driving) { C.b.shapeOffsets[0].y = driving ? OFF_DRIVE : OFF_PARK; C.b.updateBoundingRadius(); C.b.aabbNeedsUpdate = true; }
+function enterCar(C) {
+  if (DRIVE.car) return;
+  if (!C.veh) { C.veh = makeVehicle(C); setDriveShape(C, true); C.veh.addToWorld(PHYS.world); }
+  C.parking = false; C.b.allowSleep = false; C.b.wakeUp();
+  DRIVE.car = C; C.owner = null;
+  for (const h of C.V.heads) h.material = carMats.headOn;
+  DRIVE.spot.intensity = 900;
+  PL.yaw = 0; PL.pitch = -0.12;
+  DRIVE.camPos.copy(camera.position);
+  $('speed').style.display = 'block'; $('jumpBtn').textContent = 'ТОРМОЗ'; $('useBtn').textContent = 'ВЫЙТИ';
+  sfx('door'); setTimeout(() => sfx('thud'), 350);
+  noiseBurst(0.8, 120, 1, 0.3, 'lowpass', 60);
+  toast('W/S: газ и тормоз, A/D: руль, пробел: ручник, H: гудок, E: выйти', 4);
+}
+function exitCar() {
+  const C = DRIVE.car; if (!C) return;
+  const q = C.b.quaternion, p = C.b.position;
+  let spot = null;
+  for (const side of [-1.6, 1.6, -2.4, 2.4]) {
+    const o = q.vmult(V3(0, 0, side));
+    const x = p.x + o.x, z = p.z + o.z;
+    if (!blockedAt(x, z, 0, x, z) || side === 2.4) { spot = [x, z]; if (!blockedAt(x, z, 0, x, z)) break; }
+  }
+  DRIVE.car = null;
+  for (const h of C.V.heads) h.material = carMats.headOff;
+  for (const t of C.V.tails) t.material = carMats.tailOff;
+  DRIVE.spot.intensity = 0;
+  for (let i = 0; i < 4; i++) { C.veh.applyEngineForce(0, i); C.veh.setBrake(30, i); }
+  C.parking = true; C.b.allowSleep = true;
+  const f = q.vmult(V3(1, 0, 0));
+  tp(spot[0], 0, spot[1], Math.atan2(-f.x, -f.z), 0);
+  camera.fov = 70; camera.updateProjectionMatrix();
+  $('speed').style.display = 'none'; $('jumpBtn').textContent = 'ПРЫГ'; $('useBtn').textContent = 'РУКА';
+  loopSound('engine', false); loopSound('skid', false);
+  sfx('door'); setTimeout(() => sfx('thud'), 300);
+}
+function kickProp(C, o) {
+  const cv = C.b.velocity, sp = Math.hypot(cv.x, cv.z);
+  if (sp < 2.5 || o.mass > 150 || o.kickT > TT) return;
+  o.kickT = TT + 0.35;
+  const k = 1.25 + Math.random() * 0.4, side = (Math.random() - 0.5) * sp * 0.5;
+  o.velocity.set(cv.x * k - cv.z / sp * side, 2.5 + sp * (0.18 + Math.random() * 0.15), cv.z * k + cv.x / sp * side);
+  o.angularVelocity.set(R_(sp * 0.8), R_(sp * 0.8), R_(sp * 0.8));
+  o.wakeUp();
+  cv.x *= 1 - Math.min(0.08, o.mass / 1500); cv.z *= 1 - Math.min(0.08, o.mass / 1500);
+  const P = o.userData.prop, snowy = P.spec.type === 'snow';
+  burst(o.position.x, o.position.y + 0.2, o.position.z, snowy ? 40 : 18, snowy ? 'snow' : 'dust', Math.min(1.8, sp / 7));
+  if (!snowy && sp > 6) burst(o.position.x, o.position.y + 0.3, o.position.z, 14, 'spark', 0.8);
+  if (C === DRIVE.car) PHYS.shake = Math.min(0.8, PHYS.shake + sp * 0.025);
+  noiseBurst(0.18, P.spec.type === 'bin' || P.spec.type === 'cont' ? 700 : 260, 1.4, Math.min(0.6, sp * 0.04), 'bandpass');
+}
+function carImpact(C, e) {
+  const c = e.contact, other = c.bi === C.b ? c.bj : c.bi;
+  if (other.userData && other.userData.prop) kickProp(C, other);
+  const v = Math.abs(c.getImpactVelocityAlongNormal());
+  if (v < 2.5) return;
+  const pt = c.bi === C.b ? c.bi.position.vadd(c.ri) : c.bj.position.vadd(c.rj);
+  const hard = other.mass === 0 || (other.userData && other.userData.car) || other.mass > 50;
+  if (hard) {
+    burst(pt.x, Math.max(0.3, pt.y), pt.z, Math.min(60, v * 5), 'spark', Math.min(1.5, v / 8));
+    burst(pt.x, Math.max(0.3, pt.y), pt.z, Math.min(30, v * 3), 'dust', 1);
+    if (v > 8) burst(pt.x, pt.y + 0.5, pt.z, 40, 'glass', 1);
+    noiseBurst(0.35 + v * 0.02, 180, 0.8, Math.min(0.9, v * 0.08), 'lowpass');
+    noiseBurst(0.2, 2500, 1, Math.min(0.3, v * 0.025), 'bandpass', 800);
+    if (C === DRIVE.car || (other.userData && other.userData.car === DRIVE.car)) PHYS.shake = Math.min(1.2, PHYS.shake + v * 0.06);
+    C.hurt = Math.min(1, C.hurt + v * 0.02);
+  } else if (C === DRIVE.car) PHYS.shake = Math.min(0.5, PHYS.shake + v * 0.02);
+}
+const _fw = new THREE.Vector3(), _cq = new THREE.Quaternion(), _tmpV = new THREE.Vector3();
+function updateDriving(dt) {
+  const C = DRIVE.car; if (!C) return;
+  const v = C.veh, kmh = v.currentVehicleSpeedKmHour;
+  let thr = 0, st = 0;
+  if (keys.KeyW || keys.ArrowUp) thr += 1; if (keys.KeyS || keys.ArrowDown) thr -= 1;
+  if (keys.KeyA || keys.ArrowLeft) st += 1; if (keys.KeyD || keys.ArrowRight) st -= 1;
+  thr -= joy.y; st -= joy.x;
+  thr = clamp(thr, -1, 1); st = clamp(st, -1, 1);
+  const hand = keys.Space || DRIVE.brakeHeld;
+  const maxSteer = 0.58 - Math.min(0.33, Math.abs(kmh) / 250);
+  DRIVE.steer += (st * maxSteer - DRIVE.steer) * Math.min(1, dt * 7);
+  v.setSteeringValue(DRIVE.steer, 0); v.setSteeringValue(DRIVE.steer, 1);
+  let force = 0, brake = 0, braking = false;
+  if (thr > 0.05) { if (kmh < -3) { brake = 45; braking = true; } else force = 3400 * thr * Math.max(0, 1 - kmh / 120); }
+  else if (thr < -0.05) { if (kmh > 3) { brake = 45; braking = true; } else force = 1800 * thr * Math.max(0, 1 + kmh / 35); }
+  else brake = 4;
+  for (const i of [2, 3]) v.applyEngineForce(ENGINE_SIGN * force, i);
+  for (let i = 0; i < 4; i++) v.setBrake(brake, i);
+  for (const i of [2, 3]) { v.wheelInfos[i].frictionSlip = hand ? 1.0 : 2.2; if (hand) v.setBrake(70, i); }
+  for (const t of C.V.tails) t.material = braking || hand || thr < -0.05 ? carMats.tailOn : carMats.tailOff;
+  if (keys.KeyH && !DRIVE.hornT) { DRIVE.hornT = 0.5; tone(415, 0.5, 0.12, 'sawtooth'); tone(520, 0.5, 0.08, 'sawtooth'); }
+  if (DRIVE.hornT) DRIVE.hornT = Math.max(0, DRIVE.hornT - dt);
+  DRIVE.thr = thr; DRIVE.hand = hand;
+}
+function syncCarVisual(C) {
+  const b = C.b, g = C.V.g;
+  _cq.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
+  g.quaternion.copy(_cq);
+  g.position.set(b.position.x, b.position.y, b.position.z).add(_tmpV.set(0, -VOFF, 0).applyQuaternion(_cq));
+  if (C.veh) C.veh.wheelInfos.forEach((w, i) => {
+    const W = C.V.wheels[i];
+    W.piv.position.y = VOFF - w.suspensionLength;
+    W.piv.rotation.y = w.steering; W.spin.rotation.z = w.rotation * (ENGINE_SIGN < 0 ? 1 : -1);
+  });
+  // axis aligned footprint for the walking player
+  const e = new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(_cq)).elements;
+  const ex = Math.abs(e[0]) * HALF[0] + Math.abs(e[3]) * HALF[1] + Math.abs(e[6]) * HALF[2];
+  const ez = Math.abs(e[2]) * HALF[0] + Math.abs(e[5]) * HALF[1] + Math.abs(e[8]) * HALF[2];
+  C.col.x0 = b.position.x - ex; C.col.x1 = b.position.x + ex; C.col.z0 = b.position.z - ez; C.col.z1 = b.position.z + ez;
+  C.col.y0 = b.position.y - VOFF; C.col.y1 = b.position.y + 0.95;
+}
+function insideStatic(x, y, z) { for (const c of worldCols) if (!c.on && x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1 && y > c.y0 && y < c.y1) return true; return false; }
+function updateCars(dt) {
+  for (const C of CARS.values()) {
+    if (C.b.sleepState !== CANNON.Body.SLEEPING || !C.drawn) { syncCarVisual(C); C.drawn = true; }
+    // a car left behind rolls to a stop and loses its wheels again
+    if (C.parking && C.b.velocity.length() < 0.6) { C.veh.removeFromWorld(PHYS.world); C.veh = null; setDriveShape(C, false); C.parking = false; }
+  }
+  const C = DRIVE.car; if (!C) return;
+  const b = C.b, kmh = C.veh.currentVehicleSpeedKmHour;
+  _fw.set(1, 0, 0).applyQuaternion(_cq.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w));
+  // flipped over: put it back on its wheels
+  const up = _tmpV.set(0, 1, 0).applyQuaternion(_cq).y;
+  DRIVE.flipT = up < 0.35 ? DRIVE.flipT + dt : 0;
+  if (DRIVE.flipT > 2.2) { b.quaternion.setFromEuler(0, Math.atan2(-_fw.z, _fw.x), 0); b.position.y += 1.2; b.velocity.set(0, 0, 0); b.angularVelocity.set(0, 0, 0); DRIVE.flipT = 0; toast('Поставили на колёса'); }
+  PL.x = b.position.x; PL.z = b.position.z; PL.y = 0;
+  // chase camera, mouse drag orbits around the car
+  if (!drag) PL.yaw *= Math.exp(-dt * 1.6);
+  const back = _fw.clone().setY(0).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), PL.yaw);
+  const target = new THREE.Vector3(b.position.x, b.position.y, b.position.z);
+  const look = target.clone().addScaledVector(_fw, 2).add(new THREE.Vector3(0, 0.9, 0));
+  let dist = 6.4 + Math.min(2.5, Math.abs(kmh) / 40);
+  let want = target.clone().addScaledVector(back, -dist).add(new THREE.Vector3(0, 2.3 - PL.pitch * 4, 0));
+  for (let k = 0; k < 8 && insideStatic(want.x, want.y, want.z); k++) { dist *= 0.8; want = target.clone().addScaledVector(back, -dist).add(new THREE.Vector3(0, 2.3, 0)); }
+  DRIVE.camPos.lerp(want, 1 - Math.exp(-dt * 7));
+  camera.position.copy(DRIVE.camPos);
+  const sh = PHYS.shake * PHYS.shake * 0.35;
+  camera.position.x += R_(sh); camera.position.y += R_(sh); camera.position.z += R_(sh);
+  camera.lookAt(look);
+  camera.fov = 70 + Math.min(22, Math.abs(kmh) * 0.18); camera.updateProjectionMatrix();
+  // headlight
+  const s = DRIVE.spot; s.position.copy(target).addScaledVector(_fw, 2.2).add(new THREE.Vector3(0, 0.1, 0));
+  s.target.position.copy(target).addScaledVector(_fw, 14).add(new THREE.Vector3(0, -1.2, 0));
+  // snow spray from the driven wheels, exhaust smoke
+  let slip = 0;
+  C.veh.wheelInfos.forEach((w, i) => {
+    if (!w.isInContact) return;
+    slip = Math.max(slip, 1 - w.skidInfo);
+    const sp = Math.abs(kmh), n = (sp > 8 ? sp / 25 : 0) + (1 - w.skidInfo) * 5 + (i > 1 && Math.abs(DRIVE.thr) > 0.5 && sp < 20 ? 2 : 0);
+    const h = w.raycastResult.hitPointWorld;
+    for (let k = 0; k < n; k++) emit(PART.soft, h.x + R_(0.15), 0.08, h.z + R_(0.15), -_fw.x * sp * 0.04 + R_(1.2), 0.8 + Math.random() * 2.4, -_fw.z * sp * 0.04 + R_(1.2), 0.7 + Math.random() * 0.6, 0.06 + Math.random() * 0.08, 0.93, 0.96, 1, 6, 1.4, 0.2);
+  });
+  DRIVE.smokeT -= dt;
+  if (DRIVE.smokeT <= 0) {
+    DRIVE.smokeT = 0.05 - Math.abs(DRIVE.thr) * 0.03;
+    const ex = target.clone().addScaledVector(_fw, -2.15).add(new THREE.Vector3(0, -0.35, 0)).add(_tmpV.set(0, 0, 0.5).applyQuaternion(_cq));
+    const g = 0.45 + Math.random() * 0.15;
+    emit(PART.soft, ex.x, ex.y, ex.z, -_fw.x * 1.5 + R_(0.3), 0.4 + Math.random() * 0.4, -_fw.z * 1.5 + R_(0.3), 1.2 + Math.random(), 0.1, g, g, g + 0.05, -0.6, 1.2, 0.8);
+  }
+  // engine and tyres
+  loopSound('engine', true, { osc: 'sawtooth', f: 45, gain: 0.035 });
+  const L = AU.loops.engine;
+  if (L && AU.ctx) { const gear = Math.abs(kmh) % 32; L.src.frequency.setTargetAtTime(38 + gear * 2.6 + Math.abs(DRIVE.thr) * 18 + Math.abs(kmh) * 0.35, AU.ctx.currentTime, 0.06); }
+  loopSound('skid', slip > 0.35 && Math.abs(kmh) > 6, { f: 1300, q: 1.6, gain: 0.06 });
+  $('speed').innerHTML = Math.round(Math.abs(kmh)) + '<small>км/ч</small>';
+}

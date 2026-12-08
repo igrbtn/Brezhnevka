@@ -4,6 +4,8 @@ initWorldMaterials();
 buildApartment();
 buildStairs();
 buildSky();
+initPhysics();
+initCars();
 updateBlocks(BLOCK / 2, BLOCK / 2, true);
 
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3();
@@ -36,7 +38,7 @@ function goHome() {
   tp(p.x, p.y, p.z, Math.atan2(-(q.x - p.x), -(q.z - p.z)), -0.05);
   updateBlocks(PL.x, PL.z, true);
 }
-$('bHome').addEventListener('click', () => { goHome(); toast('Дома'); });
+$('bHome').addEventListener('click', () => { if (DRIVE.car) exitCar(); goHome(); toast('Дома'); });
 
 // quality
 const QN = ['Качество: низкое', 'Качество: среднее', 'Качество: высокое'];
@@ -104,8 +106,9 @@ function step(dt) {
   updateMovers(dt);
   for (const f of devices) f(dt, TT);
   updateElevator(dt, LOC.inSec ? LOC.lp : null);
-  updatePlayer(dt, indoor);
-  if (updateBlocks(PL.x, PL.z)) { /* new block: colliders refreshed */ } else if (frameN % 3 === 0) buildPending();
+  if (!DRIVE.car) updatePlayer(dt, indoor);
+  if (updateBlocks(PL.x, PL.z) || frameN % 30 === 0) syncDynamic(); else if (frameN % 3 === 0) buildPending();
+  stepPhysics(dt);
   for (const B of blocks.values()) for (const a of B.anims) a(dt, TT);
   if (APT.group.visible) {
     updateRooms(dt);
@@ -123,7 +126,8 @@ function step(dt) {
   if (APT.group.visible) hoverTargets.push(APT.group);
   if (STAIR.group.visible) hoverTargets.push(STAIR.group);
   const B = blocks.get(curBlock); if (B && !LOC.inSec) hoverTargets.push(B.g);
-  if (frameN % 2 === 0) updateHover(hoverTargets);
+  if (!LOC.inSec) for (const C of CARS.values()) if (Math.hypot(C.b.position.x - PL.x, C.b.position.z - PL.z) < 7) hoverTargets.push(C.V.g);
+  if (DRIVE.car) { hover = null; $('prompt').style.opacity = 0; } else if (frameN % 2 === 0) updateHover(hoverTargets);
   updateWhere(dt);
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.opacity = 0; }
   if (hintT > 0) { hintT -= dt * (PL.moved ? 2 : 1); if (hintT <= 0) $('hint').style.opacity = 0; }
@@ -139,7 +143,7 @@ frame();
 
 // test hooks
 window.__game = {
-  THREE, scene, camera, PL, ACT, ELEV, LOC, APT_DOORS, rooms, blocks, spaces, setRoom, get worldCols() { return worldCols; }, tp, goHome, activate, placeApt, useHover, elevCall,
+  THREE, CANNON, PHYS, CARS, DRIVE, keys, enterCar, exitCar, throwSnowball, burst, scene, camera, PL, ACT, ELEV, LOC, APT_DOORS, rooms, blocks, spaces, setRoom, get worldCols() { return worldCols; }, tp, goHome, activate, placeApt, useHover, elevCall,
   get hover() { return hover ? hover.label() : null; },
   look(yaw, pitch) { PL.yaw = yaw; PL.pitch = pitch; },
   // deterministic stepping for automated tests (rAF is throttled in hidden tabs)
