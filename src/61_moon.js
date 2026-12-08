@@ -73,6 +73,7 @@ function mhSpot(nearPlayer) {
     if (nearPlayer) { const a = Math.random() * 6.28, r = 10 + Math.random() * 30; x = PL.x - MOON.x + Math.cos(a) * r; z = PL.z - MOON.z + Math.sin(a) * r; }
     else { const a = Math.random() * 6.28, r = 30 + Math.random() * 220; x = Math.cos(a) * r; z = Math.sin(a) * r; }
     if (Math.hypot(x, z) < 26 || Math.hypot(x, z) > MOON.R - 15) continue;
+    if (!abFar(x, z)) continue;
     const bm = MAD.moon.beam.position;
     if (Math.hypot(x - bm.x, z - bm.z) < 18) continue;
     if (MH.list.concat(MH.falls).some(H => Math.hypot(H.p.x - x, H.p.z - z) < 14)) continue;
@@ -103,7 +104,7 @@ function mhRay(H, lx, y0, lz) {
   return t0;
 }
 function moonG(lx, lz, y0) {
-  let g = moonTerr(lx, lz);
+  let g = Math.max(moonTerr(lx, lz), abG(lx, lz, y0));
   for (const H of MH.list) {
     if (Math.abs(H.p.x - lx) > H.r || Math.abs(H.p.z - lz) > H.r) continue;
     const t = mhRay(H, lx, y0, lz);
@@ -116,7 +117,7 @@ function mhInside(lx, y, lz) {
     if (Math.abs(H.p.x - lx) > H.r || Math.abs(H.p.z - lz) > H.r) continue;
     if (mhRay(H, lx, y, lz) === -1) return H;
   }
-  return null;
+  return abInside(lx, y, lz);
 }
 // walking: a step is blocked when the knees or the head would be inside a house
 function mhBlocked(x, z, y) { const lx = x - MOON.x, lz = z - MOON.z, ly = y - MOON.y; return !!(mhInside(lx, ly + 0.8, lz) || mhInside(lx, ly + 1.6, lz)); }

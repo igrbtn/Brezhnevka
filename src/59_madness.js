@@ -359,7 +359,7 @@ function buildMoon() {
 function moonEnter(fromX, fromZ) {
   blackHoleEnd(); tornadoEnd(); bossStop(); meteorEnd(); quakeEnd(true); bigEnd(); monClear(); wpnClear();
   if (!MAD.moon) buildMoon();
-  mhEnter(); mvSeed();
+  abEnter(); mhEnter(); mvSeed();
   MAD.mode = 'moon'; MAD.from = { x: fromX, z: fromZ };
   MAD.moon.g.visible = true;
   setWorldShown(false);

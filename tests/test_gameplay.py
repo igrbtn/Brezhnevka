@@ -223,6 +223,36 @@ def test_moon_aliens_and_mothership(game):
     assert not game.errors
 
 
+def test_moon_alien_base(game):
+    r = ev(game, """() => { const g = __game; g.tp(10, 0, 40, 0, 0); g.sim(20); g.moonEnter(10, 40); g.MV.t = 1e9; g.AL.t = 1e9; g.AL.bossT = 1e9; g.MH.t = 1e9; g.sim(10);
+      for (const F of g.MH.falls) F.t = 1e9; const AB = g.AB, C = g.AB.c, core = AB.parts.find(p => p.kind === 'core');
+      // stand 40 m out: the turrets turn and fire, the shield dome is solid
+      const a = Math.atan2(C.z, C.x) + 2.2, x = C.x + Math.cos(a) * 40, z = C.z + Math.sin(a) * 40;
+      g.tp(x, 3000 + g.moonG(x, z, 400), z, Math.atan2(-(C.x - x), -(C.z - z)), 0); g.AL.bolts.length = 0;
+      let fired = 0; for (let i = 0; i < 40 && !fired; i++) { g.sim(10); fired = g.AL.bolts.length; }
+      for (const P of AB.parts) P.frozen = 1e9;
+      const solid = g.moonG(C.x + 4, C.z, 400) - C.top;
+      // a firework at the reactor bursts on the shield and does nothing
+      const shoot = (tx, ty, tz) => { const o = g.camera.position, d = new g.THREE.Vector3(tx - o.x, ty - o.y, tz - o.z), L = d.length(); d.y += 1.25 * (L / 42) ** 2; d.normalize(); g.rocketFire(o.clone().addScaledVector(d, 1), d, 42, 1); g.sim(90); };
+      shoot(C.x, 3000 + C.top + 8, C.z); const coreHp = core.hp;
+      // fireworks at a pylon break it; then the other two and the shield goes down
+      const P0 = AB.parts.filter(p => p.kind === 'pylon').sort((p, q) => Math.hypot(p.x - x, p.z - z) - Math.hypot(q.x - x, q.z - z))[0];
+      for (let i = 0; i < 6 && !P0.dead; i++) shoot(P0.x, 3000 + C.top + 6, P0.z);
+      const p0 = P0.dead, shieldUp = AB.shieldOn;
+      for (const P of AB.parts) if (P.kind === 'pylon') while (!P.dead) g.abDamage(P.x, C.top + 5, P.z, 0.3, 4);
+      const down = !AB.shieldOn, open = g.moonG(C.x + 4, C.z, 400) - C.top;
+      // the reactor: once it blows up, every alien on the Moon goes with it
+      g.alAdd(x + 6, z, undefined);
+      for (let i = 0; i < 12 && AB.alive; i++) g.abDamage(C.x, C.top + 6, C.z, 0.3, 5);
+      let k = 0; while (AB.wins < 1 && k < 600) { g.sim(10); k += 10; }
+      return [fired, solid, coreHp, p0, shieldUp, down, open, AB.wins, g.AL.list.filter(a => !a.dead).length, AB.beam.visible, g.MAD.mode]; }""")
+    fired, solid, coreHp, p0, shieldUp, down, open_, wins, alive, beam, mode = r
+    assert fired > 0 and solid > 5 and coreHp == 40, str(r)
+    assert p0 and shieldUp and down and abs(open_) < 0.01, str(r)
+    assert wins == 1 and alive == 0 and not beam and mode == 'moon', str(r)
+    assert not game.errors
+
+
 def test_physics_checks_only_moving_bodies(game):
     ev(game, "() => { __game.tp(10, 0, 40, 0, 0); __game.sim(60); }")
     # the active-body broadphase keeps its list of moving bodies (class names are minified)

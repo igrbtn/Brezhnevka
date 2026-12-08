@@ -423,7 +423,7 @@ function alDamage(x, y, z, r, dmg, how) {
   for (const U of AL.ufos) if (U.st !== 'fall' && Math.hypot(x - U.x, y - U.y, z - U.z) < r + 3.5) { alUfoHurt(U, dmg); n++; }
   const c = alBossNear(x, y, z, r);
   if (c) { alBossHurt(dmg, c === 2, x, y, z); n++; }
-  return n;
+  return n + abDamage(x, y, z, r, dmg);
 }
 // a tank shell bursts: 6 on a direct hit for the small ones, 8 for the mothership
 function alBoom(p) {
@@ -435,6 +435,7 @@ function alBoom(p) {
   for (const U of AL.ufos) if (U.st !== 'fall' && Math.hypot(U.x - p.x, U.y - p.y, U.z - p.z) < 6) alUfoHurt(U, 3);
   const c = alBossNear(p.x, p.y, p.z, 2);
   if (c) alBossHurt(c === 2 ? 5 : 4, c === 2, p.x, p.y, p.z);
+  abDamage(p.x, p.y, p.z, 2, 5);
 }
 // weapons on foot: world coordinates, as weaponHit gets them
 function alHit(x, y, z, r, dmg) {
@@ -445,6 +446,7 @@ function alFreezeRay(ox, oy, oz, dx, dy, dz, len) {
   if (MAD.mode !== 'moon') return;
   const hitAt = (x, y, z, r) => { const px = MOON.x + x - ox, py = MOON.y + y - oy, pz = MOON.z + z - oz, s = px * dx + py * dy + pz * dz; return s > 0 && s < len && Math.hypot(px - dx * s, py - dy * s, pz - dz * s) < r; };
   for (const A of AL.list) if (!A.dead && hitAt(A.x, A.y + 1, A.z, 1.5)) { A.frozen = 3; A.ice.visible = true; }
+  abFreezeRay(hitAt);
   const B = AL.boss;
   // the ray is 26 m: from under the ship it reaches the core and stops the ship for a moment
   if (B && !B.dying && hitAt(B.x, B.y - 3.8, B.z, 4)) { if (B.frozen <= 0) toast(t('moon.boss_frozen'), 2); B.frozen = 1.5; }
@@ -496,6 +498,7 @@ function alTick(dt) {
     if (alUfoTick(U, dt)) { alDrop(U.g); AL.ufos.splice(i, 1); }
   }
   if (AL.boss) alBossTick(AL.boss, dt, T);
+  abTick(dt, T);
   alBoltTick(dt);
 }
 function alLeave() {
@@ -503,6 +506,6 @@ function alLeave() {
   for (const U of AL.ufos) alDrop(U.g);
   for (const B of AL.bolts) { MAD.moon.g.remove(B.m); if (B.ring) MAD.moon.g.remove(B.ring); }
   AL.ufos.length = 0; AL.bolts.length = 0;
-  alBossRemove();
+  alBossRemove(); abReset(); AB.said = false;
   AL.t = 20; AL.bossT = Math.max(Math.min(AL.bossT, 180), 60);
 }
