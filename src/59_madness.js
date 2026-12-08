@@ -181,6 +181,134 @@ function strikeEnd() {
   MAD.strike = null;
 }
 
+// ---------- the black hole: hangs over the far city and swallows houses, then collapses and gives them back ----------
+let _diskTex = null;
+function diskTex() {
+  if (_diskTex) return _diskTex;
+  _diskTex = canvasTex(256, 256, (c, w, h) => {
+    const im = c.createImageData(w, h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const dx = x / w * 2 - 1, dy = y / h * 2 - 1, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+      const band = clamp((r - 0.3) / 0.7, 0, 1), arms = 0.55 + 0.45 * Math.sin(a * 3 + r * 14);
+      const v = r < 0.3 || r > 1 ? 0 : Math.pow(1 - band, 1.6) * arms, i = (y * w + x) * 4;
+      im.data[i] = 255 * Math.min(1, v * 1.4); im.data[i + 1] = 255 * Math.min(1, v * v * 1.1); im.data[i + 2] = 255 * Math.min(1, v * v * v * 0.9 + v * 0.15); im.data[i + 3] = 255 * Math.min(1, v * 1.6);
+    }
+    c.putImageData(im, 0, 0);
+  });
+  return _diskTex;
+}
+function blackHole() {
+  if (MAD.bh || !LOD.g) return;
+  // out over the far city, ahead of the camera, beyond the full blocks
+  const dir = new THREE.Vector3(); camera.getWorldDirection(dir); dir.y = 0; dir.normalize();
+  const D = Math.min(300, LOD.R * BLOCK * 0.62), x = PL.x + dir.x * D, z = PL.z + dir.z * D, y = 70;
+  const g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
+  const core = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.MeshBasicMaterial({ color: 0x000000, fog: false })); g.add(core);
+  const disk = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: diskTex(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  disk.rotation.x = -Math.PI / 2 + 0.35; g.add(disk);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.glow, color: 0xffb070, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); g.add(halo);
+  bendMat(core.material); bendMat(disk.material);
+  const H = { x, y, z, g, core, disk, halo, t: 0, dur: 36, r: 0, keys: new Set(), houses: [], roads: [], eaten: 0 };
+  // houses of the lite blocks around it come loose one by one, the nearest first
+  for (const [k, m] of LOD.lite) {
+    if (blocks.has(k)) continue;
+    const [bx, bz] = k.split(',').map(Number), cx = (bx + 0.5) * BLOCK, cz = (bz + 0.5) * BLOCK;
+    const d = Math.hypot(cx - x, cz - z);
+    if (d > 180) continue;
+    H.keys.add(k);
+    const rm = new THREE.Mesh(liteGeo(bx, bz, 'roads'), W_M.asphalt); rm.position.set(bx * BLOCK, 0, bz * BLOCK); scene.add(rm); H.roads.push(rm);
+    blockPlan(bx, bz).bld.forEach(([hx, hz, ry, n], j) => {
+      const BHt = F1 + FH * floorsOf({ bx, bz }, j) + 0.6;
+      const hm = new THREE.Mesh(liteGeo(bx, bz, true, j), [W_M.front, W_M.gable]);
+      hm.position.set(bx * BLOCK + hx, BHt / 2, bz * BLOCK + hz); scene.add(hm);
+      const hd = Math.hypot(hm.position.x - x, hm.position.z - z);
+      H.houses.push({ m: hm, t0: 2 + hd / 180 * 14 + Math.random() * 3, st: 0, v: new THREE.Vector3(), spin: new THREE.Vector3(R_(0.6), R_(0.6), R_(0.6)), h: BHt });
+    });
+  }
+  MAD.bh = H;
+  toast(t('mad.blackhole'), 4);
+  noiseBurst(3, 50, 1, 0.6, 'lowpass', 120);
+}
+const _bv = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _bq = new THREE.Quaternion();
+function blackHoleTick(dt) {
+  const H = MAD.bh; H.t += dt;
+  const grow = clamp(H.t / 3, 0, 1), dying = clamp((H.t - H.dur) / 2.5, 0, 1);
+  H.r = (15 + H.eaten * 0.3) * grow * (1 - dying);
+  H.core.scale.setScalar(Math.max(0.01, H.r));
+  H.disk.scale.setScalar(Math.max(0.01, H.r * 4.2)); H.disk.rotation.z += dt * 0.9;
+  // the sprite and the particles are not bent by the shader (58_weird.js), so lift them by hand
+  const bd = Math.max(0, Math.hypot(H.x - camera.position.x, H.z - camera.position.z) - 30), lift = WEIRD.bend.value * bd * bd / (1 + bd / 150);
+  H.halo.position.y = lift;
+  H.halo.scale.setScalar(Math.max(0.01, H.r * 9)); H.halo.material.opacity = 0.55 + 0.2 * Math.sin(H.t * 3);
+  loopSound('bh', !dying, { osc: 'sine', f: 34, gain: 0.14, vib: 0.7 });
+  // matter streams into the disk
+  if (grow > 0.5 && !dying) for (let i = 0; i < 4; i++) { const a = Math.random() * 6.28, r = H.r * (5 + Math.random() * 3); emit(PART.add, H.x + Math.cos(a) * r, H.y + lift + R_(3), H.z + Math.sin(a) * r, -Math.cos(a) * r * 0.6 - Math.sin(a) * 25, 0, -Math.sin(a) * r * 0.6 + Math.cos(a) * 25, 1.2, 0.5, 1, 0.6, 0.25, 0, 0); }
+  for (const h of H.houses) {
+    if (h.st === 3) continue;
+    const m = h.m;
+    if (dying && h.st < 2) continue;
+    if (h.st === 0 && H.t > h.t0) { h.st = 1; h.lift = 0; burst(m.position.x, 0.5, m.position.z, 40, 'dust', 4); noiseBurst(0.8, 90, 1, 0.12, 'lowpass'); }
+    if (h.st === 1) {
+      // torn off the ground, shaking
+      h.lift += dt;
+      m.position.y += dt * 4 * h.lift; m.rotation.x = R_(0.02); m.rotation.z = R_(0.02);
+      if (h.lift > 1.6) h.st = 2;
+    } else if (h.st === 2) {
+      _bv.set(H.x - m.position.x, H.y - m.position.y, H.z - m.position.z);
+      const d = _bv.length(); _bv.divideScalar(d || 1);
+      // falls in faster and faster, swirling around, stretched toward the hole
+      h.v.addScaledVector(_bv, dt * (14 + 2600 / (d + 20)));
+      h.v.x += -_bv.z * dt * 9; h.v.z += _bv.x * dt * 9;
+      h.v.multiplyScalar(Math.exp(-dt * 0.4));
+      m.position.addScaledVector(h.v, dt);
+      m.rotation.x += h.spin.x * dt; m.rotation.y += h.spin.y * dt; m.rotation.z += h.spin.z * dt;
+      const s = clamp(d / 60, 0.05, 1), st = 1 + clamp(1 - d / 80, 0, 1) * 3;
+      m.scale.set(s / Math.sqrt(st), s * st, s / Math.sqrt(st));
+      if (d < H.r * 1.3 + 2) {
+        h.st = 3; m.visible = false; H.eaten++;
+        emit(PART.add, H.x, H.y + lift, H.z, 0, 0, 0, 0.6, 3 + H.r * 0.4, 1, 0.8, 0.5, 0, 0);
+        tone(70 + Math.random() * 40, 0.6, 0.08, 'sawtooth');
+      }
+    }
+  }
+  // it pulls on everything below it
+  const reach = 130;
+  const pd = Math.hypot(PL.x - H.x, PL.z - H.z);
+  if (!dying && !DRIVE.car && pd < reach) {
+    const k = (1 - pd / reach) * 7 * grow, nx = PL.x + (H.x - PL.x) / pd * k * dt, nz = PL.z + (H.z - PL.z) / pd * k * dt;
+    if (!blockedAt(nx, nz, PL.y, PL.x, PL.z)) { PL.x = nx; PL.z = nz; }
+    if (pd < 40) { PL.vy = Math.max(PL.vy, (1 - pd / 40) * 4); PL.ground = false; }
+    if (pd < 14) { warpFrom({ x: PL.x, z: PL.z }); toast(t('mad.bh_swallowed'), 3); }
+  }
+  for (const P of PHYS.props.values()) {
+    const b = P.b; if (b.type !== CANNON.Body.DYNAMIC || P.netCtl) continue;
+    const d = Math.hypot(b.position.x - H.x, b.position.z - H.z); if (d > reach || dying) continue;
+    b.wakeUp(); const f = (1 - d / reach) * 20 * grow;
+    b.velocity.x += (H.x - b.position.x) / d * f * dt; b.velocity.z += (H.z - b.position.z) / d * f * dt; b.velocity.y += f * 0.9 * dt + 9.82 * 0.6 * dt;
+  }
+  for (const C of CARS.values()) {
+    if (C.remoteBy) continue;
+    const b = C.b, d = Math.hypot(b.position.x - H.x, b.position.z - H.z); if (d > reach || dying) continue;
+    b.wakeUp(); const f = (1 - d / reach) * (C === DRIVE.car ? 8 : 14) * grow;
+    b.velocity.x += (H.x - b.position.x) / d * f * dt; b.velocity.z += (H.z - b.position.z) / d * f * dt;
+  }
+  if (H.t > H.dur + 2.5) blackHoleEnd();
+}
+function blackHoleEnd() {
+  const H = MAD.bh; if (!H) return;
+  loopSound('bh', false);
+  // a white flash, and the city is back
+  for (let i = 0; i < 200; i++) { const a = Math.random() * 6.28, b = Math.random() * 3.14, s = 30 + Math.random() * 40; emit(PART.add, H.x, H.y + H.halo.position.y, H.z, Math.cos(a) * Math.sin(b) * s, Math.cos(b) * s, Math.sin(a) * Math.sin(b) * s, 1.5, 1.2, 1, 0.95, 0.85, 0, 0.8); }
+  BOOM_L.position.set(H.x, H.y, H.z); BOOM_L.intensity = 40000;
+  noiseBurst(2.5, 80, 0.8, 0.8, 'lowpass'); tone(880, 1.5, 0.08, 'sine'); tone(1320, 1.8, 0.06, 'sine', 0.2);
+  PHYS.shake = Math.min(1.5, PHYS.shake + 0.8);
+  scene.remove(H.g); H.g.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+  for (const h of H.houses) { scene.remove(h.m); h.m.geometry.dispose(); }
+  for (const r of H.roads) { scene.remove(r); r.geometry.dispose(); }
+  toast(t('mad.bh_gone', { n: H.eaten }), 4);
+  MAD.bh = null;
+}
+
 // ---------- the Moon ----------
 function moonH(x, z) {
   let h = 0;
@@ -235,6 +363,7 @@ function buildMoon() {
   g.visible = false;
 }
 function moonEnter(fromX, fromZ) {
+  blackHoleEnd();
   if (!MAD.moon) buildMoon();
   MAD.mode = 'moon'; MAD.from = { x: fromX, z: fromZ };
   MAD.moon.g.visible = true;
@@ -395,6 +524,9 @@ function madUpdate(dt) {
   MAD.strikeT -= dt;
   if (!MAD.strike && outside && w > 0.6 && MAD.strikeT <= 0) { MAD.strikeT = 18 + Math.random() * 20; strikeStart(); }
   if (MAD.strike) strikeTick(dt);
+  MAD.bhT = (MAD.bhT === undefined ? 40 : MAD.bhT) - dt;
+  if (!MAD.bh && outside && w > 0.45 && MAD.bhT <= 0) { MAD.bhT = 80 + Math.random() * 60; blackHole(); }
+  if (MAD.bh) blackHoleTick(dt);
   // now and then something goes off in the distance
   MAD.boomT = (MAD.boomT || 6) - dt;
   if (outside && w > 0.5 && MAD.boomT <= 0) {
