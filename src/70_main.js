@@ -45,8 +45,12 @@ $('bHome').addEventListener('click', () => { if (DRIVE.car) exitCar(); goHome();
 const QK = ['ui.q_low', 'ui.q_mid', 'ui.q_high'];
 let QMODE = localStorage.getItem('brezh.q') ?? 'auto';
 let Q = QMODE === 'auto' ? (isTouch ? 0 : 1) : +QMODE;
+// dynamic resolution: below 45 fps the picture gets up to 40% coarser before the quality level drops
+let PRB = 1, DR = 1;
+function setDR(v) { DR = clamp(v, 0.6, 1); renderer.setPixelRatio(PRB * DR); renderer.setSize(innerWidth, innerHeight); }
 function applyQuality() {
-  renderer.setPixelRatio(Q === 0 ? Math.min(1, devicePixelRatio) * 0.8 : Q === 1 ? Math.min(1.5, devicePixelRatio) : Math.min(2, devicePixelRatio));
+  PRB = Q === 0 ? Math.min(1, devicePixelRatio) * 0.8 : Q === 1 ? Math.min(1.5, devicePixelRatio) : Math.min(2, devicePixelRatio);
+  renderer.setPixelRatio(PRB * DR);
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = Q > 0;
   const cl = LIV.chandLight; cl.castShadow = Q > 0; cl.shadow.camera.far = 7; cl.shadow.mapSize.set(Q === 2 ? 1024 : 512, Q === 2 ? 1024 : 512);
@@ -62,10 +66,12 @@ function setQualityMode(m) {
 }
 const FPS = { t: 0, n: 0, low: 0 };
 function watchFps(dt) {
-  if (QMODE !== 'auto' || Q === 0 || paused) return;
+  if (QMODE !== 'auto' || paused || document.hidden) { FPS.t = 0; FPS.n = 0; return; }
   FPS.t += dt; FPS.n++;
   if (FPS.t < 1) return;
   const fps = FPS.n / FPS.t; FPS.t = 0; FPS.n = 0;
+  if (fps < 45 && DR > 0.6) setDR(DR - 0.1); else if (fps > 57 && DR < 1) setDR(DR + 0.05);
+  if (Q === 0) return;
   FPS.low = fps < 26 ? FPS.low + 1 : 0;
   if (FPS.low >= 4) { FPS.low = 0; Q--; applyQuality(); updateBlocks(PL.x, PL.z, true); toast(t('ui.q_down', { q: t(QK[Q]) }), 3); }
 }
@@ -213,7 +219,7 @@ frame();
 
 // test hooks
 window.__game = {
-  THREE, CANNON, PHYS, CARS, DRIVE, keys, roadW, roadS, enterCar, exitCar, throwSnowball, burst, scene, camera, PL, ACT, ELEV, LOC, APT_DOORS, rooms, blocks, spaces, setRoom, get worldCols() { return worldCols; }, tp, goHome, activate, placeApt, useHover, elevCall, LOD, buildBlock, disposeBlock, liteGeo, syncDynamic, WEIRD, weirdAt, warpFrom, MAD, explode, blackHole, TOR, tornado, BOSS, bossStart, PARK, moonEnter, fallStart, dropSpawn, strikeStart, NET, netCreate, netJoin, netLeave, netEmo, netPingHere,
+  THREE, CANNON, renderer, PHYS, PART, emit, CARS, DRIVE, keys, roadW, roadS, enterCar, exitCar, throwSnowball, burst, scene, camera, PL, ACT, ELEV, LOC, APT_DOORS, rooms, blocks, spaces, setRoom, get worldCols() { return worldCols; }, tp, goHome, activate, placeApt, useHover, elevCall, LOD, buildBlock, disposeBlock, liteGeo, syncDynamic, WEIRD, weirdAt, warpFrom, MAD, explode, blackHole, TOR, tornado, MET, meteorShower, BOSS, bossStart, PARK, moonEnter, fallStart, dropSpawn, strikeStart, NET, netCreate, netJoin, netLeave, netEmo, netPingHere,
   get hover() { return hover ? hover.label() : null; },
   look(yaw, pitch) { PL.yaw = yaw; PL.pitch = pitch; },
   // deterministic stepping for automated tests (rAF is throttled in hidden tabs)

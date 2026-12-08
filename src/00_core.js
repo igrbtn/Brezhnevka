@@ -112,6 +112,10 @@ function quadsGeo(rects, map, n, uOff = 0) {
 }
 
 // ---------- textures ----------
+// instance slots: hand out the lowest free one, so an InstancedMesh draws only up to the highest slot in use (count = hi)
+function slots(cap) { return { free: [...Array(cap).keys()].reverse(), hi: 0, used: new Uint8Array(cap) }; }
+function slotGet(S) { if (!S.free.length) return -1; const i = S.free.pop(); S.used[i] = 1; if (i >= S.hi) S.hi = i + 1; return i; }
+function slotPut(S, i) { S.used[i] = 0; S.free.push(i); S.free.sort((a, b) => b - a); while (S.hi > 0 && !S.used[S.hi - 1]) S.hi--; }
 function canvasTex(w, h, draw, repeat, srgb = true) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d'); draw(g, w, h);

@@ -403,6 +403,8 @@ function disposeBlock(B) {
 }
 let worldR = 2, curBlock = '';
 // fast in a car: full blocks only right around it, the lite city (51_lod.js) covers the rest
+// the outer ring of full blocks: a wide arc on high quality, a narrow one (about 55 degrees each side) otherwise
+function ring2Lim() { return Q === 2 ? -0.35 : 0.55; }
 function fullR() { return DRIVE.car && DRIVE.car.b.velocity.length() > 14 ? 1 : worldR; }
 function updateBlocks(px, pz, force) {
   const bx = Math.floor(px / BLOCK), bz = Math.floor(pz / BLOCK), key = bx + ',' + bz;
@@ -413,7 +415,7 @@ function updateBlocks(px, pz, force) {
   const R = fullR();
   for (let dx = -R; dx <= R; dx++) for (let dz = -R; dz <= R; dz++) {
     const k = (bx + dx) + ',' + (bz + dz);
-    if (Math.max(Math.abs(dx), Math.abs(dz)) >= 2 && !blocks.has(k) && !frontOf((bx + dx + 0.5) * BLOCK, (bz + dz + 0.5) * BLOCK, -0.35)) continue;
+    if (Math.max(Math.abs(dx), Math.abs(dz)) >= 2 && !blocks.has(k) && !frontOf((bx + dx + 0.5) * BLOCK, (bz + dz + 0.5) * BLOCK, ring2Lim())) continue;
     need.add(k);
   }
   for (const B of [...blocks.values()]) if (!need.has(B.key) && !(ACT.sec && ACT.sec.B === B)) disposeBlock(B);

@@ -35,7 +35,7 @@ function carVisual(color) {
 }
 // parked cars are drawn all together: one instanced body tinted per car and one instanced rest (glass, snow, chrome,
 // wheels, lamps) - about 8 draw calls for every parked car instead of 16 each. A car that moves gets its own model back.
-const PARK = { body: null, rest: null, free: [], N: 96 };
+const PARK = { body: null, rest: null, s: slots(96), N: 96 };
 function parkInit() {
   const V = carVisual(0), g = V.g; g.updateMatrixWorld(true);
   const body = [], rest = new Map();
@@ -59,14 +59,14 @@ function parkInit() {
     scene.add(im);
   }
   for (let i = 0; i < PARK.N; i++) PARK.body.setColorAt(i, W_M.car[0].color);
-  for (let i = PARK.N - 1; i >= 0; i--) PARK.free.push(i);
+  PARK.body.count = PARK.rest.count = 0;
 }
 const _pm = new THREE.Matrix4();
 function parkSet(C, on) {
   if (!PARK.body) parkInit();
   if (on) {
-    if (!PARK.free.length) return;
-    const i = C.slot = PARK.free.pop(), g = C.V.g;
+    const i = slotGet(PARK.s); if (i < 0) return;
+    C.slot = i; const g = C.V.g;
     _pm.compose(g.position, g.quaternion, g.scale);
     PARK.body.setMatrixAt(i, _pm); PARK.rest.setMatrixAt(i, _pm);
     PARK.body.setColorAt(i, W_M.car[C.spec.color].color);
@@ -75,10 +75,11 @@ function parkSet(C, on) {
   } else {
     if (C.slot === undefined) return;
     PARK.body.setMatrixAt(C.slot, _zeroM); PARK.rest.setMatrixAt(C.slot, _zeroM);
-    PARK.free.push(C.slot); C.slot = undefined;
+    slotPut(PARK.s, C.slot); C.slot = undefined;
     C.V.g.visible = true;
   }
   C.parked = on;
+  PARK.body.count = PARK.rest.count = PARK.s.hi;
   PARK.body.instanceMatrix.needsUpdate = true; PARK.rest.instanceMatrix.needsUpdate = true;
 }
 function spawnCar(spec, owner) {

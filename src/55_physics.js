@@ -44,9 +44,9 @@ function initPropTypes() {
   const cardboard = std({ map: canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#b08850'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(80,50,20,.5)'; g.fillRect(0, h / 2 - 3, w, 6); g.strokeStyle = 'rgba(60,40,20,.6)'; g.strokeRect(2, 2, w - 4, h - 4); noise(g, w, h, 18); }), roughness: 0.9 });
   const coneTex = canvasTex(32, 64, (g, w, h) => { g.fillStyle = '#ff5a18'; g.fillRect(0, 0, w, h); g.fillStyle = '#f4f4f4'; g.fillRect(0, h * 0.3, w, h * 0.15); g.fillRect(0, h * 0.6, w, h * 0.1); });
   const add = (k, geo, mat, shape, mass, cap = 160) => {
-    const im = new THREE.InstancedMesh(geo, mat, cap); im.count = cap; im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;
+    const im = new THREE.InstancedMesh(geo, mat, cap); im.count = 0; im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;
     const zero = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < cap; i++) im.setMatrixAt(i, zero);
-    scene.add(im); PT[k] = { im, shape, mass, free: [...Array(cap).keys()].reverse() };
+    scene.add(im); PT[k] = { im, shape, mass, s: slots(cap) };
   };
   add('box', new THREE.BoxGeometry(0.5, 0.5, 0.5), cardboard, () => new CANNON.Box(V3(0.25, 0.25, 0.25)), 2);
   add('crate', new THREE.BoxGeometry(0.6, 0.6, 0.6), M.pine, () => new CANNON.Box(V3(0.3, 0.3, 0.3)), 7);
@@ -72,8 +72,9 @@ function initPropTypes() {
 }
 const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s3 = new THREE.Vector3(), _p3 = new THREE.Vector3();
 function spawnProp(spec, owner) {
-  const T = PT[spec.type]; if (!T || !T.free.length) return null;
-  const idx = T.free.pop();
+  const T = PT[spec.type]; if (!T) return null;
+  const idx = slotGet(T.s); if (idx < 0) return null;
+  T.im.count = T.s.hi;
   const r = spec.r || 0.12;
   const shape = spec.type === 'snow' ? new CANNON.Sphere(r) : T.shape();
   const mass = spec.type === 'snow' ? 600 * r * r * r : T.mass;
@@ -92,7 +93,7 @@ function spawnProp(spec, owner) {
 function removeProp(P) {
   PHYS.world.removeBody(P.b);
   P.T.im.setMatrixAt(P.idx, _m4.makeScale(0, 0, 0)); P.T.im.instanceMatrix.needsUpdate = true;
-  P.T.free.push(P.idx);
+  slotPut(P.T.s, P.idx); P.T.im.count = P.T.s.hi;
   if (P.deco) scene.remove(P.deco);
   PHYS.props.delete(P.spec.id);
 }

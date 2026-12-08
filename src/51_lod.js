@@ -75,14 +75,14 @@ function lodTick(dt) {
     for (const B of [...blocks.values()]) {
       const cheb = Math.max(Math.abs(B.bx - bx0), Math.abs(B.bz - bz0));
       if (cheb < 2 || (ACT.sec && ACT.sec.B === B)) { B.behind = 0; continue; }
-      if (!frontOf((B.bx + 0.5) * BLOCK, (B.bz + 0.5) * BLOCK, -0.5)) B.behind = (B.behind || 0) + 0.4; else B.behind = 0;
+      if (!frontOf((B.bx + 0.5) * BLOCK, (B.bz + 0.5) * BLOCK, ring2Lim() - 0.3)) B.behind = (B.behind || 0) + 0.4; else B.behind = 0;
       if (B.behind > 3) disposeBlock(B);
     }
     // and the ones that came into view get built
     if (fullR() > 1) for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
       const k = (bx0 + dx) + ',' + (bz0 + dz);
       if (blocks.has(k) || Math.max(Math.abs(dx), Math.abs(dz)) < 2) continue;
-      if (frontOf((bx0 + dx + 0.5) * BLOCK, (bz0 + dz + 0.5) * BLOCK, -0.35) && !pendingBlocks.some(([x, z]) => x === bx0 + dx && z === bz0 + dz)) pendingBlocks.push([bx0 + dx, bz0 + dz]);
+      if (frontOf((bx0 + dx + 0.5) * BLOCK, (bz0 + dz + 0.5) * BLOCK, ring2Lim()) && !pendingBlocks.some(([x, z]) => x === bx0 + dx && z === bz0 + dz)) pendingBlocks.push([bx0 + dx, bz0 + dz]);
     }
   }
   for (let n = 0; n < 2 && LOD.queue.length; n++) {

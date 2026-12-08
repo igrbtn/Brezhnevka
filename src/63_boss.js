@@ -62,6 +62,7 @@ function bossStart() {
   if (MAD.strike) strikeEnd();
   if (MAD.bh) blackHoleEnd();
   if (TOR.s) tornadoEnd();
+  MET.on = null;
   bossBar();
   toast(t('boss.start'), 4.5);
   noiseBurst(2.2, 70, 1, 0.8, 'lowpass', 160); tone(46, 2, 0.25, 'sawtooth'); tone(69, 1.6, 0.15, 'sawtooth', 0.3);

@@ -363,7 +363,7 @@ function buildMoon() {
   g.visible = false;
 }
 function moonEnter(fromX, fromZ) {
-  blackHoleEnd(); tornadoEnd(); bossStop();
+  blackHoleEnd(); tornadoEnd(); bossStop(); meteorEnd();
   if (!MAD.moon) buildMoon();
   MAD.mode = 'moon'; MAD.from = { x: fromX, z: fromZ };
   MAD.moon.g.visible = true;
@@ -532,6 +532,9 @@ function madUpdate(dt) {
   TOR.t -= dt;
   if (!fight && !TOR.s && outside && w > 0.5 && TOR.t <= 0) { TOR.t = 70 + Math.random() * 60; tornado(); }
   if (TOR.s) tornadoTick(dt);
+  MET.t -= dt;
+  if (!fight && !MET.on && outside && w > 0.45 && MET.t <= 0) { MET.t = 80 + Math.random() * 60; meteorShower(); }
+  if (MET.on || MET.falls.length || MET.marks.length) meteorTick(dt);
   // now and then something goes off in the distance
   MAD.boomT = (MAD.boomT || 6) - dt;
   if (!fight && outside && w > 0.5 && MAD.boomT <= 0) {
