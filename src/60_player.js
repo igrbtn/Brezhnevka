@@ -22,7 +22,7 @@ document.addEventListener('mousemove', (e) => {
 });
 cvs.addEventListener('pointerdown', (e) => {
   audio();
-  if (e.pointerType === 'mouse' && canLock) { if (locked) { if (!DRIVE.car) useHover(); } else if (!paused) lockPointer(); return; }
+  if (e.pointerType === 'mouse' && canLock) { if (locked) { if (MV.cur) wpnPress(); else if (!DRIVE.car) useHover(); } else if (!paused) lockPointer(); return; }
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 };
   try { cvs.setPointerCapture(e.pointerId); } catch (err) { /* synthetic events */ }
   cvs.classList.add('drag');
@@ -66,7 +66,7 @@ for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('ballBtn').ad
 $('wpnBtn').addEventListener('pointerdown', (e) => { audio(); e.preventDefault(); wpnSwitch(1); });
 function togglePause() { if (performance.now() - unlockT < 300) return; showMenu(!paused); }
 $('bPause').addEventListener('click', () => showMenu(true));
-function jump() { if (PL.ground && !paused && !DRIVE.car) { PL.vy = 3.6; PL.ground = false; sfx('jump'); } }
+function jump() { if (MV.cur) { mvHop(); return; } if (PL.ground && !paused && !DRIVE.car) { PL.vy = 3.6; PL.ground = false; sfx('jump'); } }
 
 function tp(x, y, z, yaw, pitch = 0) { PL.x = x; PL.y = y; PL.z = z; PL.vy = 0; PL.eye = y + EYE; if (yaw !== undefined) PL.yaw = yaw; PL.pitch = pitch; }
 function updatePlayer(dt, indoor) {
@@ -120,8 +120,9 @@ function updateHover(targets) {
     if (!shown(h.object)) continue;
     hover = h.object.userData.it || null; break;
   }
+  if (!hover && MV.near) hover = MV.near.it;
   const p = $('prompt');
   if (hover) { p.textContent = (isTouch ? t('player.ruka') : 'E: ') + hover.label(); p.style.opacity = 1; } else p.style.opacity = 0;
   $('cross').classList.toggle('on', !!hover); $('useBtn').classList.toggle('on', !!hover);
 }
-function useHover() { if (paused) return; if (DRIVE.car) { exitCar(); return; } if (hover) hover.act(); }
+function useHover() { if (paused) return; if (MV.cur) { mvExit(); return; } if (DRIVE.car) { exitCar(); return; } if (hover) hover.act(); }

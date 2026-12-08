@@ -19,13 +19,13 @@ function wpnHud() {
     document.body.appendChild(el);
     WPN.shown = -1;
   }
-  const show = !DRIVE.car && !LOC.inSec && MAD.mode !== 'fall';
+  const show = !DRIVE.car && !MV.cur && !LOC.inSec && MAD.mode !== 'fall';
   WPN.el.style.display = show ? 'flex' : 'none';
   if (WPN.shown !== WPN.i) {
     WPN.shown = WPN.i;
     [...WPN.el.children].forEach((b, i) => { const on = i === WPN.i; b.style.borderColor = on ? '#ffd060' : 'rgba(200,220,255,.35)'; b.style.background = on ? 'rgba(120,80,10,.7)' : 'rgba(15,22,40,.55)'; b.style.transform = on ? 'scale(1.12)' : ''; });
   }
-  if (!DRIVE.car && $('ballBtn').textContent !== wpnName()) $('ballBtn').textContent = wpnName();
+  if (!DRIVE.car && !MV.cur && $('ballBtn').textContent !== wpnName()) $('ballBtn').textContent = wpnName();
 }
 // what is in hand, drawn over everything in the lower right corner
 const VM = { g: null, parts: {}, kick: 0, bob: 0 };
@@ -45,7 +45,7 @@ function vmBuild() {
 }
 function vmTick(dt) {
   if (!VM.g) vmBuild();
-  const show = !DRIVE.car && !LOC.inSec && MAD.mode !== 'fall' && !paused;
+  const show = !DRIVE.car && !MV.cur && !LOC.inSec && MAD.mode !== 'fall' && !paused;
   VM.g.visible = show;
   if (!show) return;
   const w = WPN.list[WPN.i];
@@ -59,7 +59,7 @@ function vmTick(dt) {
   if (w === 'ice' && WPN.held) VM.parts.ice.children[1].rotation.z += dt * 12;
 }
 function wpnSwitch(d = 1) {
-  if (DRIVE.car) return;
+  if (DRIVE.car || MV.cur) return;
   WPN.i = (WPN.i + d + WPN.list.length) % WPN.list.length;
   WPN.held = false;
   toast(t('wpn.switch', { w: wpnName() }), 1.2);
@@ -67,6 +67,7 @@ function wpnSwitch(d = 1) {
   wpnHud();
 }
 function wpnPress() {
+  if (MV.cur) { mvFire(); return; }
   if (DRIVE.car) { if (DRIVE.car.spec.kind === 'tank') tankFire(); return; }
   if (LOC.inSec) { toast(t('physics.snezhki_tolko_na')); return; }
   const w = WPN.list[WPN.i];
@@ -109,7 +110,7 @@ function rocketBoom(R) {
 }
 // damage to everything that can be hurt around a point (monsters, the big bosses, the creature)
 function weaponHit(x, y, z, r, dmg) {
-  let n = monHit(x, y, z, r, dmg) + bigHit(x, y, z, r, dmg);
+  let n = monHit(x, y, z, r, dmg) + bigHit(x, y, z, r, dmg) + mvHit(x, y, z, r, dmg);
   if (BOSS.on && BOSS.at && Math.hypot(x - BOSS.at.x, z - BOSS.at.z) < 0.2 * BOSS_H + r) { bossHurt(Math.min(0.12, dmg * 0.025), x, y, z, 'boss.hit'); n++; }
   return n;
 }
@@ -122,7 +123,7 @@ function wpnTick(dt) {
     let seen = false; try { seen = !!localStorage.getItem('brezh.wpnHint'); localStorage.setItem('brezh.wpnHint', '1'); } catch (e) { /* ignore */ }
     if (!seen) toast(t(isTouch ? 'wpn.hint_touch' : 'wpn.hint'), 6);
   }
-  const w = WPN.list[WPN.i], on = WPN.held && !DRIVE.car && !LOC.inSec && !paused;
+  const w = WPN.list[WPN.i], on = WPN.held && !DRIVE.car && !MV.cur && !LOC.inSec && !paused;
   if (on && w === 'gun') { WPN.gunT -= dt; if (WPN.gunT <= 0) { WPN.gunT = 0.11; gunShot(); VM.kick = 0.05; } }
   // the frost ray: a cold line of sparks, freezes whatever it touches
   loopSound('ice', on && w === 'ice', { f: 2400, q: 3, gain: 0.03 });
@@ -132,6 +133,7 @@ function wpnTick(dt) {
     for (let i = 0; i < 10; i++) { const s = 1 + Math.random() * len; emit(PART.add, o.x + _wd.x * s + R_(0.15), o.y - 0.25 + _wd.y * s + R_(0.15), o.z + _wd.z * s + R_(0.15), R_(0.5), R_(0.5), R_(0.5), 0.35, 0.16, 0.55, 0.85, 1, 0, 1); }
     monFreezeRay(o.x, o.y, o.z, _wd.x, _wd.y, _wd.z, len, dt);
     bigFreezeRay(o.x, o.y, o.z, _wd.x, _wd.y, _wd.z, len, dt);
+    mvFreezeRay(o.x, o.y, o.z, _wd.x, _wd.y, _wd.z, len, dt);
     for (const C of CARS.values()) {
       const b = C.b, dx = b.position.x - o.x, dy = b.position.y - o.y, dz = b.position.z - o.z, s = dx * _wd.x + dy * _wd.y + dz * _wd.z;
       if (s > 0 && s < len && Math.hypot(dx - _wd.x * s, dy - _wd.y * s, dz - _wd.z * s) < 2 && C !== DRIVE.car) { b.velocity.scale(Math.exp(-dt * 6), b.velocity); b.angularVelocity.scale(Math.exp(-dt * 6), b.angularVelocity); }
@@ -145,6 +147,7 @@ function wpnTick(dt) {
     for (let s = 0; s < steps && !boom; s++) {
       R.p.addScaledVector(R.v, dt / steps);
       if (R.p.y <= groundAt(R.p.x, R.p.z, R.p.y + 0.5) + 0.05 || blockedAt(R.p.x, R.p.z, R.p.y - 1, R.p.x, R.p.z)) boom = true;
+      else if (MAD.mode === 'moon' && mvRocketHit(R.p)) boom = true;
       else if (monNear(R.p.x, R.p.y, R.p.z, 0.8) || bigNear(R.p.x, R.p.y, R.p.z, 0.8)) boom = true;
       else if (BOSS.on && BOSS.at && R.p.y < BOSS_H && Math.hypot(R.p.x - BOSS.at.x, R.p.z - BOSS.at.z) < 0.2 * BOSS_H * (1 - R.p.y / BOSS_H) + 1) boom = true;
     }

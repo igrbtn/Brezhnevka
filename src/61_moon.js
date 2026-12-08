@@ -38,7 +38,13 @@ function mhPose(H, x, z, type) {
     // lying, the depth stands up; a ramp tilts along its length and sinks until the low end of its top is at the dust
     const a = type === 'ramp' ? 0.25 + Math.random() * 0.2 : 0;
     q.multiply(_mq.setFromAxisAngle(_mz, a)).multiply(_mq.setFromAxisAngle(_mx, Math.PI / 2));
-    y = type === 'ramp' ? t0 + h.x * Math.sin(a) - h.z * Math.cos(a) + 0.2 : t0 + h.z - 0.6;
+    if (type === 'ramp') {
+      // the low end sits in the lowest dust under its edge, not at the centre's height: no lip to step over
+      const c = Math.cos(yaw), s = Math.sin(yaw), lx = x - c * h.x * Math.cos(a), lz = z + s * h.x * Math.cos(a);
+      let lo = Infinity;
+      for (const k of [-0.9, 0, 0.9]) lo = Math.min(lo, moonTerr(lx + s * h.y * k, lz + c * h.y * k));
+      y = lo + h.x * Math.sin(a) - h.z * Math.cos(a) + 0.2;
+    } else y = t0 + h.z - 0.6;
   }
   return { p: new THREE.Vector3(x, y, z), q };
 }
@@ -124,6 +130,7 @@ function mhLand(H) {
   }
   PHYS.shake = Math.min(1.4, PHYS.shake + 1.2 * Math.max(0, 1 - d / 160));
   noiseBurst(1.6, 90, 1, 0.5 * Math.max(0.15, 1 - d / 200), 'lowpass', 40); tone(42, 1.0, 0.25 * Math.max(0.1, 1 - d / 200), 'sine');
+  mvHouseLanded();
   if (!MH.said) { MH.said = true; toast(t('moon.house_fell'), 4); }
   // landed on you: you ride up onto its top; close by, the shock throws you up
   const lx = PL.x - MOON.x, lz = PL.z - MOON.z;
@@ -153,7 +160,7 @@ function mhTick(dt) {
   for (const H of MH.list) {
     if (!H.pad) continue;
     H.pad.material.opacity = 0.55 + 0.3 * Math.sin(TT * 5);
-    if (PL.ground && Math.hypot(lx - H.p.x, lz - H.p.z) < 3 && PL.y - MOON.y > H.p.y + H.h.y - 2) { PL.vy = 17; PL.ground = false; tone(400, 0.4, 0.08, 'triangle'); tone(800, 0.5, 0.06, 'triangle', 0.1); toast(t('moon.pad'), 2); }
+    if (!MV.cur && PL.ground && Math.hypot(lx - H.p.x, lz - H.p.z) < 3 && PL.y - MOON.y > H.p.y + H.h.y - 2) { PL.vy = 17; PL.ground = false; tone(400, 0.4, 0.08, 'triangle'); tone(800, 0.5, 0.06, 'triangle', 0.1); toast(t('moon.pad'), 2); }
   }
   // meteors: a burning streak, then dust and a thump
   MH.metT -= dt;
@@ -174,7 +181,8 @@ function mhTick(dt) {
       for (let k = 0; k < 30; k++) emit(PART.add, x, y + 0.3, z, R_(9), 2 + Math.random() * 7, R_(9), 0.6, 0.35, 1, 0.6, 0.2, 2, 1.2);
       noiseBurst(0.7, 200, 1, 0.3 * Math.max(0.1, 1 - d / 120), 'lowpass', 60);
       PHYS.shake = Math.min(1.2, PHYS.shake + 0.5 * Math.max(0, 1 - d / 40));
-      if (d < 7 && PL.ground) { PL.vy = 5; PL.ground = false; }
+      if (d < 7 && PL.ground && !MV.cur) { PL.vy = 5; PL.ground = false; }
+      mvKnockAll(M.to, 7, 5);
     }
   }
   if (Mn.beam) Mn.beam.visible = true;

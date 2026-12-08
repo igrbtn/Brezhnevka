@@ -354,18 +354,12 @@ function buildMoon() {
   // the way home: a blue beam not far from where you land
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(2, 2, 300, 24, 1, true).translate(0, 150, 0), new THREE.MeshBasicMaterial({ color: 0x5ab0ff, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
   beam.position.set(28, moonH(28, -12), -12); g.add(beam); MAD.moon.beam = beam;
-  // a little lunokhod drives around
-  const lk = new THREE.Group(); g.add(lk);
-  const metal = std({ color: 0xb8bcc4, metalness: 0.6, roughness: 0.4, fog: false });
-  box(1.6, 0.5, 2.0, metal, 0, 0.75, 0, lk); cyl(0.95, 0.95, 0.12, std({ color: 0xd8c080, metalness: 0.7, roughness: 0.3, fog: false }), 0, 1.1, 0, lk, 20);
-  for (const sx of [-0.95, 0.95]) for (const sz of [-0.75, 0, 0.75]) cyl(0.3, 0.3, 0.2, std({ color: 0x333333, fog: false }), sx, 0.3, sz, lk, 10).rotation.z = Math.PI / 2;
-  MAD.moon.lk = lk;
   g.visible = false;
 }
 function moonEnter(fromX, fromZ) {
   blackHoleEnd(); tornadoEnd(); bossStop(); meteorEnd(); quakeEnd(true); bigEnd(); monClear(); wpnClear();
   if (!MAD.moon) buildMoon();
-  mhEnter();
+  mhEnter(); mvSeed();
   MAD.mode = 'moon'; MAD.from = { x: fromX, z: fromZ };
   MAD.moon.g.visible = true;
   setWorldShown(false);
@@ -385,6 +379,16 @@ function moonTick(dt) {
   const Mn = MAD.moon;
   setWorldShown(false);
   scene.fog.density = 0; SKY.dome.material.uniforms.uW.value = 0; WEIRD.bend.value = 0;
+  // in a lunokhod or a tank the car moves and the camera chases it (61_moonveh)
+  if (MV.cur) mvDrive(dt); else moonWalk(dt);
+  mhTick(dt); mvTick(dt);
+  Mn.beam.material.opacity = 0.2 + 0.08 * Math.sin(TT * 3);
+  // home through the beam, or off the edge
+  const lx = PL.x - MOON.x, lz = PL.z - MOON.z, bx = MOON.x + Mn.beam.position.x, bz = MOON.z + Mn.beam.position.z;
+  if (Math.hypot(PL.x - bx, PL.z - bz) < 2.2) { toast(t('mad.beam_home'), 3); moonLeave(); }
+  else if (Math.hypot(lx, lz) > MOON.R + 12) { toast(t('mad.moon_edge'), 3); moonLeave(); }
+}
+function moonWalk(dt) {
   let f = 0, s = 0;
   if (keys.KeyW || keys.ArrowUp) f += 1; if (keys.KeyS || keys.ArrowDown) f -= 1;
   if (keys.KeyA || keys.ArrowLeft) s -= 1; if (keys.KeyD || keys.ArrowRight) s += 1;
@@ -406,16 +410,9 @@ function moonTick(dt) {
   PL.eye = PL.y + EYE;
   camera.position.set(PL.x, PL.eye, PL.z); camera.rotation.set(PL.pitch, PL.yaw, 0);
   if (l > 0.1 && PL.ground && Math.random() < dt * 6) burst(PL.x, PL.y + 0.05, PL.z, 3, 'dust', 0.5);
-  mhTick(dt);
-  // lunokhod circles the landing site
-  const a = TT * 0.12; Mn.lk.position.set(Math.cos(a) * 18, 0, Math.sin(a) * 18); Mn.lk.position.y = moonH(Mn.lk.position.x, Mn.lk.position.z); Mn.lk.rotation.y = -a;
-  Mn.beam.material.opacity = 0.2 + 0.08 * Math.sin(TT * 3);
-  // home through the beam, or off the edge
-  const bx = MOON.x + Mn.beam.position.x, bz = MOON.z + Mn.beam.position.z;
-  if (Math.hypot(PL.x - bx, PL.z - bz) < 2.2) { toast(t('mad.beam_home'), 3); moonLeave(); }
-  else if (Math.hypot(lx, lz) > MOON.R + 12) { toast(t('mad.moon_edge'), 3); moonLeave(); }
 }
 function moonLeave() {
+  mvLeave();
   MAD.moon.g.visible = false;
   setWorldShown(true);
   const F = MAD.from || { x: 400, z: 400 };
