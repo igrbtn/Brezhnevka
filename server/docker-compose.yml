@@ -1,0 +1,17 @@
+# Runs next to the games hub; nginx of the hub proxies /brezhnevka/ws here by container name.
+services:
+  brezhnevka-relay:
+    build: .
+    container_name: brezhnevka-relay
+    restart: unless-stopped
+    environment:
+      - PORT=8980
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('net').connect(8980,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+networks:
+  default:
+    name: blockstorm-relay_default
+    external: true

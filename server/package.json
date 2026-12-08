@@ -1,0 +1,7 @@
+{
+  "name": "brezhnevka-relay",
+  "private": true,
+  "license": "MIT",
+  "scripts": { "test": "node --test" },
+  "dependencies": { "ws": "8.18.3" }
+}
