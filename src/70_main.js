@@ -105,7 +105,7 @@ function showMenu(on) {
   $('mPlay').textContent = t(started || localStorage.getItem(SAVE_KEY) ? 'ui.continue' : 'ui.play');
   $('mNew').classList.toggle('hide', !started && !localStorage.getItem(SAVE_KEY));
   $('mQuality').value = QMODE;
-  if (on) { saveGame(); for (const k in keys) keys[k] = false; }
+  if (on) { saveGame(); for (const k in keys) keys[k] = false; if (locked) document.exitPointerLock(); }
   netUI();
 }
 function startPlay(fresh) {
@@ -114,7 +114,7 @@ function startPlay(fresh) {
     started = true;
     if (fresh || !loadGame()) goHome(); else toast(t('ui.welcome_back'), 2);
   } else if (fresh) { if (DRIVE.car) exitCar(); goHome(); }
-  showMenu(false); clock.getDelta();
+  showMenu(false); clock.getDelta(); lockPointer();
 }
 $('mPlay').addEventListener('click', () => { startPlay(false); netAfterPlay(); });
 $('mNew').addEventListener('click', () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ } startPlay(true); netAfterPlay(); });

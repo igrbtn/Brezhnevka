@@ -4,8 +4,25 @@ const keys = {}, joy = { x: 0, y: 0, id: null };
 let paused = false;
 const cvs = renderer.domElement;
 let drag = null;
+// desktop: the pointer is captured, the mouse looks around without holding a button, a click uses things
+let canLock = !isTouch && 'requestPointerLock' in cvs;
+let locked = false, unlockT = 0;
+// embedded pages may refuse the lock: then the mouse looks around by dragging, as on touch
+const noLock = () => { canLock = false; };
+document.addEventListener('pointerlockerror', noLock);
+function lockPointer() { if (!canLock || locked) return; try { const r = cvs.requestPointerLock(); if (r && r.catch) r.catch(noLock); } catch (e) { noLock(); } }
+document.addEventListener('pointerlockchange', () => {
+  locked = document.pointerLockElement === cvs;
+  document.body.classList.toggle('locked', locked);
+  if (!locked) { unlockT = performance.now(); if (started && !paused) showMenu(true); }
+});
+document.addEventListener('mousemove', (e) => {
+  if (!locked || paused) return;
+  PL.yaw -= e.movementX * 0.0024; PL.pitch = clamp(PL.pitch - e.movementY * 0.0024, -1.45, 1.45);
+});
 cvs.addEventListener('pointerdown', (e) => {
   audio();
+  if (e.pointerType === 'mouse' && canLock) { if (locked) { if (!DRIVE.car) useHover(); } else if (!paused) lockPointer(); return; }
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 };
   try { cvs.setPointerCapture(e.pointerId); } catch (err) { /* synthetic events */ }
   cvs.classList.add('drag');
@@ -44,7 +61,7 @@ $('jumpBtn').addEventListener('pointerdown', (e) => { audio(); e.preventDefault(
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('jumpBtn').addEventListener(ev, () => { DRIVE.brakeHeld = false; });
 $('ballBtn').addEventListener('pointerdown', (e) => { audio(); e.preventDefault(); if (DRIVE.car) DRIVE.nitroHeld = true; else throwSnowball(); });
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('ballBtn').addEventListener(ev, () => { DRIVE.nitroHeld = false; });
-function togglePause() { showMenu(!paused); }
+function togglePause() { if (performance.now() - unlockT < 300) return; showMenu(!paused); }
 $('bPause').addEventListener('click', () => showMenu(true));
 function jump() { if (PL.ground && !paused && !DRIVE.car) { PL.vy = 3.6; PL.ground = false; sfx('jump'); } }
 
