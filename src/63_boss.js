@@ -31,7 +31,7 @@ function bossPlace(S, w, tt) {
   S.g.position.set(BOSS.at.x, -H * 0.08 * k + bendLift(BOSS.at.x, BOSS.at.z) * (1 - k), BOSS.at.z);
   S.g.rotation.y = Math.atan2(dx, dz);
   S.g.rotation.z = Math.sin(tt * 0.8) * 0.03 + (BOSS.hurtT > 0 ? R_(0.05) : 0);
-  S.dark.opacity = 0.95;
+  S.dark.opacity = S.hatM.opacity = 0.95;
   S.glow.material.opacity = 0.45 + 0.15 * Math.sin(tt * 0.7);
   S.ringM.opacity = 0.5 + 0.3 * Math.sin(tt * 1.3); S.ring.rotation.z = tt * 0.15;
   S.eyeM.color.set(BOSS.on ? 0xff3030 : 0xffd6a0);

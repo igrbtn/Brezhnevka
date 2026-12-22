@@ -351,6 +351,7 @@ function initWeird() {
   const dark = new THREE.MeshBasicMaterial({ color: 0x07050c, transparent: true, fog: false });
   const body = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.2, 0.78, 16).translate(0, 0.39, 0), dark); g.add(body);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12).translate(0, 0.86, 0), dark); g.add(head);
+  const hatM = new THREE.MeshBasicMaterial({ map: hatRes().map, color: 0x9a8a98, transparent: true, fog: false }); { const h = new THREE.Mesh(hatRes().geo, hatM); h.position.set(0, 0.91, 0); h.scale.setScalar(0.062); g.add(h); }
   const arms = [];
   for (const s of [-1, 1]) { const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.03, 0.5, 8).translate(0, -0.25, 0), dark); arm.position.set(s * 0.1, 0.72, 0); arm.rotation.z = s * 0.22; g.add(arm); arms.push(arm); }
   const ringM = new THREE.MeshBasicMaterial({ color: 0xc89bff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
@@ -360,7 +361,7 @@ function initWeird() {
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.glow, color: 0x8a50ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
   glow.position.set(0, 0.55, 0.3); glow.scale.set(1.6, 1.6, 1); g.add(glow);
   g.renderOrder = -5; g.visible = false;
-  WEIRD.sil = { g, dark, ringM, eyeM, glow, ring, arms };
+  WEIRD.sil = { g, dark, hatM, ringM, eyeM, glow, ring, arms };
 }
 const SIL_DIR = new THREE.Vector3(0.62, 0, -0.78).normalize();
 function updateSilhouette(w, tt) {
@@ -372,7 +373,7 @@ function updateSilhouette(w, tt) {
   S.g.position.set(PL.x + SIL_DIR.x * D, -H * 0.08, PL.z + SIL_DIR.z * D);
   S.g.scale.setScalar(H);
   S.g.rotation.y = Math.atan2(SIL_DIR.x, SIL_DIR.z);
-  S.dark.opacity = a * 0.92;
+  S.dark.opacity = S.hatM.opacity = a * 0.92;
   S.glow.material.opacity = a * (0.45 + 0.15 * Math.sin(tt * 0.7));
   S.ringM.opacity = a * (0.5 + 0.3 * Math.sin(tt * 1.3));
   S.ring.rotation.z = tt * 0.15;

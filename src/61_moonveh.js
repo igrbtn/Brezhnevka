@@ -60,7 +60,7 @@ function mvModel(V) {
     cyl(0.1, 0.13, 3.0, R.dark, 0, 0.35, -1.9, tur, 10).rotation.x = Math.PI / 2;
     box(0.32, 0.32, 0.4, R.dark, 0, 0.35, -3.35, tur);
     if (robot) {
-      box(0.9, 0.22, 0.12, R.red, 0, 0.42, -0.86, tur);
+      hat(tur, 0, 0.66, 0, 0.72, 0, -0.1); box(0.9, 0.22, 0.12, R.red, 0, 0.42, -0.86, tur);
       cyl(0.02, 0.02, 1.0, R.silver, 0.5, 1.0, 0.4, tur, 5);
       V.lamp = box(0.16, 0.16, 0.16, R.red, 0.5, 1.55, 0.4, tur);
     }

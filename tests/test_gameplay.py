@@ -713,3 +713,14 @@ def test_undersea_station_pearls_kraken_and_dolphin(game):
     assert r["inside"] == [True, True] and r["wet"] and r["pearls"] == 6, r
     assert r["boss"] and r["wins"] == 1 and r["swam"] > 20, r
     assert r["back"][0] is None and r["back"][1] < 1 and not r["back"][2] and r["fin"], r
+
+
+def test_everybody_wears_a_new_year_hat(game):
+    """Friends, monsters, aliens, robots, pirates, bosses, the snowman in the yard and the shoals of fish."""
+    r = ev(game, "() => { " + DRAGON + """ const has = (o) => { let n = 0; o.traverse(m => { if ([].concat(m.material || []).includes(g.HAT.res.m)) n++; }); return n > 0; }, o = {};
+      for (const k of ['snowman', 'knight', 'blob', 'shadow']) o[k] = has(g.monBuild(k).g); o.friend = has(g.netAvatar('#30a050').g); o.alien = has(g.alModel().g); o.saucer = has(g.alUfoModel().g); o.mothership = has(g.alBossModel().g);
+      o.robot = has(g.mvModel({ kind: 'robot' })); o.queen = has(g.queenBuild().g); g.swordGive(); g.drgStart(C); g.sim(30); o.dragon = has(g.DRG.d.g || g.DRG.d.V.g); return o; }""")
+    assert len(r) == 11 and all(r.values()), r
+    r = ev(game, """() => { const g = __game, o = {}, has = (r) => { let n = 0; r.traverse(m => { if (m.material === g.HAT.res.m) n++; }); return n; }; g.BIG.t = g.MON.t = g.PIR.rest = 1e9; g.goHome(); g.tp(-47, 0, 55, 0, 0); g.sim(100); if (!g.SEA.ride) g.seaEnter(); g.sim(60);
+      o.sea = has(g.SEA.g); o.kraken = has(g.SEA.K.g); g.seaLeave(); g.tp(253, 0, 212, 0, 0); g.sim(120); o.dino = g.DIN.all.every(D => has(D.P.g) > 0) && g.DIN.all.length; g.goHome(); return o; }""")
+    assert r["sea"] > 9 and r["kraken"] == 1 and r["dino"] >= 6, r

@@ -61,6 +61,7 @@ function drgBuild() {
     part(R.sph, R.dark, s * 0.15, 0.14, 1.66, 0.07, 0.06, 0.08, H);
     for (let i = 0; i < 5; i++) { const a = part(R.cone, R.horn, s * (0.3 - i * 0.04), -0.24, 0.6 + i * 0.24, 0.045, 0.22 + (i === 3 ? 0.14 : 0), 0.045, H); a.rotation.x = Math.PI; part(R.cone, R.horn, s * (0.26 - i * 0.035), 0.06, 0.45 + i * 0.24, 0.04, 0.18, 0.04, J); }
   }
+  hat(H, 0, 0.4, 0.02, 0.44, 0, -0.1);
   P.throat = part(R.sph, R.glow, 0, -0.16, 0.5, 0.01, 0.01, 0.01, H); P.throat.castShadow = false;
   const inst = (geo, m, n) => { const o = new THREE.InstancedMesh(geo, m, n); o.frustumCulled = false; o.castShadow = true; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); g.add(o); return o; };
   P.seg = inst(R.sph, R.scale, DRG.N + DRG.T); P.under = inst(R.sph, R.belly, DRG.N); P.spike = inst(R.cone, R.horn, DRG.N + DRG.T + 5);

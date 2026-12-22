@@ -35,6 +35,7 @@ function alModel() {
     alBall(R.tip, 0.07, s * 0.18, 2.15, 0, g);
   }
   alBall(R.skin, 1, 0, 1.47, 0, g, 0.36, 0.42, 0.36);
+  hat(g, 0, 1.73, 0, 0.27, 0.05, -0.1);
   box(0.12, 0.12, 0.4, R.dark, 0.36, 0.62, -0.25, g); alBall(R.tip, 0.06, 0.36, 0.62, -0.47, g);
   const ice = alBall(R.ice, 1, 0, 1.0, 0, g, 0.6, 1.2, 0.6); ice.visible = false;
   g.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
@@ -154,7 +155,7 @@ function alUfoModel() {
   cyl(1.3, 3.2, 0.6, R.hull, 0, 0.3, 0, spin, 24); cyl(3.2, 1.6, 0.5, R.dark, 0, -0.25, 0, spin, 24);
   for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28; alBall(R.lamps[i % 4], 0.2, Math.cos(a) * 3.1, 0, Math.sin(a) * 3.1, spin); }
   alBall(R.skin, 0.45, 0, 0.85, 0, g); alBall(R.eye, 0.12, -0.17, 0.9, -0.36, g, 1, 0.6, 0.5); alBall(R.eye, 0.12, 0.17, 0.9, -0.36, g, 1, 0.6, 0.5);
-  alBall(R.dome, 1.15, 0, 0.55, 0, g, 1, 0.8, 1);
+  alBall(R.dome, 1.15, 0, 0.55, 0, g, 1, 0.8, 1); hat(g, 0, 1.32, 0, 0.55, 0, -0.1);
   const beam = new THREE.Mesh(R.beamG, R.beam); beam.position.y = -0.5; beam.visible = false; beam.frustumCulled = false; g.add(beam);
   g.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
   return { g, spin, beam };
@@ -219,7 +220,7 @@ function alBossModel() {
   for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28 + 0.3; alBall(R.dark, 1.3, Math.cos(a) * 9, -3.6, Math.sin(a) * 9, spin); alBall(R.core, 0.5, Math.cos(a) * 9, -4.7, Math.sin(a) * 9, spin); }
   // the captain sits under the dome and watches you
   alBall(R.skin, 2, 0, 4.2, 0, g, 1, 1.15, 1); alBall(R.eye, 0.55, -0.75, 4.4, -1.75, g, 1, 0.55, 0.4); alBall(R.eye, 0.55, 0.75, 4.4, -1.75, g, 1, 0.55, 0.4);
-  alBall(R.dome, 6.5, 0, 2.6, 0, g, 1, 0.65, 1);
+  alBall(R.dome, 6.5, 0, 2.6, 0, g, 1, 0.65, 1); hat(g, 0, 6.3, 0, 3, 0, -0.1);
   const core = alBall(R.core, 2.6, 0, -3.8, 0, g);
   const beam = new THREE.Mesh(R.beamG, R.beam); beam.position.y = -4; beam.visible = false; beam.frustumCulled = false; g.add(beam);
   const laser = new THREE.Mesh(R.laserG, R.laser); laser.visible = false; laser.frustumCulled = false;

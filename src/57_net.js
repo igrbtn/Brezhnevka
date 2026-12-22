@@ -126,8 +126,7 @@ function netAvatar(color) {
   cyl(0.15, 0.17, 0.1, white, 0, 1.38, 0, g, 12);
   sph(0.165, skin, 0, 1.56, 0, g);
   for (const s of [-1, 1]) sph(0.025, dark, s * 0.06, 1.59, -0.15, g, { cast: false });
-  cyl(0.18, 0.185, 0.15, coat, 0, 1.69, 0, g, 12);
-  sph(0.065, white, 0, 1.8, 0, g);
+  hat(g, 0, 1.63, 0, 0.175, 0.1, -0.12);
   return { g, legs, arms };
 }
 function netAddPlayer(p) {

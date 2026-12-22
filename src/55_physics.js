@@ -94,9 +94,9 @@ function initPropTypes() {
   const face = mergeGeometries([
     new THREE.ConeGeometry(0.05, 0.3, 8).rotateX(Math.PI / 2).translate(0, 0, 0.42),
     new THREE.SphereGeometry(0.035, 8, 6).translate(-0.1, 0.1, 0.26), new THREE.SphereGeometry(0.035, 8, 6).translate(0.1, 0.1, 0.26),
-    new THREE.CylinderGeometry(0.22, 0.25, 0.25, 14).rotateZ(0.2).translate(0, 0.36, 0)
-  ].map(g => g.toNonIndexed()), true);
-  PT.faceGeo = face; PT.faceMats = [std({ color: 0xe06a20 }), M.dark, M.dark, std({ color: 0x8a8a8a, metalness: 0.6, roughness: 0.4 })];
+    hatRes().geo.clone().scale(0.23, 0.23, 0.23).rotateZ(-0.15).translate(0, 0.2, 0)
+  ].map(g => g.index ? g.toNonIndexed() : g), true);
+  PT.faceGeo = face; PT.faceMats = [std({ color: 0xe06a20 }), M.dark, M.dark, hatRes().m];
 }
 const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s3 = new THREE.Vector3(), _p3 = new THREE.Vector3();
 function spawnProp(spec, owner) {

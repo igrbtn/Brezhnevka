@@ -30,10 +30,12 @@ function monBuild(kind) {
     for (const s of [-1, 1]) ball(R.eye, 0.08, s * 0.17, 2.95, 0.38);
     const n = new THREE.Mesh(R.cone, R.carrot); n.position.set(0, 2.82, 0.62); g.add(n);
     for (const s of [-1, 1]) { const a = new THREE.Mesh(R.cylG, R.stick); a.scale.set(1, 1.3, 1); a.position.set(s * 0.95, 2.35, 0.1); a.rotation.z = s * 0.9; g.add(a); (parts.arms || (parts.arms = [])).push(a); }
+    hat(g, 0, 3.12, -0.03, 0.36, -0.12, -0.1);
     for (let i = 0; i < 3; i++) ball(R.coal, 0.07, 0, 1.75 + i * 0.2, 0.6);
   } else if (kind === 'shadow') {
     parts.body = ball(R.shade, 0.6, 0, 0, 0); parts.body.scale.set(0.55, 0.75, 0.6);
     for (const s of [-1, 1]) ball(R.eye, 0.09, s * 0.16, 0.18, 0.42);
+    hat(g, 0, 0.34, 0, 0.27, -0.1, -0.1);
     parts.wings = [-1, 1].map(s => { const pv = new THREE.Group(); pv.position.set(s * 0.3, 0.1, 0); const w = new THREE.Mesh(R.wing, R.shade); w.position.x = s * 0.8; pv.add(w); g.add(pv); return pv; });
   } else if (kind === 'knight') {
     const A = R.armour || (R.armour = std({ color: 0x9fb4cc, metalness: 0.75, roughness: 0.3, emissive: 0x0a1622 })), C = R.cape || (R.cape = std({ color: 0x8a1622, roughness: 1, side: THREE.DoubleSide }));
@@ -41,13 +43,14 @@ function monBuild(kind) {
     const add = (geo, m, x, y, z, p = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; };
     parts.legs = [-1, 1].map(s => { const l = new THREE.Group(); l.position.set(s * 0.2, 0.9, 0); add(new THREE.CylinderGeometry(0.15, 0.12, 0.85, 10), A, 0, -0.42, 0, l); add(R.box, A, 0, -0.84, 0.07, l).scale.set(0.22, 0.12, 0.38); g.add(l); return l; });
     add(new THREE.CylinderGeometry(0.42, 0.3, 0.85, 14), A, 0, 1.35, 0); for (const s of [-1, 1]) ball(A, 0.21, s * 0.46, 1.7, 0);
-    add(new THREE.CylinderGeometry(0.22, 0.25, 0.42, 14), A, 0, 2.02, 0); ball(A, 0.22, 0, 2.22, 0); add(R.box, R.eye, 0, 2.06, 0.225).scale.set(0.3, 0.05, 0.03); add(new THREE.ConeGeometry(0.07, 0.5, 8), C, 0, 2.6, -0.05).rotation.x = -0.4;
+    add(new THREE.CylinderGeometry(0.22, 0.25, 0.42, 14), A, 0, 2.02, 0); ball(A, 0.22, 0, 2.22, 0); add(R.box, R.eye, 0, 2.06, 0.225).scale.set(0.3, 0.05, 0.03); hat(g, 0, 2.27, -0.02, 0.235, -0.12, -0.1);
     add(new THREE.PlaneGeometry(0.8, 1.3), C, 0, 1.2, -0.38).rotation.x = 0.12;
     const arm = parts.sword = new THREE.Group(); arm.position.set(0.52, 1.65, 0); g.add(arm); add(new THREE.CylinderGeometry(0.1, 0.09, 0.7, 8), A, 0, -0.32, 0.05, arm); add(R.box, R.ice, 0, -0.1, 0.75, arm).scale.set(0.05, 0.12, 1.4); add(R.box, A, 0, -0.55, 0.2, arm).scale.set(0.34, 0.07, 0.07);
     const sh = add(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 18).rotateX(Math.PI / 2), C, -0.55, 1.3, 0.32); sh.rotation.y = -0.3; ball(A, 0.12, -0.56, 1.3, 0.38);
   } else {
     parts.body = ball(R.blob, 1.05, 0, 0.8, 0);
     for (const s of [-1, 1]) { ball(R.snow, 0.22, s * 0.35, 1.25, 0.82); ball(R.eye, 0.1, s * 0.35, 1.27, 1.0); }
+    hat(g, 0, 1.68, -0.1, 0.5, -0.15, -0.15);
     const mouth = ball(R.coal, 0.3, 0, 0.72, 0.9); mouth.scale.set(0.45, 0.14, 0.12);
   }
   const ice = new THREE.Mesh(R.box, R.ice); ice.visible = false; g.add(ice);

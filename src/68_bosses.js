@@ -44,6 +44,7 @@ function bigStart(kind) {
     const nose = new THREE.Mesh(R.cone, std({ color: 0xe0661a })); bendMat(nose.material); nose.scale.set(0.6, 3, 0.6); nose.rotation.x = Math.PI / 2; nose.position.set(0, 19.6, 4.3); g.add(nose);
     const crown = new THREE.Mesh(R.cyl, R.gold); crown.scale.set(2.2, 1.2, 2.2); crown.position.y = 23; g.add(crown);
     for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28, s = new THREE.Mesh(R.cone, R.gold); s.scale.set(0.45, 1.4, 0.45); s.position.set(Math.cos(a) * 2, 24.2, Math.sin(a) * 2); g.add(s); }
+    hat(g, 0, 23.3, 0, 1.95, -0.05, -0.08);
     for (let i = 0; i < 4; i++) ball(R.coal, 0.45, 0, 11.5 + i * 1.6, 4.2 - Math.abs(i - 1.5) * 0.3);
     B.parts.arms = [-1, 1].map(s => { const pv = new THREE.Group(); pv.position.set(s * 4, 15, 0); const a = new THREE.Mesh(R.cyl, R.stick); a.scale.set(0.3, 9, 0.3); a.position.y = 4; pv.add(a); pv.rotation.z = -s * 0.9; g.add(pv); return pv; });
     B.hits = [[0, 5.5, 6], [0, 13.5, 4.4], [0, 19.6, 3.1]];
@@ -54,6 +55,7 @@ function bigStart(kind) {
     B.head = new THREE.Group(); scene.add(B.head);
     ball(R.scale, 2.2, 0, 0, 0, B.head);
     for (const s of [-1, 1]) { ball(R.fireEye, 0.4, s * 0.9, 0.7, 1.7, B.head); const h = new THREE.Mesh(R.cone, R.horn); h.scale.set(0.35, 1.8, 0.35); h.position.set(s * 1, 1.9, -0.6); h.rotation.x = -0.6; B.head.add(h); }
+    hat(B.head, 0, 1.75, 0.15, 1.25, -0.1, -0.1);
     const jaw = ball(R.scale, 1.4, 0, -0.9, 1.4, B.head); jaw.scale.set(1.3, 0.5, 1.4);
     B.trail = []; B.ang = Math.random() * 6.28; B.hx = B.x; B.hy = 24; B.hz = B.z; B.dive = null; B.N = N;
   }

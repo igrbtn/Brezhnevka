@@ -57,7 +57,7 @@ function giantBuild() {
   bx(-3.6, 3.6, 2.3, 4.6, GD, GD + 0.12, R.mouth); for (let i = 0; i < 9; i++) { const c = mesh(new THREE.ConeGeometry(0.26, 0.9 + (i % 3) * 0.35, 6), I.ice, -3.1 + i * 0.78, 4.15 - (i % 3) * 0.16, GD + 0.2, st); c.rotation.x = Math.PI; }
   GNT.tongue = dyn(mesh(new THREE.PlaneGeometry(2, 2.6, 1, 6).translate(0, -1.3, 0), R.carpet, 0, 2.9, GD + 0.25, g));
   // the roof: chimney, aerials, a washing line
-  bx(-9.6, -7.6, GH, GH + 3.4, -2.6, -0.6, M.brick || R.slab); solid(-9.6, -7.6, GH, GH + 3.4, -2.6, -0.6); bx(-9.8, -7.4, GH + 3.4, GH + 3.7, -2.8, -0.4, R.slab);
+  bx(-9.6, -7.6, GH, GH + 3.4, -2.6, -0.6, M.brick || R.slab); solid(-9.6, -7.6, GH, GH + 3.4, -2.6, -0.6); bx(-9.8, -7.4, GH + 3.4, GH + 3.7, -2.8, -0.4, R.slab); hat(g, -8.6, GH + 3.85, -1.6, 1.75, 0, -0.08, 0);
   for (const [x, z, h] of [[9, -3, 4], [-3, 3.6, 3.2], [-11.5, 3, 5]]) { cyl(0.05, 0.05, h, R.rail, x, GH + h / 2, z, st, 6); for (let i = 0; i < 4; i++) cyl(0.03, 0.03, 1.5 - i * 0.25, R.rail, x, GH + h - 0.2 - i * 0.35, z, st, 5).rotation.z = Math.PI / 2; }
   { cyl(0.03, 0.03, 8, R.rail, 2, GH + 2, -4, st, 5).rotation.z = Math.PI / 2; for (const x of [-2, 6]) cyl(0.06, 0.06, 2.1, R.rail, x, GH + 1.05, -4, st, 6); [0xd04040, 0xf0f0f0, 0x4070c0, 0xe8c040].forEach((c, i) => box(1.1, 1.2, 0.04, std({ color: c, roughness: 1 }), -0.6 + i * 1.6, GH + 1.4, -4, st)); }
   bakeStatic(st);
