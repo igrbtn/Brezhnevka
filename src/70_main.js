@@ -208,7 +208,7 @@ function step(dt) {
   updateSky(TT, camera, dt);
   gfxTick();
   fwTick(dt);
-  castleTick(dt);
+  castleTick(dt); drgTick(dt);
   questTick(dt);
   loopSound('street', !indoor, { f: 260, type: 'lowpass', gain: 0.05 });
   hoverTargets.length = 0;
@@ -233,7 +233,7 @@ frame();
 
 // test hooks
 window.__game = {
-  THREE, CANNON, renderer, draw, segHit, floorY, HATCH, ATTIC, FW, fwBurst, CST, isCastle, castleNear, castleSolid, castleFling, castleGate, castleTreasure, QST, questStart, questEvent, POST, PHYS, PART, emit, CARS, DRIVE, keys, roadW, roadS, enterCar, exitCar, throwSnowball, burst, scene, camera, PL, ACT, ELEV, LOC, APT_DOORS, rooms, blocks, spaces, setRoom, get worldCols() { return worldCols; }, tp, goHome, activate, placeApt, useHover, elevCall, LOD, buildBlock, disposeBlock, liteGeo, syncDynamic, WEIRD, weirdAt, warpFrom, MAD, explode, blackHole, TOR, tornado, MET, meteorShower, WPN, wpnSwitch, wpnPress, wpnRelease, rocketFire, MON, monSpawn, monClear, BIG, bigStart, bigEnd, KINDS, tankFire, spawnCar, PORT, portalGo, portAll, roadSpot, FLYS, MH, mhAdd, moonG, MV, mvAdd, mvEnter, mvExit, mvFire, mvHop, mvSpawnRobot, AL, alAdd, alUfo, alBossStart, alHit, alBoom, AB, abDamage, abCenter, RK, rkNear, rkBoard, QUAKE, quake, crackSpot, crackSpawn, isRuin, RUIN, ruinTilt, BOSS, bossStart, PARK, moonEnter, fallStart, dropSpawn, strikeStart, NET, netCreate, netJoin, netLeave, netEmo, netPingHere,
+  jump, drgLand, weaponHit, THREE, CANNON, renderer, draw, segHit, floorY, HATCH, ATTIC, FW, fwBurst, CST, isCastle, castleNear, castleSolid, castleFling, castleGate, castleTreasure, DRG, drgStart, drgHurt, drgDo, swordGive, QST, questStart, questEvent, POST, PHYS, PART, emit, CARS, DRIVE, keys, roadW, roadS, enterCar, exitCar, throwSnowball, burst, scene, camera, PL, ACT, ELEV, LOC, APT_DOORS, rooms, blocks, spaces, setRoom, get worldCols() { return worldCols; }, tp, goHome, activate, placeApt, useHover, elevCall, LOD, buildBlock, disposeBlock, liteGeo, syncDynamic, WEIRD, weirdAt, warpFrom, MAD, explode, blackHole, TOR, tornado, MET, meteorShower, WPN, wpnSwitch, wpnPress, wpnRelease, rocketFire, MON, monSpawn, monClear, BIG, bigStart, bigEnd, KINDS, tankFire, spawnCar, PORT, portalGo, portAll, roadSpot, FLYS, MH, mhAdd, moonG, MV, mvAdd, mvEnter, mvExit, mvFire, mvHop, mvSpawnRobot, AL, alAdd, alUfo, alBossStart, alHit, alBoom, AB, abDamage, abCenter, RK, rkNear, rkBoard, QUAKE, quake, crackSpot, crackSpawn, isRuin, RUIN, ruinTilt, BOSS, bossStart, PARK, moonEnter, fallStart, dropSpawn, strikeStart, NET, netCreate, netJoin, netLeave, netEmo, netPingHere,
   get hover() { return hover ? hover.label() : null; },
   look(yaw, pitch) { PL.yaw = yaw; PL.pitch = pitch; },
   // deterministic stepping for automated tests (rAF is throttled in hidden tabs)

@@ -281,14 +281,16 @@ function castleFling(C) {
   sfx('slide'); tone(160, 0.5, 0.12, 'sawtooth'); toast(t('castle.fling'), 2);
 }
 function castleTreasure(C) {
+  if (DRG.d) { toast(t('dragon.first'), 2.5); return; }
   if (C.lid.target) { if (C.showT > 0) return; } else sfx('door');
-  C.lid.target = 1; C.showT = 9; C.crown.visible = true;
+  C.lid.target = 1; C.showT = 9; C.foe = 1; C.crown.visible = true;
   if (!C.mem.won) { C.mem.won = true; CST.won.add(C.B.key); CST.wins++; try { localStorage.setItem(CST.key, JSON.stringify([...CST.won])); } catch (e) { /* private mode */ } } else questEvent('castleAgain');
   for (const [i, f] of [392, 523, 659, 784, 1047, 1319].entries()) tone(f, 0.5, 0.11, 'triangle', i * 0.13);
   toast(t('castle.won'), 5);
 }
 function castleDrop(B) {
   const C = B.castle; if (!C) return;
+  if (DRG.d && DRG.d.C === C) drgEnd();
   for (const m of C.movers) { const i = movers.indexOf(m); if (i >= 0) movers.splice(i, 1); }
   LP.v = LP.v.filter(L => !C.lights.includes(L)); if (CST.cur === C) CST.cur = null;
   for (const Mo of [...MON.list]) if (Mo.home === C) monDrop(Mo);
@@ -329,7 +331,10 @@ function castleTick(dt) {
       if (n > 2) { C.throne.target = 1; C.chest.visible = true; sfx('slide'); }
     }
     if (C.showT > 0) {
-      const a = Math.floor(C.showT / 0.7); C.showT -= dt; C.crown.rotation.y += dt * 2; C.crown.position.y = 2.5 + clamp((9 - C.showT) / 3, 0, 1) * 0.6;
+      const a = Math.floor(C.showT / 0.7); C.showT -= dt;
+      // under the crown lies a sword, and the salute wakes the one who wants the gold back
+      if (C.foe === 1 && C.showT < 5) { C.foe = 2; swordGive(); WPN.i = WPN.list.indexOf('sword'); toast(t(isTouch ? 'dragon.sword_touch' : 'dragon.sword'), 4); tone(1760, 0.6, 0.08, 'triangle'); tone(2640, 0.8, 0.05, 'triangle', 0.08); }
+      if (C.foe && C.showT <= 0) { C.foe = 0; drgStart(C); } C.crown.rotation.y += dt * 2; C.crown.position.y = 2.5 + clamp((9 - C.showT) / 3, 0, 1) * 0.6;
       if (Math.floor(C.showT / 0.7) !== a) { const [x, z] = C.toL(pick2([-34, 34]), pick2([-34, 34])); fwBurst(x + R_(6), 42 + R_(8), z + R_(6), pick2(FW_KINDS)[0]); }
       for (let i = 0; i < 2; i++) { const [x, z] = C.toL(R_(0.5), -23.5 + R_(0.3)); emit(PART.add, x, 1.9, z, R_(0.6), 1.5 + Math.random() * 2, R_(0.6), 1.1, 0.12, 1, 0.8, 0.3, 0.6, 0.6, 0); }
     }

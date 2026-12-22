@@ -3,6 +3,7 @@
 Frames are stepped by __game.sim(n, keys), so the results do not depend on the machine speed.
 """
 import os
+import signal
 import pathlib
 import subprocess
 
@@ -61,6 +62,9 @@ class Browsers:
 
     def close(self):
         if self.b:
+            # after heavy WebGL pages Chrome does not quit by itself and playwright waits 30 s for it
+            info = self.b.new_browser_cdp_session().send("SystemInfo.getProcessInfo")["processInfo"]
+            os.kill(next(i["id"] for i in info if i["type"] == "browser"), signal.SIGKILL)
             self.b.close()
             self.b = None
 
@@ -440,3 +444,33 @@ def test_castle_can_be_walked_from_the_maze_to_the_spire(game):
 def test_catapult_lands_on_the_keep(game):
     r = ev(game, "() => { " + CASTLE + """ g.castleSolid(C); at(-14, 0, 18); C.cat.t = 9; g.castleFling(C); g.sim(260); return [g.PL.y, g.PL.ground]; }""")
     assert r == [12, True]
+
+
+DRAGON = CASTLE + """ g.castleSolid(C); at(0, 0.6, -20.3); C.crystals.length = 0; C.mem.got = [0, 1, 2]; C.throne.target = 1; C.chest.visible = true; g.sim(200);
+  const face = (p) => { const D = g.DRG.d; g.PL.yaw = Math.atan2(-(D.x - g.PL.x), -(D.z - g.PL.z)); g.PL.pitch = p; };"""
+
+
+def test_dragon_comes_after_the_salute_and_falls_to_the_sword(game):
+    """A bot plays the whole fight: sends the fireballs back, comes close when the head is low, jumps over the tail."""
+    r = ev(game, "() => { " + DRAGON + """ const none = !g.WPN.list.includes('sword'); g.castleTreasure(C); g.sim(600);
+      const D = g.DRG.d, came = !!D, sword = g.WPN.list[g.WPN.i]; at(-8, 0, 18); const seen = new Set(); let f = 0, me = 5;
+      while (g.DRG.d === D && D.st !== 'die' && f < 60 * 200) {
+        seen.add(D.st); D.me = Math.max(D.me, 2); const d = Math.hypot(D.x - g.PL.x, D.z - g.PL.z), up = D.y > 3; face(up ? Math.atan2(D.y + 3 - g.PL.eye, d) : d < 5 ? 0.05 : -0.1);
+        const ball = D.balls.find(b => !b.back && b.p.distanceTo(g.camera.position) < 6), k = []; if (ball) { const p = ball.p, o = g.camera.position; g.PL.yaw = Math.atan2(-(p.x - o.x), -(p.z - o.z)); g.PL.pitch = Math.atan2(p.y - o.y, Math.hypot(p.x - o.x, p.z - o.z)); }
+        const open = ['stuck', 'stun', 'stuckb', 'idle', 'inhale'].includes(D.st); if (open && d > 5.5) k.push('KeyW'); if (D.st === 'wind') k.push('KeyD'); if (D.st === 'tail' && D.t > 0.62 && g.PL.ground) g.jump();
+        if (ball || open) g.wpnPress(); g.wpnRelease(); g.sim(1, k); f++; }
+      const dead = D.st === 'die', wins = g.DRG.wins; g.sim(400);
+      return { none, came, sword, seen: [...seen], f, dead, wins, gone: !g.DRG.d, saved: localStorage.getItem('brezh.dragon.v1'), quest: g.QST.done.has('dragon') }; }""")
+    assert r["none"] and r["came"] and r["sword"] == "sword"
+    assert {"fly", "fall", "stun", "idle", "bite", "breath", "tail"} <= set(r["seen"]), r["seen"]
+    assert r["dead"] and r["wins"] == 1 and r["saved"] == "1" and r["gone"] and r["quest"], str(r)
+    assert 60 * 15 < r["f"] < 60 * 180, r["f"] / 60
+    assert not game.errors
+
+
+def test_dragon_wins_against_someone_who_stands_still_and_can_be_called_again(game):
+    r = ev(game, "() => { " + DRAGON + """ g.swordGive(); g.drgStart(C); at(-8, 0, 18); let f = 0, landed = false; const D = g.DRG.d; while (g.DRG.d && f < 60 * 120) { g.sim(20); f += 20; landed = landed || D.st === 'land'; }
+      const hp = D.hp, me = D.me; at(0, 0.6, -20.3); C.showT = 0; g.castleTreasure(C); g.sim(600); const again = !!g.DRG.d;
+      const R = g.DRG.d; g.sim(300); at(-8, 0, 18); g.drgLand(false); g.sim(110); const w = g.weaponHit(R.x, 2.5, R.z, 5, 9); return { hp, me, landed, again, untouched: R.hp === 1, st: R.st }; }""")
+    assert r["hp"] == 1 and r["me"] == 0 and r["landed"] and r["again"] and r["untouched"], str(r)
+    assert not game.errors

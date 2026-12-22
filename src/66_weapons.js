@@ -1,13 +1,20 @@
 // ===== weapons on foot: Q switches, F (or the ball button) fires; all of them are toys: snow, fireworks, frost =====
 // rockets and the tank shell are plain moving points checked against the ground, walls, monsters and bosses
-const WPN = { i: 0, list: ['snow', 'gun', 'rocket', 'ice'], cd: 0, held: false, rockets: [], gunT: 0, el: null };
+const WPN = { i: 0, list: ['snow', 'gun', 'rocket', 'ice'], cd: 0, held: false, rockets: [], gunT: 0, el: null, sw: null };
+// the sword from the castle chest is the fifth weapon and stays for good
+function swordGive() {
+  if (WPN.list.includes('sword')) return;
+  WPN.list.push('sword'); try { localStorage.setItem('brezh.sword', '1'); } catch (e) { /* private mode */ }
+}
+try { if (localStorage.getItem('brezh.sword')) WPN.list.push('sword'); } catch (e) { /* none yet */ }
 function wpnName() { return t(`wpn.${WPN.list[WPN.i]}`); }
 // the weapon bar: four slots at the bottom, the one in hand lit; a tap (or keys 1-4) takes another
 function wpnHud() {
+  if (WPN.el && WPN.el.children.length !== WPN.list.length) { WPN.el.remove(); WPN.el = null; }
   if (!WPN.el) {
     const el = WPN.el = document.createElement('div');
     // phones: a column on the right edge, clear of the joystick and the buttons
-    el.style.cssText = isTouch ? 'position:fixed;right:8px;top:38%;transform:translateY(-50%);z-index:5;display:flex;flex-direction:column;align-items:flex-end;gap:5px;font:700 10px system-ui,sans-serif'
+    el.style.cssText = isTouch ? 'position:fixed;right:8px;top:35%;transform:translateY(-50%);z-index:5;display:flex;flex-direction:column;align-items:flex-end;gap:5px;font:700 10px system-ui,sans-serif'
       : 'position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:5;display:flex;gap:6px;font:700 11px system-ui,sans-serif';
     WPN.list.forEach((w, i) => {
       const b = document.createElement('div');
@@ -57,6 +64,17 @@ function vmBuild() {
   P.gun = new THREE.Group(); part(new THREE.CylinderGeometry(0.032, 0.036, 0.42, 16).rotateX(Math.PI / 2), metal, 0, 0, -0.16, P.gun); part(new THREE.TorusGeometry(0.036, 0.009, 8, 18), red, 0, 0, -0.36, P.gun); part(new THREE.CylinderGeometry(0.05, 0.05, 0.16, 16).rotateX(Math.PI / 2), dark, 0, 0, 0.03, P.gun); part(new THREE.CylinderGeometry(0.075, 0.03, 0.09, 16, 1, true), dark, 0, 0.085, 0.02, P.gun); part(new THREE.SphereGeometry(0.068, 16, 10), snow, 0, 0.12, 0.02, P.gun); hand(P.gun, 0.01, -0.09, 0.09, true);
   P.rocket = new THREE.Group(); part(new THREE.CylinderGeometry(0.062, 0.062, 0.58, 20, 1, true).rotateX(Math.PI / 2), green, 0, 0, -0.1, P.rocket); for (const z of [-0.38, -0.16, 0.18]) part(new THREE.TorusGeometry(0.064, 0.008, 8, 22), gold, 0, 0, z, P.rocket); part(new THREE.CylinderGeometry(0.05, 0.05, 0.1, 18).rotateX(Math.PI / 2), gold, 0, 0, -0.4, P.rocket); part(new THREE.ConeGeometry(0.052, 0.13, 18).rotateX(-Math.PI / 2), red, 0, 0, -0.51, P.rocket); part(new THREE.BoxGeometry(0.012, 0.05, 0.02), dark, 0, 0.08, -0.3, P.rocket); hand(P.rocket, 0.01, -0.1, 0.08, true);
   P.ice = new THREE.Group(); part(new THREE.CylinderGeometry(0.036, 0.052, 0.36, 16).rotateX(Math.PI / 2), blue, 0, 0, -0.08, P.ice); VM.crystal = part(new THREE.OctahedronGeometry(0.07), ice, 0, 0, -0.34, P.ice); for (const z of [-0.2, -0.1, 0]) part(new THREE.TorusGeometry(0.052, 0.008, 8, 18), ice, 0, 0, z, P.ice); for (let i = 0; i < 3; i++) { const c = part(new THREE.CylinderGeometry(0.006, 0.01, 0.16, 6).rotateX(Math.PI / 2), metal, Math.cos(i * 2.1 + 0.5) * 0.06, Math.sin(i * 2.1 + 0.5) * 0.06, -0.31, P.ice); c.rotation.z = 0; } hand(P.ice, 0.01, -0.09, 0.08, true);
+  // the sword: a flat blade with a fuller, a gold guard, and the arc it draws in the air
+  P.sword = new THREE.Group(); { const S = VM.blade = new THREE.Group(); P.sword.add(S); { const arm = hand(P.sword, 0, 0, 0, true).children.at(-1); arm.scale.y = 2; arm.position.add(new THREE.Vector3(0.02, -0.1, 0.23)); }
+    const steel = VM.steel = mk({ color: 0xc8dcf0, metalness: 0.9, roughness: 0.16, emissive: 0x2a6aa8, emissiveIntensity: 0.6 });
+    const sh = new THREE.Shape(); sh.moveTo(-0.034, 0); sh.lineTo(-0.028, 0.6); sh.lineTo(0, 0.72); sh.lineTo(0.028, 0.6); sh.lineTo(0.034, 0); sh.closePath();
+    part(new THREE.ExtrudeGeometry(sh, { depth: 0.006, bevelEnabled: true, bevelThickness: 0.007, bevelSize: 0.007, bevelSegments: 1 }), steel, 0, 0.1, -0.003, S);
+    VM.fuller = part(new THREE.BoxGeometry(0.01, 0.5, 0.024), ice, 0, 0.36, 0, S);
+    part(new THREE.CapsuleGeometry(0.016, 0.2, 6, 10).rotateZ(Math.PI / 2), gold, 0, 0.09, 0, S); for (const s of [-1, 1]) part(new THREE.SphereGeometry(0.024, 12, 10), gold, s * 0.12, 0.09, 0, S);
+    part(new THREE.CylinderGeometry(0.017, 0.017, 0.18, 12), dark, 0, 0, 0, S); part(new THREE.SphereGeometry(0.028, 14, 10), gold, 0, -0.1, 0, S); part(new THREE.OctahedronGeometry(0.022), red, 0, 0.09, 0.02, S);
+    VM.arcM = new THREE.MeshBasicMaterial({ color: 0x9ad8ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    VM.arc = part(new THREE.RingGeometry(0.42, 0.86, 30, 1, 0.35, 2.4), VM.arcM, -0.2, -0.12, -0.25, g); VM.arc.visible = false;
+  }
   for (const k in P) { P[k].visible = false; g.add(P[k]); }
 }
 function vmTick(dt) {
@@ -73,6 +91,14 @@ function vmTick(dt) {
   VM.g.position.set(0.2 * clamp(camera.aspect / 1.6, 0.35, 1) + Math.cos(VM.bob * 0.5) * a, -0.19 + Math.abs(Math.sin(VM.bob * 0.5)) * a, -0.42 + VM.kick);
   VM.g.rotation.set(VM.kick * 2, 0.04, 0); VM.g.scale.setScalar(0.5);
   if (w === 'ice' && WPN.held) VM.crystal.rotation.z += dt * 12;
+  const K = WPN.sw, S = VM.parts.sword; VM.arc.visible = !!K && w === 'sword';
+  if (w !== 'sword') return;
+  const fire = DRG.wins > 0; VM.steel.emissive.setHex(fire ? 0xff6a10 : 0x2a6aa8); VM.arcM.color.setHex(fire ? 0xffa040 : 0x9ad8ff);
+  if (!K) { VM.blade.rotation.set(0, 0, 0); S.rotation.set(-0.35, 0.25, 0.2); S.position.set(0, 0, 0); return; }
+  // drawn back, a fast cut across, and home again
+  const u = K.t / SWORD_T, q = u < 0.2 ? -u / 0.2 * 0.35 : u < 0.55 ? -0.35 + 1.35 * (1 - (1 - (u - 0.2) / 0.35) ** 2) : 1 - (u - 0.55) / 0.45, d = K.dir;
+  VM.blade.rotation.x = -0.5 * Math.max(0, q); S.rotation.set(-0.35 - 0.1 * Math.max(0, q), 0.25, 0.2 + 0.6 * q); VM.blade.rotation.z = (d > 0 ? 0.85 : 0.5) * q; S.position.set(-0.3 * Math.max(0, q), (d > 0 ? 0.04 : -0.1) * q, -0.16 * Math.max(0, q));
+  VM.arc.rotation.set(d > 0 ? -0.5 : 0.5, 0.2, d > 0 ? 0.15 : -0.25); VM.arcM.opacity = u > 0.2 ? 0.28 * Math.max(0, 1 - (u - 0.2) / 0.6) : 0;
 }
 function wpnSwitch(d = 1) {
   if (DRIVE.car || MV.cur) return;
@@ -89,7 +115,26 @@ function wpnPress() {
   const w = WPN.list[WPN.i];
   if (w === 'snow') { throwSnowball(); WPN.cd = 0.35; VM.kick = 0.12; }
   else if (w === 'rocket') { if (WPN.cd <= 0) { WPN.cd = 0.7; const d = new THREE.Vector3(); camera.getWorldDirection(d); const R = rocketFire(camera.position.clone().addScaledVector(d, 0.8), d, 42, 1); R.from.copy(camera.position); if (d.y > 0.4 && !MAD.mode && !BIG.b && !BOSS.on) R.fuse = 1.45; VM.kick = 0.2; } }
-  else WPN.held = true;
+  else { WPN.held = true; if (w === 'sword') swordSwing(); }
+}
+// a cut takes SWORD_T seconds; it lands in the middle of the move on everything in front within reach
+const SWORD_T = 0.42, _sd = new THREE.Vector3();
+function swordSwing() {
+  if (WPN.sw) return;
+  WPN.sw = { t: 0, dir: (WPN.swDir = -(WPN.swDir || -1)), hit: false };
+  noiseBurst(0.22, 900, 1.2, 0.2, 'bandpass', 2600);
+}
+function swordTick(dt, on) {
+  const K = WPN.sw;
+  if (!K) { if (on) swordSwing(); return; }
+  K.t += dt;
+  camera.getWorldDirection(_sd); const o = camera.position;
+  if (K.t > SWORD_T * 0.2 && K.t < SWORD_T * 0.8) drgParry(o, _sd);
+  if (!K.hit && K.t > SWORD_T * 0.35) {
+    K.hit = true;
+    if (!drgSword(o, _sd)) { const h = segHit(o.x, o.y, o.z, o.x + _sd.x * 1.7, o.y + _sd.y * 1.7, o.z + _sd.z * 1.7, 0, true), l = h ? h.t * 1.7 : 1.7; if (weaponHit(o.x + _sd.x * l, o.y - 0.3 + _sd.y * l, o.z + _sd.z * l, 1.3, DRG.wins ? 4 : 2.6)) VM.kick = 0.06; else if (h) { burst(h.x, h.y, h.z, 10, 'spark', 0.5); tone(1900, 0.12, 0.05, 'triangle'); } }
+  }
+  if (K.t >= SWORD_T) WPN.sw = null;
 }
 function wpnRelease() { WPN.held = false; }
 // one small fast snowball of the snow gun
@@ -147,6 +192,7 @@ function wpnTick(dt) {
     if (!seen) toast(t(isTouch ? 'wpn.hint_touch' : 'wpn.hint'), 6);
   }
   const w = WPN.list[WPN.i], on = WPN.held && !DRIVE.car && !MV.cur && !LOC.inSec && !paused;
+  swordTick(dt, on && w === 'sword');
   if (on && w === 'gun') { WPN.gunT -= dt; if (WPN.gunT <= 0) { WPN.gunT = 0.11; gunShot(); VM.kick = 0.05; } }
   // the frost ray: a cold line of sparks, freezes whatever it touches
   loopSound('ice', on && w === 'ice', { f: 2400, q: 3, gain: 0.03 });
@@ -176,7 +222,7 @@ function wpnTick(dt) {
       if (h) { const l = R.v.length() || 1; R.hitC = h.c; R.p.set(h.x - R.v.x / l * 0.25, Math.max(0.05, h.y - R.v.y / l * 0.25), h.z - R.v.z / l * 0.25); boom = true; }
       else if (R.p.y <= groundAt(R.p.x, R.p.z, R.p.y + 0.5) + 0.05) boom = true;
       else if (MAD.mode === 'moon' && mvRocketHit(R.p)) boom = true;
-      else if (monNear(R.p.x, R.p.y, R.p.z, 0.8) || bigNear(R.p.x, R.p.y, R.p.z, 0.8)) boom = true;
+      else if (monNear(R.p.x, R.p.y, R.p.z, 0.8) || bigNear(R.p.x, R.p.y, R.p.z, 0.8) || drgShield(R.p.x, R.p.y, R.p.z, 0.6)) boom = true;
       else if (BOSS.on && BOSS.at && R.p.y < BOSS_H && Math.hypot(R.p.x - BOSS.at.x, R.p.z - BOSS.at.z) < 0.2 * BOSS_H * (1 - R.p.y / BOSS_H) + 1) boom = true;
     }
     R.from.copy(R.p);

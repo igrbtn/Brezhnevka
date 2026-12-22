@@ -25,6 +25,7 @@ const QUESTS = [
   { id: 'fly', stars: 1, n: 1, now: () => DRIVE.car && DRIVE.car.b.position.y > 80, at: () => (DRIVE.car ? null : nearCar('fly') || { x: 50, y: 0, z: 45 }) },
   { id: 'portal', stars: 1, n: 1, cnt: () => QST.ev.portal || 0, at: () => (WEIRD.w > 0.05 ? null : { x: 0, y: 2, z: 70 }) },
   { id: 'castle', stars: 3, n: 1, cnt: () => CST.wins + (QST.ev.castleAgain || 0), at: () => { const C = CST.cur; if (C) return null; const c = castleNear(PL.x, PL.z); return c; } },
+  { id: 'dragon', stars: 5, n: 1, cnt: () => DRG.wins, at: () => (DRG.d ? null : CST.cur ? null : castleNear(PL.x, PL.z)) },
   { id: 'art', stars: 1, n: 1, cnt: () => WEIRD.art.size },
   { id: 'monster', stars: 2, n: 5, cnt: () => MON.kills },
   { id: 'moon', stars: 1, n: 1, now: () => MAD.mode === 'moon' },
