@@ -500,3 +500,37 @@ def test_shots_leave_the_barrel_and_both_mouse_buttons_fire(game):
     game.mouse.up(button="left")
     assert held and alt and not ev(game, "() => __game.WPN.held")
     assert not game.errors
+
+
+SQUARE = """const g = __game; g.BIG.t = g.MON.t = 1e9; g.tp(153, 0, 215, 0, 0); g.sim(10); const S = g.blocks.get('1,2').square, M = g.squareMem('1,2');
+      const at = (x, z) => { const [X, Z] = S.toL(x, z); g.tp(X, 0, Z, Math.atan2(X - S.x, Z - S.z), 0); }; """
+
+
+def test_new_year_square_from_the_sleigh_to_the_salute(game):
+    """The sleigh flies, five sacks are collected in the air, a bot beats the Queen, the tree lights up."""
+    r = ev(game, "() => { " + SQUARE + """ at(8, 30); g.sim(30); const quest = g.QST.id, car = [...g.CARS.values()].find(c => c.spec.kind === 'sleigh');
+      g.enterCar(car); g.sim(200, ['Space', 'KeyW']); const alt = car.b.position.y, goal = g.squareGoal();
+      for (const K of M.gifts) { car.b.position.set(...K.at); car.b.velocity.set(0, 0, 0); g.sim(3); } const got = M.got, early = !!g.SQ.q;
+      car.b.position.set(S.x + 3, 1.5, S.z - 38); car.b.velocity.set(0, 0, 0); g.sim(30); g.exitCar(); at(0, 27); g.sim(30); const D = g.SQ.q, came = !!D;
+      const seen = new Set(); let f = 0, lost = 0, hp = 5; g.WPN.i = 1;
+      while (g.SQ.q === D && D.st !== 'melt' && f < 60 * 240) {
+        seen.add(D.st); if (D.me < hp) lost += hp - D.me; hp = D.me = Math.max(D.me, 2); const O = D.mirrors[0] || D, y = D.mirrors[0] ? 2.4 : D.y + 1.8, o = g.camera.position, d = Math.hypot(O.x - o.x, O.z - o.z);
+        g.PL.yaw = Math.atan2(-(O.x - o.x), -(O.z - o.z)); g.PL.pitch = Math.atan2(y - o.y, d) + d * 0.0028; g.wpnPress();
+        const R = D.rings.find(k => { const e = Math.hypot(g.PL.x - k.x, g.PL.z - k.z) - k.r; return e > 0 && e < 3.2; }); if (R && g.PL.ground) g.jump();
+        g.sim(1, [D.spikes.length || D.shards.length ? 'KeyD' : d > 12 ? 'KeyW' : 'KeyA', 'ShiftLeft']); f++; if (Math.hypot(g.PL.x - S.x, g.PL.z - S.z) > 34) at(0, 26); }
+      g.wpnRelease(); const melted = D.st === 'melt'; g.sim(400); const show = S.show > 0; g.sim(60 * 36);
+      return { quest, alt, goal: goal && goal.y, got, early, came, seen: [...seen], f, lost, melted, show, lit: M.lit, wins: g.SQ.wins, saved: localStorage.getItem('brezh.newyear.v1'), done: g.QST.done.has('newyear'), over: S.show, q: !!g.SQ.q }; }""")
+    assert r["quest"] == "newyear" and r["alt"] > 15 and r["goal"] > 25 and r["got"] == 5 and not r["early"] and r["came"], r
+    assert {"come", "idle", "cast", "spikes", "wave", "snowmen", "shield", "fall", "stun"} <= set(r["seen"]), r["seen"]
+    assert r["melted"] and r["show"] and r["lit"] == 1 and r["wins"] == 1 and r["saved"] == "1" and r["done"] and r["over"] == 0 and not r["q"], r
+    print("fight", r["f"] / 60, "s, hearts lost", r["lost"])
+    assert 60 * 15 < r["f"] < 60 * 200, r["f"] / 60
+    assert not game.errors
+
+
+def test_snow_queen_beats_someone_who_stands_still_and_comes_back(game):
+    r = ev(game, "() => { " + SQUARE + """ for (const K of M.gifts) K.on = false; M.got = 5; at(0, 27); g.sim(30); const D = g.SQ.q; let f = 0;
+      while (g.SQ.q === D && D.me > 0 && f < 60 * 120) { g.sim(1); f++; } const me = D.me; g.sim(400); const gone = !g.SQ.q, lit = M.lit; at(0, 27); g.sim(60 * 9); const again = !!g.SQ.q;
+      g.disposeBlock(S.B); return { f, me, gone, lit, again, clean: !g.SQ.q, won: M.won }; }""")
+    assert r["me"] == 0 and r["gone"] and r["lit"] == 0 and r["again"] and r["clean"] and not r["won"], r
+    assert not game.errors

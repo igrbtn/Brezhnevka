@@ -9,7 +9,9 @@ const KINDS = {
   tank: { mass: 2600, force: 2.6, vmax: 80, r: 0.42, rest: 0.3, slip: 3.4, stiff: 40, travel: 0.25, wheels: [[1.5, 0.95], [1.5, -0.95], [-1.5, 0.95], [-1.5, -0.95]] },
   truck: { mass: 1300, force: 1.8, vmax: 140, r: 0.72, rest: 0.55, slip: 2.6, stiff: 22, travel: 0.55, wheels: [[1.45, 1.05], [1.45, -1.05], [-1.45, 1.05], [-1.45, -1.05]] },
   // drives like a car, and Space (the brake button) lifts it off: in the air it hovers, steers and banks
-  fly: { mass: 900, force: 1.1, vmax: 130, r: 0.32, rest: 0.32, slip: 2.4, stiff: 34, travel: 0.3, wheels: WHEELS, fly: true }
+  fly: { mass: 900, force: 1.1, vmax: 130, r: 0.32, rest: 0.32, slip: 2.4, stiff: 34, travel: 0.3, wheels: WHEELS, fly: true },
+  // the sleigh from the New Year square flies the same way
+  sleigh: { mass: 800, force: 1.2, vmax: 150, r: 0.32, rest: 0.32, slip: 2.4, stiff: 34, travel: 0.3, wheels: WHEELS, fly: true }
 };
 let carMats = null;
 function initCars() {
@@ -59,6 +61,12 @@ function kindVisual(color, kind) {
     for (const s of [-1, 1]) { const w = box(1.4, 0.07, 0.8, m, -0.7, 0.72, s * 1.1, g); w.rotation.y = s * 0.3; }
     box(0.7, 0.62, 0.07, m, -1.85, 1.15, 0, g);
     for (const x of [1.25, -1.25]) mesh(new THREE.TorusGeometry(0.5, 0.08, 8, 20).rotateX(Math.PI / 2), _kindM.hover, x, 0.3, 0, g, { cast: false });
+  } else if (kind === 'sleigh') {
+    const R = squareRes(), tube = (pts, r, mat) => mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), 26, r, 7), mat, 0, 0, 0, g);
+    for (const s of [-1, 1]) { tube([[-1.9, 0.12, s * 0.72], [0, 0.08, s * 0.72], [1.5, 0.12, s * 0.72], [2.15, 0.55, s * 0.72], [1.95, 1, s * 0.72]], 0.05, R.gold); for (const x of [-1.2, 0.3, 1.3]) cyl(0.035, 0.035, 0.4, R.gold, x, 0.3, s * 0.68, g, 6); box(2.9, 0.5, 0.1, R.red, -0.35, 0.78, s * 0.7, g); box(1.2, 0.5, 0.1, R.red, -1.15, 1.22, s * 0.68, g); tube([[1.1, 1.02, s * 0.76], [0.2, 1.06, s * 0.76], [-0.5, 1.35, s * 0.76], [-1.9, 1.62, s * 0.76]], 0.045, R.gold); }
+    box(3.2, 0.12, 1.4, R.red, -0.3, 0.52, 0, g); const f = rbox(0.14, 0.75, 1.42, 0.06, R.red, 1.18, 0.85, 0, g); f.rotation.z = -0.3; box(0.12, 1.05, 1.4, R.red, -1.78, 1.1, 0, g).rotation.z = 0.12; box(0.8, 0.2, 1.2, R.white, -0.55, 0.85, 0, g); box(0.16, 0.7, 1.2, R.white, -0.98, 1.2, 0, g);
+    const sk = squareSack(R); sk.scale.setScalar(0.62); sk.position.set(-1.38, 0.62, 0); sk.rotation.y = 1.57; g.add(sk);
+    for (const s of [-1, 1]) { const b = sph(0.12, R.gold, 1.5, 1.15, s * 0.72, g); b.scale.y = 1.15; }
   } else {
     rbox(3.9, 0.6, 1.85, 0.12, m, 0, 1.4, 0, g);
     rbox(1.9, 0.6, 1.6, 0.12, m, -0.3, 1.98, 0, g);
@@ -68,7 +76,7 @@ function kindVisual(color, kind) {
     box(0.1, 0.2, 2.0, M.chrome, 2.0, 1.2, 0, g, { cast: false });
   }
   bakeStatic(g);
-  const heads = [], tails = [], hy = kind === 'tank' ? 0.9 : kind === 'fly' ? 0.66 : 1.45, hx = kind === 'tank' ? 2.2 : kind === 'fly' ? 2.07 : 1.96;
+  const heads = [], tails = [], hy = kind === 'tank' ? 0.9 : K.fly ? 0.66 : 1.45, hx = kind === 'tank' ? 2.2 : kind === 'fly' ? 2.07 : kind === 'sleigh' ? 1.3 : 1.96;
   for (const s of [-1, 1]) {
     const h = sph(0.1, carMats.headOff, hx, hy, s * 0.6, g, { cast: false }); h.userData.keep = true; heads.push(h);
     const t = box(0.04, 0.1, 0.22, carMats.tailOff, -hx, hy, s * 0.65, g, { cast: false }); t.userData.keep = true; tails.push(t);
@@ -174,8 +182,8 @@ function enterCar(C) {
   DRIVE.spot.intensity = 900;
   PL.yaw = 0; PL.pitch = -0.12;
   DRIVE.camPos.copy(camera.position);
-  document.body.classList.toggle('fly', C.spec.kind === 'fly');
-  $('speed').style.display = 'block'; $('jumpBtn').textContent = t(C.spec.kind === 'fly' ? 'cars.up' : 'cars.tormoz'); $('useBtn').textContent = t('cars.vyyti'); $('ballBtn').textContent = t(C.spec.kind === 'tank' ? 'cars.fire' : 'cars.nitro');
+  document.body.classList.toggle('fly', !!(KINDS[C.spec.kind] || {}).fly);
+  $('speed').style.display = 'block'; $('jumpBtn').textContent = t((KINDS[C.spec.kind] || {}).fly ? 'cars.up' : 'cars.tormoz'); $('useBtn').textContent = t('cars.vyyti'); $('ballBtn').textContent = t(C.spec.kind === 'tank' ? 'cars.fire' : 'cars.nitro');
   sfx('door'); setTimeout(() => sfx('thud'), 350);
   noiseBurst(0.8, 120, 1, 0.3, 'lowpass', 60);
   toast(t(C.spec.kind ? 'cars.kind_' + C.spec.kind : 'cars.w_s_gaz'), 4);
@@ -293,8 +301,9 @@ function flyDrive(C, thr, st, dt) {
   _fq.setFromEuler(_fe.set(-st * 0.4, DRIVE.flyYaw, -thr * 0.08));
   _cq.set(q.x, q.y, q.z, q.w).slerp(_fq, 1 - Math.exp(-dt * 5));
   q.set(_cq.x, _cq.y, _cq.z, _cq.w); b.angularVelocity.set(0, 0, 0);
-  // blue jets under the two rings
   const p = b.position;
+  // the sleigh leaves golden dust, the car has blue jets under the two rings
+  if (C.spec.kind === 'sleigh') { for (let i = 0; i < 4; i++) { const o = _tmpV.set(-1.8 + R_(0.3), -0.2, R_(0.8)).applyQuaternion(_cq); emit(PART.add, p.x + o.x, p.y + o.y, p.z + o.z, R_(0.8) - b.velocity.x * 0.05, R_(0.6), R_(0.8) - b.velocity.z * 0.05, 1.2, 0.13, 1, 0.75, 0.3, 0.8, 0.8); } if (Math.random() < dt * 2.2) tone(2100 + Math.random() * 900, 0.18, 0.02, 'triangle'); return true; }
   for (const x of [1.25, -1.25]) {
     const o = _tmpV.set(x, -0.3, 0).applyQuaternion(_cq);
     emit(PART.add, p.x + o.x + R_(0.2), p.y + o.y, p.z + o.z + R_(0.2), R_(0.6), -4 - Math.random() * 3, R_(0.6), 0.35, 0.22, 0.35, 0.8, 1, 0, 1.6);
@@ -427,7 +436,7 @@ function updateCars(dt) {
   const L = AU.loops.engine;
   if (L && AU.ctx) { const gear = Math.abs(kmh) % 32; L.src.frequency.setTargetAtTime(38 + gear * 2.6 + Math.abs(DRIVE.thr) * 18 + Math.abs(kmh) * 0.35, AU.ctx.currentTime, 0.06); }
   loopSound('skid', slip > 0.35 && Math.abs(kmh) > 6, { f: 1300, q: 1.6, gain: 0.06 });
-  if (C.spec.kind === 'fly') {
+  if ((KINDS[C.spec.kind] || {}).fly) {
     document.body.classList.toggle('grounded', !DRIVE.flying);
     $('flyUp').classList.toggle('on', !!(keys.Space || DRIVE.brakeHeld)); $('flyDown').classList.toggle('on', !!keys.KeyS);
   }

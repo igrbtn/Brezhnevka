@@ -165,7 +165,8 @@ function firGeo() {
 // a building: block-local centre (x,z), rotation, number of sections; local +z is the entrance side
 function blockPlan(bx, bz) {
   const h = hash2(bx, bz), t = (bx === 0 && bz === 0) ? 0 : h % 4;
-  if (isCastle(bx, bz)) return { t: 5, h, castle: true, bld: [], yard: 'none', yc: [53, 53] };
+  if (isSquare(bx, bz)) return { t: 6, h, square: true, open: true, bld: [], yard: 'none', yc: [53, 53] };
+  if (isCastle(bx, bz)) return { t: 5, h, castle: true, open: true, bld: [], yard: 'none', yc: [53, 53] };
   // two sunk houses leaning up to a stunt deck (52_ruins.js)
   if (isRuin(bx, bz)) return { t: 4, h, ruin: true, bld: [[26, 36, -Math.PI / 2, 3, 'ruin'], [74, 36, -Math.PI / 2, 3, 'ruin'], [50, 72, Math.PI, 4, 'deck']], yard: 'play', yc: [50, 40] };
   const P = [
@@ -198,10 +199,10 @@ function buildBlock(bx, bz) {
     if (!rw) funStrip(B, G, 'z');
     if (!rs) funStrip(B, G, 'x');
     plan.bld.forEach(([x, z, ry, n, kind], j) => kind ? buildRuin(B, G, x, z, ry, n, j, kind) : buildBuilding(B, G, x, z, ry, n, j, plan));
-    if (plan.castle) buildCastle(B, G); else buildYard(B, G, plan);
+    if (plan.castle) buildCastle(B, G); else if (plan.square) buildSquare(B, G); else buildYard(B, G, plan);
     // a few parked cars along the walkways
     const used = [];
-    for (let i = 0; i < (plan.castle ? 0 : 5); i++) {
+    for (let i = 0; i < (plan.open ? 0 : 5); i++) {
       const b = plan.bld[i % plan.bld.length], ry = b[2], L = b[3] * SEC_L;
       if (b[4]) continue;
       const lx = rr(-L / 2 + 3, L / 2 - 3), lz = 11.5;
@@ -211,10 +212,11 @@ function buildBlock(bx, bz) {
       car(B, G, b[0] + lx * c + lz * s, b[1] - lx * s + lz * c, ry + (rnd() < 0.5 ? 0 : Math.PI));
     }
     // the strange zone has a tank or a monster truck in some blocks, the ruins always a truck beside the foot of a slope
-    if (plan.ruin) { car(B, G, 38, 1.5, -Math.PI / 2); B.cars[B.cars.length - 1].kind = 'truck'; }
+    if (plan.open) { /* its own vehicles only */ }
+    else if (plan.ruin) { car(B, G, 38, 1.5, -Math.PI / 2); B.cars[B.cars.length - 1].kind = 'truck'; }
     else if (B.cars.length && weirdAt((bx + 0.5) * BLOCK, (bz + 0.5) * BLOCK) > 0.2 && hash2(bx * 17 + 3, bz * 19 + 5) % 3 === 0) B.cars[0].kind = ['tank', 'truck', 'fly'][hash2(bx, bz * 7) % 3];
     // and one flying car waits at the home house
-    else if (bx === 0 && bz === 0 && B.cars.length) B.cars[0].kind = 'fly';
+    else if (bx === 0 && bz === 0 && B.cars.length) { B.cars[0].kind = 'fly'; if (SQ.wins && B.cars.length > 1) B.cars[1].kind = 'sleigh'; }
   });
   // lamp glows: one Points per block, light pools merged into one mesh
   if (B.lamps.length) {
@@ -507,7 +509,7 @@ function snowman(B, x, z) {
   prop(B, 'snow', x, 2.28, z, { r: 0.3, deco: 'face' });
 }
 function disposeBlock(B) {
-  castleDrop(B);
+  castleDrop(B); squareDrop(B);
   scene.remove(B.g);
   if (B.twin) { scene.remove(B.twin); B.twin.geometry.dispose(); }
   B.g.traverse(o => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); });

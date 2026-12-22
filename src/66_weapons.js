@@ -174,11 +174,11 @@ function swordTick(dt, on) {
   if (K.spin) {
     // all around: sparks draw the circle, everything within reach is cut once
     const u = clamp(K.t / SWORD_T, 0, 1), yaw = Math.atan2(_sd.x, _sd.z); for (let i = 0; i < 9; i++) { const a = yaw + u * 6.2832 + Math.random() * 0.7, r = 1.5 + Math.random() * 0.9; emit(PART.add, o.x + Math.sin(a) * r, o.y - 0.5, o.z + Math.cos(a) * r, Math.cos(a) * 2, R_(0.3), -Math.sin(a) * 2, 0.3, 0.12, DRG.wins ? 1 : 0.5, 0.75, DRG.wins ? 0.3 : 1, 0, 1); }
-    for (let i = 0; i < 6; i++) { _sd.set(Math.sin(yaw + i * 1.047), 0, Math.cos(yaw + i * 1.047)); if (K.t < SWORD_T * 0.8) drgParry(o, _sd); }
+    for (let i = 0; i < 6; i++) { _sd.set(Math.sin(yaw + i * 1.047), 0, Math.cos(yaw + i * 1.047)); if (K.t < SWORD_T * 0.8) { drgParry(o, _sd); queenParry(o, _sd); } }
     if (!K.hit && K.t > SWORD_T * 0.35) { K.hit = true; for (let i = 0; i < 6; i++) { _sd.set(Math.sin(yaw + i * 1.047), 0, Math.cos(yaw + i * 1.047)); if (drgSword(o, _sd)) break; } weaponHit(o.x, o.y - 0.5, o.z, 2.8, DRG.wins ? 5 : 3.4); VM.kick = 0.06; }
     if (K.t >= SWORD_T) WPN.sw = null; return;
   }
-  if (K.t > SWORD_T * 0.2 && K.t < SWORD_T * 0.8) drgParry(o, _sd);
+  if (K.t > SWORD_T * 0.2 && K.t < SWORD_T * 0.8) { drgParry(o, _sd); queenParry(o, _sd); }
   if (!K.hit && K.t > SWORD_T * 0.35) {
     K.hit = true;
     if (!drgSword(o, _sd)) { const h = segHit(o.x, o.y, o.z, o.x + _sd.x * 1.7, o.y + _sd.y * 1.7, o.z + _sd.z * 1.7, 0, true), l = h ? h.t * 1.7 : 1.7; if (weaponHit(o.x + _sd.x * l, o.y - 0.3 + _sd.y * l, o.z + _sd.z * l, 1.3, DRG.wins ? 4 : 2.6)) VM.kick = 0.06; else if (h) { burst(h.x, h.y, h.z, 10, 'spark', 0.5); tone(1900, 0.12, 0.05, 'triangle'); } }
@@ -228,7 +228,7 @@ function rocketBoom(R) {
 }
 // damage to everything that can be hurt around a point (monsters, the big bosses, the creature)
 function weaponHit(x, y, z, r, dmg) {
-  let n = monHit(x, y, z, r, dmg) + bigHit(x, y, z, r, dmg) + mvHit(x, y, z, r, dmg) + alHit(x, y, z, r, dmg);
+  let n = monHit(x, y, z, r, dmg) + bigHit(x, y, z, r, dmg) + mvHit(x, y, z, r, dmg) + alHit(x, y, z, r, dmg) + queenHit(x, y, z, r, dmg);
   if (BOSS.on && BOSS.at && Math.hypot(x - BOSS.at.x, z - BOSS.at.z) < 0.2 * BOSS_H + r) { bossHurt(Math.min(0.12, dmg * 0.025), x, y, z, 'boss.hit'); n++; }
   return n;
 }
@@ -274,7 +274,7 @@ function wpnTick(dt) {
       if (h) { const l = R.v.length() || 1; R.hitC = h.c; R.p.set(h.x - R.v.x / l * 0.25, Math.max(0.05, h.y - R.v.y / l * 0.25), h.z - R.v.z / l * 0.25); boom = true; }
       else if (R.p.y <= groundAt(R.p.x, R.p.z, R.p.y + 0.5) + 0.05) boom = true;
       else if (MAD.mode === 'moon' && mvRocketHit(R.p)) boom = true;
-      else if (monNear(R.p.x, R.p.y, R.p.z, 0.8) || bigNear(R.p.x, R.p.y, R.p.z, 0.8) || drgShield(R.p.x, R.p.y, R.p.z, 0.6)) boom = true;
+      else if (monNear(R.p.x, R.p.y, R.p.z, 0.8) || bigNear(R.p.x, R.p.y, R.p.z, 0.8) || drgShield(R.p.x, R.p.y, R.p.z, 0.6) || queenNear(R.p.x, R.p.y, R.p.z, 0.7)) boom = true;
       else if (BOSS.on && BOSS.at && R.p.y < BOSS_H && Math.hypot(R.p.x - BOSS.at.x, R.p.z - BOSS.at.z) < 0.2 * BOSS_H * (1 - R.p.y / BOSS_H) + 1) boom = true;
     }
     R.from.copy(R.p);
