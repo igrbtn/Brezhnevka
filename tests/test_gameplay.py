@@ -534,3 +534,38 @@ def test_snow_queen_beats_someone_who_stands_still_and_comes_back(game):
       g.disposeBlock(S.B); return { f, me, gone, lit, again, clean: !g.SQ.q, won: M.won }; }""")
     assert r["me"] == 0 and r["gone"] and r["lit"] == 0 and r["again"] and r["clean"] and not r["won"], r
     assert not game.errors
+
+
+GIANT = """const g = __game, G = g.GNT; g.BIG.t = g.MON.t = 1e9; const N = g.giantNear(0, 0); g.tp(N.x + 3, 0, N.z + 32, 0, 0); g.sim(70);
+      const face = (x, z) => { g.PL.yaw = Math.atan2(-(x - g.PL.x), -(z - g.PL.z)); };
+      const go = (x, z, max = 900) => { for (let i = 0; i < max; i++) { const X = G.x + x, Z = G.z + z; if (Math.hypot(X - g.PL.x, Z - g.PL.z) < 0.5) return true; face(X, Z); g.sim(1, G.st === 'warn' || G.st === 'shake' ? [] : ['KeyW', 'ShiftLeft']); } return false; }; """
+
+
+def test_walking_house_is_climbed_and_ridden(game):
+    """A bot shoots two knees with snowballs, runs up the ramp and the stairs of a moving house, shuts the boilers, rides it."""
+    r = ev(game, "() => { " + GIANT + """ const woke = G.st; g.sim(360); const up = [G.st, G.y]; let shots = 0, lost = 0;
+      while (G.st === 'walk' && shots < 60 * 40) { if (G.me < 5) { lost++; G.me = 5; } const o = g.camera.position, L = G.legs.filter(l => l.hp > 0).sort((a, b) => a.k.distanceTo(o) - b.k.distanceTo(o))[0], d = Math.hypot(L.k.x - o.x, L.k.z - o.z);
+        face(L.k.x, L.k.z); g.PL.pitch = Math.atan2(L.k.y - o.y, d) + d * 0.006; g.wpnPress(); g.sim(1, d > 14 ? ['KeyW'] : ['KeyD', 'ShiftLeft']); shots++; }
+      g.wpnRelease(); const knelt = G.st; g.sim(100); g.PL.x = G.x; g.PL.z = G.z + 16; g.PL.y = 0; g.PL.pitch = 0; const ramp = go(0, 6.6), feet = g.giantFeet(); g.sim(240); const rides = [G.st, g.PL.y - G.y];
+      const use = () => { const it = g.giantItem(); if (it) it.act(); return !!it; };
+      const path = [go(-14, 6.6), go(-13.45, 0.6), use(), go(-13.4, -3), go(-14.2, -6.7), go(-11.8, -6.7), go(6, -6.7), go(11, -6.3)]; face(G.x + 12.6, G.z - 7); path.push(use(), go(12.6, -5.9), go(14.1, -6), go(14.1, 4.8), go(12.4, 4.8), go(8, 4), go(3.8, 1)); face(G.x + 2, G.z + 0.6); const roof = g.PL.y - G.y; path.push(use());
+      const won = [G.wins, localStorage.getItem('brezh.giant.v1'), G.off.length]; g.sim(420); const friend = G.st; path.push(go(9, 3.8)); face(G.x + 9, G.z + 2); path.push(use()); const x0 = G.x, z0 = G.z; g.PL.yaw = 0; g.sim(60 * 20, ['KeyW']);
+      const ride = [G.ride, Math.hypot(G.x - x0, G.z - z0)]; let over = 0; for (let i = 0; i < 60 * 14; i++) { g.sim(1, ['KeyW', 'ShiftLeft']); over = Math.max(over, G.y - 0); } g.jump(); g.sim(60); g.useHover(); g.sim(20);
+      return { woke, up, shots, lost, knelt, ramp, feet, rides, path, roof, won, friend, ride, over, off: G.ride, top: g.PL.y - G.y - 11, done: g.QST.done.has('giant') }; }""")
+    print(r)
+    assert r["woke"] in ("wake", "rise") and r["up"][0] == "walk" and r["up"][1] > 8 and r["knelt"] == "kneel" and r["shots"] < 60 * 60, r
+    assert r["ramp"] and abs(r["feet"] - 1.35) < 0.1 and r["rides"][0] != "kneel" and abs(r["rides"][1] - 0.3) < 0.1 and all(r["path"]) and abs(r["roof"] - 11) < 0.1, r
+    assert r["won"][:2] == [1, "1"] and r["friend"] == "friend" and r["ride"][0] and r["ride"][1] > 60 and r["over"] > 15 and not r["off"] and abs(r["top"]) < 0.3 and r["done"], r
+    assert not game.errors
+
+
+def test_walking_house_shakes_off_stamps_and_falls_asleep(game):
+    r = ev(game, "() => { " + GIANT + """ g.sim(360); g.giantDo('kneel', 1); g.sim(1); G.t = 99; const put = (x, y, z) => { g.PL.x = G.x + x; g.PL.z = G.z + z; g.PL.y = G.y + y; g.PL.vy = 0; g.PL.eye = g.PL.y + 1.6; };
+      g.sim(200); put(6, 0.3, 6.6); G.shakeT = 99; g.sim(20); g.giantDo('shake', 1.5); g.sim(80); const stood = g.giantFeet() !== null; g.sim(60); put(6, 0.3, 6.6); g.sim(5); g.giantDo('shake', 1.5); g.sim(120, ['KeyA']); const tossed = g.giantFeet() === null;
+      // over the parapet in front: down to the deck, never into the walls
+      G.shakeT = 99; put(3, 11, 4.6); g.sim(10); g.PL.yaw = Math.PI; g.jump(); g.sim(120, ['KeyW']); const inside = Math.abs(g.PL.x - G.x) < 12.9 && Math.abs(g.PL.z - G.z) < 5.4 && g.PL.y - G.y < 10.9;
+      let f = 0; g.tp(G.x, 0, G.z + 20, 0, 0); while (G.st !== 'sit' && f < 60 * 150) { g.sim(1); f++; } const me = G.me; g.sim(300); const st = G.st;
+      g.tp(10, 0, 40, 0, 0); g.sim(200); return { stood, tossed, inside, f, me, st, cols: G.vis, y: G.y }; }""")
+    print(r)
+    assert r["stood"] and r["tossed"] and not r["inside"] and r["me"] == 0 and r["st"] == "sleep" and r["y"] == 0, r
+    assert not game.errors

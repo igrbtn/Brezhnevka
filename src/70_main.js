@@ -169,6 +169,7 @@ function updateWhere(dt) {
   else if (LOC.inStair) { const k = clamp(Math.round((LOC.lp.y - F1) / FH) + 1, 1, secFloors()); txt = t('where.stair', { street: sec.street, house: sec.house, p: sec.p, at: LOC.lp.y < F1 - 0.3 ? t('where.entrance') : LOC.lp.y > floorY(secFloors() + 1) - 0.5 ? t('where.attic') : t('where.floor', { k }) }) + (inCabin(LOC.lp) ? t('where.lift') : ''); }
   else if (CST.cur && !MAD.mode) txt = t('castle.name');
   else if (SQ.cur) txt = t('square.name');
+  else if (GNT.g && (GNT.ride || giantHere(PL.x, PL.z, 25))) txt = t('giant.place');
   else if (LOC.onRoof) txt = t('where.roof', { street: sec.street, house: sec.house });
   else { const n = nearestSection(PL, 40); txt = n ? t('where.street', { street: n.street, house: n.house, p: n.p }) : (Math.abs(((PL.x % BLOCK) + BLOCK) % BLOCK - 0) < 8 || Math.abs(((PL.x % BLOCK) + BLOCK) % BLOCK - BLOCK) < 8 ? STREETS_X[((Math.floor((PL.x + BLOCK / 2) / BLOCK) % 10) + 10) % 10] : STREETS_Z[((Math.floor((PL.z + BLOCK / 2) / BLOCK) % 10) + 10) % 10]); }
   $('where').textContent = txt;
@@ -190,7 +191,7 @@ function step(dt) {
   for (const f of devices) f(dt, TT);
   updateElevator(dt, LOC.inSec ? LOC.lp : null);
   weirdUpdate(dt);
-  if (!DRIVE.car && !WEIRD.ride && !MAD.mode) updatePlayer(dt, indoor);
+  if (!DRIVE.car && !WEIRD.ride && !MAD.mode && !GNT.ride) updatePlayer(dt, indoor);
   if (updateBlocks(PL.x, PL.z) || frameN % 30 === 0) syncDynamic(); else if (pendingBlocks.length && (frameN % 3 === 0 || nearPending())) buildPending();
   lodTick(dt);
   netUpdate(dt);
@@ -209,7 +210,7 @@ function step(dt) {
   updateSky(TT, camera, dt);
   gfxTick();
   fwTick(dt);
-  castleTick(dt); drgTick(dt); squareTick(dt);
+  castleTick(dt); drgTick(dt); squareTick(dt); giantTick(dt);
   questTick(dt);
   loopSound('street', !indoor, { f: 260, type: 'lowpass', gain: 0.05 });
   hoverTargets.length = 0;
@@ -234,6 +235,7 @@ frame();
 
 // test hooks
 window.__game = {
+  GNT, isGiant, giantNear, giantHit, giantValve, giantRide, giantDo, giantFeet, giantHere, giantGoal, giantTop, giantItem, useHover,
   SQ, isSquare, squareNear, squareMem, squareBell, squareParty, squareGoal, queenStart, queenHit, queenDo,
   wpnMuzzle, wpnAlt, wpnAltUp, VM,
   jump, drgLand, weaponHit, THREE, CANNON, renderer, draw, segHit, floorY, HATCH, ATTIC, FW, fwBurst, CST, isCastle, castleNear, castleSolid, castleFling, castleGate, castleTreasure, DRG, drgStart, drgHurt, drgDo, swordGive, QST, questStart, questEvent, POST, PHYS, PART, emit, CARS, DRIVE, keys, roadW, roadS, enterCar, exitCar, throwSnowball, burst, scene, camera, PL, ACT, ELEV, LOC, APT_DOORS, rooms, blocks, spaces, setRoom, get worldCols() { return worldCols; }, tp, goHome, activate, placeApt, useHover, elevCall, LOD, buildBlock, disposeBlock, liteGeo, syncDynamic, WEIRD, weirdAt, warpFrom, MAD, explode, blackHole, TOR, tornado, MET, meteorShower, WPN, wpnSwitch, wpnPress, wpnRelease, rocketFire, MON, monSpawn, monClear, BIG, bigStart, bigEnd, KINDS, tankFire, spawnCar, PORT, portalGo, portAll, roadSpot, FLYS, MH, mhAdd, moonG, MV, mvAdd, mvEnter, mvExit, mvFire, mvHop, mvSpawnRobot, AL, alAdd, alUfo, alBossStart, alHit, alBoom, AB, abDamage, abCenter, RK, rkNear, rkBoard, QUAKE, quake, crackSpot, crackSpawn, isRuin, RUIN, ruinTilt, BOSS, bossStart, PARK, moonEnter, fallStart, dropSpawn, strikeStart, NET, netCreate, netJoin, netLeave, netEmo, netPingHere,

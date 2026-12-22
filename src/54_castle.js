@@ -6,7 +6,7 @@ try { for (const k of JSON.parse(localStorage.getItem(CST.key)) || []) if (typeo
 CST.wins = CST.won.size;
 // one always stands two blocks from home, the rest are found by travelling
 function isCastle(bx, bz) { return (bx === 2 && bz === -1) || (Math.max(Math.abs(bx), Math.abs(bz)) >= 3 && !isRuin(bx, bz) && hash2(bx * 19 + 11, bz * 23 + 3) % 10 === 0); }
-const noHomes = (bx, bz) => isRuin(bx, bz) || isCastle(bx, bz) || isSquare(bx, bz);
+const noHomes = (bx, bz) => isRuin(bx, bz) || isCastle(bx, bz) || isSquare(bx, bz) || isGiant(bx, bz);
 function castleNear(x, z) {
   const bx = Math.floor(x / BLOCK), bz = Math.floor(z / BLOCK); let best = null, bd = 1e9;
   for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) if (isCastle(bx + i, bz + j)) { const X = (bx + i) * BLOCK + 53, Z = (bz + j) * BLOCK + 53, d = Math.hypot(X - x, Z - z); if (d < bd) { bd = d; best = { x: X, y: 0, z: Z, d }; } }

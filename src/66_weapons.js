@@ -26,13 +26,13 @@ function wpnHud() {
     document.body.appendChild(el);
     WPN.shown = -1;
   }
-  const show = !DRIVE.car && !MV.cur && !LOC.inSec && MAD.mode !== 'fall' && !RK.fly;
+  const show = !DRIVE.car && !MV.cur && !GNT.ride && !LOC.inSec && MAD.mode !== 'fall' && !RK.fly;
   WPN.el.style.display = show ? 'flex' : 'none'; $('altBtn').style.display = isTouch && show ? 'block' : 'none';
   if (WPN.shown !== WPN.i) {
     WPN.shown = WPN.i;
     [...WPN.el.children].forEach((b, i) => { const on = i === WPN.i; b.style.borderColor = on ? '#ffd060' : 'rgba(200,220,255,.35)'; b.style.background = on ? 'rgba(120,80,10,.7)' : 'rgba(15,22,40,.55)'; b.style.transform = on ? 'scale(1.12)' : ''; });
   }
-  if (!DRIVE.car && !MV.cur && $('ballBtn').textContent !== wpnName()) $('ballBtn').textContent = wpnName();
+  if (!DRIVE.car && !MV.cur && !GNT.ride && $('ballBtn').textContent !== wpnName()) $('ballBtn').textContent = wpnName();
 }
 // what is in hand, drawn over everything in the lower right corner
 const VM = { g: null, parts: {}, kick: 0, bob: 0 };
@@ -79,7 +79,7 @@ function vmBuild() {
 }
 function vmTick(dt) {
   if (!VM.g) vmBuild();
-  const show = !DRIVE.car && !MV.cur && !LOC.inSec && MAD.mode !== 'fall' && !RK.fly && !paused;
+  const show = !DRIVE.car && !MV.cur && !GNT.ride && !LOC.inSec && MAD.mode !== 'fall' && !RK.fly && !paused;
   VM.g.visible = show;
   if (!show) return;
   const w = WPN.list[WPN.i];
@@ -103,7 +103,7 @@ function vmTick(dt) {
   VM.arc.rotation.set(d > 0 ? -0.5 : 0.5, 0.2, d > 0 ? 0.15 : -0.25); VM.arcM.opacity = u > 0.2 ? 0.28 * Math.max(0, 1 - (u - 0.2) / 0.6) : 0;
 }
 function wpnSwitch(d = 1) {
-  if (DRIVE.car || MV.cur) return;
+  if (DRIVE.car || MV.cur || GNT.ride) return;
   WPN.i = (WPN.i + d + WPN.list.length) % WPN.list.length;
   WPN.held = false;
   toast(t('wpn.switch', { w: wpnName() }), 1.2);
@@ -123,6 +123,7 @@ function wpnMuzzle(reach = 60) {
 }
 // the other shot: a big snowball that grows while held, a snow shotgun, three rockets, a ring of frost, a full turn of the sword
 function wpnAlt() {
+  if (GNT.ride) { giantStamp(); return; }
   if (MV.cur) { mvHop(); return; }
   if (DRIVE.car) { DRIVE.nitroHeld = true; return; }
   if (paused || LOC.inSec) { if (LOC.inSec) toast(t('physics.snezhki_tolko_na')); return; }
@@ -140,7 +141,7 @@ function wpnAlt() {
 }
 function wpnAltUp() {
   DRIVE.nitroHeld = false; const c = WPN.charge; if (!c) return; WPN.charge = 0;
-  if (DRIVE.car || MV.cur || LOC.inSec || paused) return;
+  if (DRIVE.car || MV.cur || GNT.ride || LOC.inSec || paused) return;
   throwSnowball(clamp(c / 1.1, 0, 1)); WPN.cd = 0.45; VM.kick = 0.2;
 }
 // side: radians off the aim, for the volley
@@ -151,6 +152,7 @@ function wpnRocket(side = 0) {
   for (let i = 0; i < 8; i++) emit(PART.add, M.p.x, M.p.y, M.p.z, d.x * 3 + R_(1.2), d.y * 3 + R_(1.2), d.z * 3 + R_(1.2), 0.2, 0.05, 1, 0.6, 0.2, 0, 2);
 }
 function wpnPress() {
+  if (GNT.ride) { giantStamp(); return; }
   if (MV.cur) { mvFire(); return; }
   if (DRIVE.car) { if (DRIVE.car.spec.kind === 'tank') tankFire(); return; }
   if (LOC.inSec) { toast(t('physics.snezhki_tolko_na')); return; }
@@ -228,7 +230,7 @@ function rocketBoom(R) {
 }
 // damage to everything that can be hurt around a point (monsters, the big bosses, the creature)
 function weaponHit(x, y, z, r, dmg) {
-  let n = monHit(x, y, z, r, dmg) + bigHit(x, y, z, r, dmg) + mvHit(x, y, z, r, dmg) + alHit(x, y, z, r, dmg) + queenHit(x, y, z, r, dmg);
+  let n = monHit(x, y, z, r, dmg) + bigHit(x, y, z, r, dmg) + mvHit(x, y, z, r, dmg) + alHit(x, y, z, r, dmg) + queenHit(x, y, z, r, dmg) + giantHit(x, y, z, r, dmg);
   if (BOSS.on && BOSS.at && Math.hypot(x - BOSS.at.x, z - BOSS.at.z) < 0.2 * BOSS_H + r) { bossHurt(Math.min(0.12, dmg * 0.025), x, y, z, 'boss.hit'); n++; }
   return n;
 }
@@ -242,7 +244,7 @@ function wpnTick(dt) {
     let seen = false; try { seen = !!localStorage.getItem('brezh.wpnHint2'); localStorage.setItem('brezh.wpnHint2', '1'); } catch (e) { /* ignore */ }
     if (!seen) toast(t(isTouch ? 'wpn.hint_touch' : 'wpn.hint'), 6);
   }
-  const w = WPN.list[WPN.i], on = WPN.held && !DRIVE.car && !MV.cur && !LOC.inSec && !paused;
+  const w = WPN.list[WPN.i], on = WPN.held && !DRIVE.car && !MV.cur && !GNT.ride && !LOC.inSec && !paused;
   swordTick(dt, on && w === 'sword');
   if (on && w === 'gun') { WPN.gunT -= dt; if (WPN.gunT <= 0) { WPN.gunT = 0.11; gunShot(); VM.kick = 0.05; } }
   // the frost ray: a cold line of sparks, freezes whatever it touches
@@ -274,7 +276,7 @@ function wpnTick(dt) {
       if (h) { const l = R.v.length() || 1; R.hitC = h.c; R.p.set(h.x - R.v.x / l * 0.25, Math.max(0.05, h.y - R.v.y / l * 0.25), h.z - R.v.z / l * 0.25); boom = true; }
       else if (R.p.y <= groundAt(R.p.x, R.p.z, R.p.y + 0.5) + 0.05) boom = true;
       else if (MAD.mode === 'moon' && mvRocketHit(R.p)) boom = true;
-      else if (monNear(R.p.x, R.p.y, R.p.z, 0.8) || bigNear(R.p.x, R.p.y, R.p.z, 0.8) || drgShield(R.p.x, R.p.y, R.p.z, 0.6) || queenNear(R.p.x, R.p.y, R.p.z, 0.7)) boom = true;
+      else if (monNear(R.p.x, R.p.y, R.p.z, 0.8) || bigNear(R.p.x, R.p.y, R.p.z, 0.8) || drgShield(R.p.x, R.p.y, R.p.z, 0.6) || queenNear(R.p.x, R.p.y, R.p.z, 0.7) || giantNearPoint(R.p.x, R.p.y, R.p.z, 0.7)) boom = true;
       else if (BOSS.on && BOSS.at && R.p.y < BOSS_H && Math.hypot(R.p.x - BOSS.at.x, R.p.z - BOSS.at.z) < 0.2 * BOSS_H * (1 - R.p.y / BOSS_H) + 1) boom = true;
     }
     R.from.copy(R.p);
