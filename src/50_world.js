@@ -165,6 +165,7 @@ function firGeo() {
 // a building: block-local centre (x,z), rotation, number of sections; local +z is the entrance side
 function blockPlan(bx, bz) {
   const h = hash2(bx, bz), t = (bx === 0 && bz === 0) ? 0 : h % 4;
+  if (isCastle(bx, bz)) return { t: 5, h, castle: true, bld: [], yard: 'none', yc: [53, 53] };
   // two sunk houses leaning up to a stunt deck (52_ruins.js)
   if (isRuin(bx, bz)) return { t: 4, h, ruin: true, bld: [[26, 36, -Math.PI / 2, 3, 'ruin'], [74, 36, -Math.PI / 2, 3, 'ruin'], [50, 72, Math.PI, 4, 'deck']], yard: 'play', yc: [50, 40] };
   const P = [
@@ -197,10 +198,10 @@ function buildBlock(bx, bz) {
     if (!rw) funStrip(B, G, 'z');
     if (!rs) funStrip(B, G, 'x');
     plan.bld.forEach(([x, z, ry, n, kind], j) => kind ? buildRuin(B, G, x, z, ry, n, j, kind) : buildBuilding(B, G, x, z, ry, n, j, plan));
-    buildYard(B, G, plan);
+    if (plan.castle) buildCastle(B, G); else buildYard(B, G, plan);
     // a few parked cars along the walkways
     const used = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < (plan.castle ? 0 : 5); i++) {
       const b = plan.bld[i % plan.bld.length], ry = b[2], L = b[3] * SEC_L;
       if (b[4]) continue;
       const lx = rr(-L / 2 + 3, L / 2 - 3), lz = 11.5;
@@ -506,6 +507,7 @@ function snowman(B, x, z) {
   prop(B, 'snow', x, 2.28, z, { r: 0.3, deco: 'face' });
 }
 function disposeBlock(B) {
+  castleDrop(B);
   scene.remove(B.g);
   if (B.twin) { scene.remove(B.twin); B.twin.geometry.dispose(); }
   B.g.traverse(o => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); });
@@ -624,14 +626,15 @@ function buildSky() {
   const N = isTouch ? 2500 : 6000, pos = new Float32Array(N * 3), rnd3 = new Float32Array(N);
   for (let i = 0; i < N; i++) { pos[i * 3] = Math.random() * 50; pos[i * 3 + 1] = Math.random() * 30; pos[i * 3 + 2] = Math.random() * 50; rnd3[i] = Math.random(); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('r', new THREE.BufferAttribute(rnd3, 1));
-  SKY.snowU = { uT: { value: 0 }, uCam: { value: new THREE.Vector3() }, uInv: { value: new THREE.Matrix4() }, uSec: { value: 0 }, uScale: { value: innerHeight / 2 }, uFall: { value: 0 } };
+  SKY.snowU = { uT: { value: 0 }, uCam: { value: new THREE.Vector3() }, uInv: { value: new THREE.Matrix4() }, uSec: { value: 0 }, uScale: { value: innerHeight / 2 }, uFall: { value: 0 }, uKeep: { value: new THREE.Vector4() }, uKeepH: { value: -1 } };
   const sm = new THREE.ShaderMaterial({
     uniforms: SKY.snowU, transparent: true, depthWrite: false,
-    vertexShader: `attribute float r; uniform float uT; uniform float uFall; uniform vec3 uCam; uniform mat4 uInv; uniform float uSec; uniform float uScale; varying float vA;
+    vertexShader: `attribute float r; uniform float uT; uniform float uFall; uniform vec3 uCam; uniform mat4 uInv; uniform float uSec; uniform float uScale; uniform vec4 uKeep; uniform float uKeepH; varying float vA;
       void main(){ vec3 B = vec3(50.0, 30.0, 50.0);
         vec3 p = position + vec3(sin(uT*0.4 + r*20.0)*1.2 + uT*0.35, -uFall*(0.7 + r*0.6), cos(uT*0.3 + r*13.0)*1.0);
         p = mod(p - uCam + B*0.5, B) + uCam - B*0.5;
         vA = 1.0;
+        if (p.y < uKeepH && p.x > uKeep.x && p.x < uKeep.y && p.z > uKeep.z && p.z < uKeep.w) vA = 0.0;
         if (uSec > 0.5) { vec3 l = (uInv * vec4(p, 1.0)).xyz; if (abs(l.x) < 9.6 && abs(l.z) < 5.6 && l.y < ${BLD_H.toFixed(1)}) vA = 0.0; }
         if (p.y < 0.0) vA = 0.0;
         vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;

@@ -21,6 +21,7 @@ function explode(x, y, z, k = 1) {
   // the blast: props fly, cars jump, the player is thrown
   PART.fl = 0.02;
   const R = 9 * k, y1 = y + 1;
+  castleBlast(x, y, z, k);
   for (const P of PHYS.props.values()) {
     const b = P.b; if (b.type !== CANNON.Body.DYNAMIC) continue;
     const dx = b.position.x - x, dz = b.position.z - z, d = Math.hypot(dx, b.position.y - y, dz);

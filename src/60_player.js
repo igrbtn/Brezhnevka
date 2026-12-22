@@ -61,6 +61,12 @@ function joyMove(e) {
 $('useBtn').addEventListener('pointerdown', (e) => { audio(); e.preventDefault(); useHover(); });
 $('jumpBtn').addEventListener('pointerdown', (e) => { audio(); e.preventDefault(); DRIVE.brakeHeld = true; jump(); });
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('jumpBtn').addEventListener(ev, () => { DRIVE.brakeHeld = false; });
+// the same two for the mouse in the flying car; the captured mouse clicks nothing, there the keys written on them work
+const flyHold = (id, set) => {
+  $(id).addEventListener('pointerdown', (e) => { audio(); e.preventDefault(); set(true); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $(id).addEventListener(ev, () => set(false));
+};
+flyHold('flyUp', (v) => { DRIVE.brakeHeld = v; }); flyHold('flyDown', (v) => { keys.KeyS = v; });
 $('ballBtn').addEventListener('pointerdown', (e) => { audio(); e.preventDefault(); if (DRIVE.car && DRIVE.car.spec.kind !== 'tank') DRIVE.nitroHeld = true; else wpnPress(); });
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('ballBtn').addEventListener(ev, () => { DRIVE.nitroHeld = false; wpnRelease(); });
 $('wpnBtn').addEventListener('pointerdown', (e) => { audio(); e.preventDefault(); wpnSwitch(1); });

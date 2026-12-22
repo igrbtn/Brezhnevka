@@ -4,7 +4,8 @@ const MON = { list: [], t: 6, kills: +(localStorage.getItem('brezh.kills') || 0)
 const MON_T = {
   snowman: { hp: 3, sp: 2.4, r: 0.9, cy: 1.4 },
   shadow: { hp: 2, sp: 6.5, r: 0.8, cy: 0 },
-  blob: { hp: 4, sp: 3, r: 1.1, cy: 0.8 }
+  blob: { hp: 4, sp: 3, r: 1.1, cy: 0.8 },
+  knight: { hp: 4, sp: 2.7, r: 0.75, cy: 1.2 }
 };
 function monRes() {
   if (MON.res) return MON.res;
@@ -34,20 +35,30 @@ function monBuild(kind) {
     parts.body = ball(R.shade, 0.6, 0, 0, 0); parts.body.scale.set(0.55, 0.75, 0.6);
     for (const s of [-1, 1]) ball(R.eye, 0.09, s * 0.16, 0.18, 0.42);
     parts.wings = [-1, 1].map(s => { const pv = new THREE.Group(); pv.position.set(s * 0.3, 0.1, 0); const w = new THREE.Mesh(R.wing, R.shade); w.position.x = s * 0.8; pv.add(w); g.add(pv); return pv; });
+  } else if (kind === 'knight') {
+    const A = R.armour || (R.armour = std({ color: 0x9fb4cc, metalness: 0.75, roughness: 0.3, emissive: 0x0a1622 })), C = R.cape || (R.cape = std({ color: 0x8a1622, roughness: 1, side: THREE.DoubleSide }));
+    bendMat(A); bendMat(C);
+    const add = (geo, m, x, y, z, p = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; };
+    parts.legs = [-1, 1].map(s => { const l = new THREE.Group(); l.position.set(s * 0.2, 0.9, 0); add(new THREE.CylinderGeometry(0.15, 0.12, 0.85, 10), A, 0, -0.42, 0, l); add(R.box, A, 0, -0.84, 0.07, l).scale.set(0.22, 0.12, 0.38); g.add(l); return l; });
+    add(new THREE.CylinderGeometry(0.42, 0.3, 0.85, 14), A, 0, 1.35, 0); for (const s of [-1, 1]) ball(A, 0.21, s * 0.46, 1.7, 0);
+    add(new THREE.CylinderGeometry(0.22, 0.25, 0.42, 14), A, 0, 2.02, 0); ball(A, 0.22, 0, 2.22, 0); add(R.box, R.eye, 0, 2.06, 0.225).scale.set(0.3, 0.05, 0.03); add(new THREE.ConeGeometry(0.07, 0.5, 8), C, 0, 2.6, -0.05).rotation.x = -0.4;
+    add(new THREE.PlaneGeometry(0.8, 1.3), C, 0, 1.2, -0.38).rotation.x = 0.12;
+    const arm = parts.sword = new THREE.Group(); arm.position.set(0.52, 1.65, 0); g.add(arm); add(new THREE.CylinderGeometry(0.1, 0.09, 0.7, 8), A, 0, -0.32, 0.05, arm); add(R.box, R.ice, 0, -0.1, 0.75, arm).scale.set(0.05, 0.12, 1.4); add(R.box, A, 0, -0.55, 0.2, arm).scale.set(0.34, 0.07, 0.07);
+    const sh = add(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 18).rotateX(Math.PI / 2), C, -0.55, 1.3, 0.32); sh.rotation.y = -0.3; ball(A, 0.12, -0.56, 1.3, 0.38);
   } else {
     parts.body = ball(R.blob, 1.05, 0, 0.8, 0);
     for (const s of [-1, 1]) { ball(R.snow, 0.22, s * 0.35, 1.25, 0.82); ball(R.eye, 0.1, s * 0.35, 1.27, 1.0); }
     const mouth = ball(R.coal, 0.3, 0, 0.72, 0.9); mouth.scale.set(0.45, 0.14, 0.12);
   }
   const ice = new THREE.Mesh(R.box, R.ice); ice.visible = false; g.add(ice);
-  ice.scale.set(kind === 'blob' ? 2.4 : 1.9, kind === 'snowman' ? 3.4 : 2, kind === 'blob' ? 2.4 : 1.9); ice.position.y = kind === 'snowman' ? 1.7 : kind === 'blob' ? 0.9 : 0;
+  ice.scale.set(kind === 'blob' ? 2.4 : 1.9, kind === 'snowman' ? 3.4 : 2, kind === 'blob' ? 2.4 : 1.9); ice.position.y = kind === 'snowman' ? 1.7 : kind === 'knight' ? 1.2 : kind === 'blob' ? 0.9 : 0;
   parts.ice = ice;
   scene.add(g);
   return { g, parts };
 }
-function monSpawn(kind, x, z) {
+function monSpawn(kind, x, z, fy = 2) {
   const T = MON_T[kind], V = monBuild(kind);
-  const M = { kind, T, g: V.g, parts: V.parts, x, z, y: kind === 'shadow' ? 6 : groundAt(x, z, 2), vy: 0, hp: T.hp, atkT: 1.5, frozen: 0, hurtT: 0, hopT: 1 + Math.random(), t: Math.random() * 6 };
+  const M = { kind, T, g: V.g, parts: V.parts, x, z, y: kind === 'shadow' ? 6 : groundAt(x, z, fy), vy: 0, hp: T.hp, atkT: 1.5, frozen: 0, hurtT: 0, hopT: 1 + Math.random(), t: Math.random() * 6 };
   V.g.position.set(x, M.y, z);
   MON.list.push(M);
   if (!MON.said) { MON.said = true; toast(t('mon.first'), 4); }
@@ -146,6 +157,7 @@ function monTick(dt, fight) {
     const hs = M.hurtT > 0 ? 1.15 : 1;
     if (k === 'snowman') { M.g.rotation.z = froze ? 0 : Math.sin(M.t * 5) * 0.08; for (const a of M.parts.arms) a.rotation.x = froze ? 0 : Math.sin(M.t * 5) * 0.6; M.g.scale.setScalar(hs); }
     else if (k === 'shadow') { const f = froze ? 0.2 : Math.sin(M.t * 14) * 0.7; M.parts.wings[0].rotation.z = f; M.parts.wings[1].rotation.z = -f; M.g.scale.setScalar(hs); }
+    else if (k === 'knight') { const w = froze || d < M.T.r + 0.9 ? 0 : Math.sin(M.t * 7) * 0.55; M.parts.legs[0].rotation.x = w; M.parts.legs[1].rotation.x = -w; M.parts.sword.rotation.x = M.atkT > 1.3 ? 1.1 : froze ? 0 : -0.5 + Math.sin(M.t * 3) * 0.15; M.g.scale.setScalar(hs); }
     else { const sq = 1 + Math.min(0.3, Math.abs(M.vy) * 0.04); M.g.scale.set(hs / Math.sqrt(sq), hs * sq, hs / Math.sqrt(sq)); }
   }
 }

@@ -19,7 +19,7 @@ function mhRes() {
 function mhHouse() {
   for (let k = 0; k < 40; k++) {
     const bx = (Math.random() * 40 | 0) - 20, bz = (Math.random() * 40 | 0) - 20;
-    if (isRuin(bx, bz)) continue;
+    if (noHomes(bx, bz)) continue;
     const plan = blockPlan(bx, bz), j = Math.random() * plan.bld.length | 0, b = plan.bld[j];
     if (!b || b[4]) continue;
     const L = b[3] * SEC_L, BH = F1 + FH * floorsOf({ bx, bz }, j) + 0.6;

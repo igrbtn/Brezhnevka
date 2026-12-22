@@ -36,6 +36,7 @@ function liteGeo(bx, bz, houses, onlyJ) {
     for (const s of [-1, 1]) put(rest, quadsGeo([[-hz, hz, 0, BH]], (u, v) => [s * hx, v, s * u], [s, 0, 0]));
     put(rest, quadsGeo([[-hx, hx, -hz, hz]], (u, v) => [u, BH, v], [0, 1, 0]));
   });
+  if (!fac.length) for (const a of [fac, rest]) a.push(quadsGeo([[0, 0.01, 0, 0.01]], (u, v) => [50 + u, -9, 50 + v], [0, 1, 0]));   // a fortress block: an empty field from afar
   if (houses === true) { const g = mergeGeometries([mergeGeometries(fac), mergeGeometries(rest)], true); for (const a of [...fac, ...rest]) a.dispose(); return g; }
   road.push(quadsGeo([[-ROAD / 2, ROAD / 2, -ROAD / 2, ROAD / 2]], (u, v) => [u, 0.012, v], [0, 1, 0]));
   if (roadW(bx, bz)) road.push(quadsGeo([[-ROAD / 2, ROAD / 2, ROAD / 2, BLOCK - ROAD / 2]], (u, v) => [u, 0.012, v], [0, 1, 0]));

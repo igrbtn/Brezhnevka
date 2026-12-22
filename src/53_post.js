@@ -86,7 +86,7 @@ function lightPoolInit() {
   for (let i = 0; i < LP.n; i++) { const l = new THREE.PointLight(0xffffff, 0, 5, 2); scene.add(l); LP.pool.push(l); }
 }
 function lightPoolTick() {
-  const ind = LOC.inSec, st = ind ? LP.n : 2;
+  const ind = LOC.inSec, st = ind ? LP.n : Q > 0 ? 5 : 2;
   // two fixed counts, indoors and out: a change of the number of lights rebuilds every shader
   if (LP.st !== st) { LP.st = st; LP.pool.forEach((l, i) => { l.visible = i < st; }); SKY.spots.forEach((s, i) => { s.visible = !ind || i === 0; }); }
   for (const V of LP.v) {

@@ -24,6 +24,7 @@ const QUESTS = [
   { id: 'race', stars: 2, n: 1, race: () => ({ x: 0, z: 0, time: 80 }) },
   { id: 'fly', stars: 1, n: 1, now: () => DRIVE.car && DRIVE.car.b.position.y > 80, at: () => (DRIVE.car ? null : nearCar('fly') || { x: 50, y: 0, z: 45 }) },
   { id: 'portal', stars: 1, n: 1, cnt: () => QST.ev.portal || 0, at: () => (WEIRD.w > 0.05 ? null : { x: 0, y: 2, z: 70 }) },
+  { id: 'castle', stars: 3, n: 1, cnt: () => CST.wins + (QST.ev.castleAgain || 0), at: () => { const C = CST.cur; if (C) return null; const c = castleNear(PL.x, PL.z); return c; } },
   { id: 'art', stars: 1, n: 1, cnt: () => WEIRD.art.size },
   { id: 'monster', stars: 2, n: 5, cnt: () => MON.kills },
   { id: 'moon', stars: 1, n: 1, now: () => MAD.mode === 'moon' },
@@ -38,7 +39,7 @@ const REPEAT = [
 function randSec(not) {
   const bx = Math.floor(PL.x / BLOCK), bz = Math.floor(PL.z / BLOCK);
   for (let q = 0; q < 40; q++) {
-    const x = bx + (Math.random() * 3 | 0) - 1, z = bz + (Math.random() * 3 | 0) - 1; if (isRuin(x, z)) continue;
+    const x = bx + (Math.random() * 3 | 0) - 1, z = bz + (Math.random() * 3 | 0) - 1; if (noHomes(x, z)) continue;
     const plan = blockPlan(x, z), j = Math.random() * plan.bld.length | 0; let i = Math.random() * plan.bld[j][3] | 0;
     for (let m = 0; m < j; m++) i += plan.bld[m][3];
     const key = x + ',' + z; if (not && not.key === key && not.i === i) continue;

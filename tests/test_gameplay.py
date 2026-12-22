@@ -26,19 +26,43 @@ def browser():
     if not os.environ.get("BREZH_NOBUILD"):  # set when several pytest processes share one build
         subprocess.run(["python3", str(ROOT / "build.py")], check=True, capture_output=True)
     with pw.sync_playwright() as p:
-        b = None
-        # the bundled Chromium with software GL, else the installed Chrome with whatever GPU there is
-        for opts in ({"args": ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]},
-                     {"channel": "chrome", "args": ["--enable-gpu", "--ignore-gpu-blocklist"]}):
+        pool = Browsers(p)
+        yield pool
+        pool.close()
+
+
+class Browsers:
+    """The bundled Chromium with software GL, else the installed Chrome with whatever GPU there is.
+
+    A system Chrome that has gone through some twenty WebGL pages may hang on close, so it is replaced every few pages.
+    """
+
+    KINDS = ({"args": ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]},
+             {"channel": "chrome", "args": ["--enable-gpu", "--ignore-gpu-blocklist"]})
+
+    def __init__(self, p):
+        self.p, self.b, self.n = p, None, 0
+
+    def new_page(self, **kw):
+        if self.n % 6 == 0:
+            self.close()
+            self.b = self.launch()
+        self.n += 1
+        return self.b.new_page(**kw)
+
+    def launch(self):
+        why = None
+        for opts in self.KINDS:
             try:
-                b = p.chromium.launch(**opts)
-                break
+                return self.p.chromium.launch(**opts)
             except Exception as e:  # no such browser on this machine
                 why = e
-        if b is None:
-            pytest.skip(f"no browser: {why}")
-        yield b
-        b.close()
+        pytest.skip(f"no browser: {why}")
+
+    def close(self):
+        if self.b:
+            self.b.close()
+            self.b = None
 
 
 @pytest.fixture
@@ -167,6 +191,22 @@ def test_flying_car_takes_off_flies_and_lands(game):
     assert not game.errors
 
 
+def test_flying_car_has_a_takeoff_button_for_the_mouse(game):
+    ev(game, """() => { const g = __game; g.tp(10, 0, 40, 0, 0); g.sim(30);
+      const C = [...g.CARS.values()].find(c => c.spec.kind === 'fly'); g.tp(C.b.position.x + 2, 0, C.b.position.z, 0, 0); g.sim(5); g.enterCar(C); g.sim(20); window.__C = C; }""")
+    assert game.is_visible("#flyUp") and game.is_visible("#flyDown")
+    box = game.locator("#flyUp").bounding_box()
+    game.mouse.move(box["x"] + 20, box["y"] + 15)
+    game.mouse.down()
+    up = ev(game, "() => { __game.sim(150); return __C.b.position.y; }")
+    game.mouse.up()
+    held = ev(game, "() => { const y = __C.b.position.y; __game.sim(200); return __C.b.position.y < y; }")
+    assert up > 12 and held
+    ev(game, "() => __game.exitCar()")
+    assert not game.is_visible("#flyUp")
+    assert not game.errors
+
+
 def test_portal_there_and_back(game):
     # the home portal (0, 70) throws you far out into the strange zone; the orange one there brings you back
     far = ev(game, """() => { const g = __game; g.tp(0, 0, 64, Math.PI, 0); g.sim(10);
@@ -212,7 +252,7 @@ def test_moon_lunokhod_drives_and_tank_kills_robot(game):
 
 
 def test_moon_aliens_and_mothership(game):
-    r = ev(game, """() => { const g = __game; g.tp(10, 0, 40, 0, 0); g.sim(20); g.moonEnter(10, 40); g.MV.t = 1e9; g.AL.t = 1e9; g.AL.bossT = 1e9; g.MH.t = 1e9; g.sim(30);
+    r = ev(game, """() => { const g = __game; g.tp(10, 0, 40, 0, 0); g.sim(20); g.moonEnter(10, 40); g.MV.t = 1e9; g.AL.t = 1e9; g.AL.bossT = 1e9; g.MH.t = 1e9; g.MAD.moon.beam.position.x = 1e4; g.sim(30);
       for (const F of g.MH.falls) F.t = 1e9; const U = g.alUfo(); let f = 0; while (U.st !== 'out' && f < 1200) { g.sim(10); f += 10; }
       const seen = new Set(); for (let i = 0; i < 60 && seen.size < 3; i++) { g.sim(10); for (const a of g.AL.list) if (a.ground) seen.add(a); }
       const landed = seen.size, A = g.AL.list[0];
@@ -225,7 +265,7 @@ def test_moon_aliens_and_mothership(game):
       // fireworks at the core bring it down; the crash takes the aliens with it
       for (let i = 0; i < 100 && !g.PL.ground; i++) g.sim(10);
       g.alAdd(g.PL.x + 8, g.PL.z, undefined); B.hp = 12;
-      for (let i = 0; i < 10 && !B.dying; i++) { B.frozen = 99; const o = g.camera.position, d = new g.THREE.Vector3(B.x - o.x, 3000 + B.y - 3.8 - o.y, B.z - o.z), L = d.length(); d.y += 1.25 * (L / 42) ** 2; d.normalize(); g.rocketFire(o.clone().addScaledVector(d, 1), d, 42, 1); g.sim(90); }
+      for (let i = 0; i < 10 && !B.dying; i++) { B.frozen = 99; g.rocketFire(new g.THREE.Vector3(B.x, 3000 + B.y - 12, B.z), new g.THREE.Vector3(0, 1, 0), 42, 1); g.sim(90); }
       const dying = B.dying; let k = 0; while (g.AL.boss && k < 3000) { g.sim(20); k += 20; }
       return [f, landed, shot, w, lift, !B.atk, dying, !g.AL.boss, g.AL.wins, g.AL.list.filter(a => !a.dead).length, g.MAD.mode]; }""")
     f, landed, shot, w, lift, spat, dying, gone, wins, alive, mode = r
@@ -360,3 +400,43 @@ def test_race_through_all_rings(game):
       return { seen, done: g.QST.done.has('race') }; }""")
     assert r["done"], r["seen"]
     assert not game.errors
+
+
+CASTLE = """const g = __game; g.tp(253, 0, -125, 0, 0); g.sim(5); const C = g.blocks.get('2,-1').castle;
+  const go = (lx, lz, n = 900) => { for (let i = 0; i < n; i++) { const [X, Z] = C.toL(lx, lz), dx = X - g.PL.x, dz = Z - g.PL.z; if (Math.hypot(dx, dz) < 0.2) break; g.PL.yaw = Math.atan2(-dx, -dz); g.sim(1, ['KeyW']); }
+    const [a, b] = C.inv(g.PL.x, g.PL.z); return Math.hypot(a - lx, b - lz) < 0.8 ? g.PL.y : -1; };
+  const at = (x, y, z) => { const [X, Z] = C.toL(x, z); g.tp(X, y, Z, 0, 0); g.sim(5); };
+  const calm = () => g.MON.list.forEach(m => { m.atkT = 1e9; m.T = { ...m.T, sp: 0 }; });"""
+
+
+def test_castle_rises_and_its_gate_holds(game):
+    r = ev(game, "() => { " + CASTLE + """ const low = [C.up, C.g.position.y]; g.sim(560); at(0, 0, 45);
+      const shut = go(0, 20, 500); g.castleGate(C, true); g.sim(200); at(0, 0, 45); const open = go(0, 20, 900);
+      return { low, up: C.up, y: C.g.position.y, shut, open, guards: g.MON.list.filter(m => m.kind === 'knight').length }; }""")
+    assert r["low"][0] is False and r["low"][1] < -30
+    assert r["up"] and r["y"] == 0
+    assert r["shut"] == -1 and r["open"] == 0 and r["guards"] == 4
+    assert not game.errors
+
+
+def test_castle_can_be_walked_from_the_maze_to_the_spire(game):
+    r = ev(game, "() => { " + CASTLE + """ g.castleSolid(C); const { at: cell, far, open, nx } = C.maze, E = (a, b) => a < b ? a + '_' + b : b + '_' + a;
+      const prev = { 0: -1 }, q = [0]; while (q.length) { const c = q.shift(); for (const k of [c - 1, c + 1, c - nx, c + nx]) if (!(k in prev) && open.has(E(c, k))) { prev[k] = c; q.push(k); } }
+      const path = []; for (let c = far; c >= 0; c = prev[c]) path.unshift(c); at(6, 0, -0.2); calm(); for (const c of path) go(...cell(c), 300);
+      const maze = C.mem.got.includes(0);
+      at(-32.5, 8.05, 0); const ring = [[-32.5, -32.5], [32.5, -32.5], [32.5, 32.5], [12, 32.5], [9.5, 29.8], [-9.5, 29.8], [-12, 32.5], [-32.5, 32.5]].map(p => go(...p, 1500));
+      at(0, 0, -5); C.door.it.act(); g.sim(90); go(0, -12); calm(); const hall = go(-7.5, -10.4); go(-9.6, -10.4); go(-9.6, -23.7); const two = go(-7, -23.4);
+      at(1.6, 7, -17.2); C.secret.it.act(); g.sim(150); go(5, -17.2); go(7, -19.2); const secret = C.mem.got.includes(1);
+      at(2.55, 7, -10.4); const roof = go(-8, -10.4); at(-4.2, 12, -15.7); go(4.05, -15.7); go(4.05, -23.9); go(-4.05, -23.9); const top = go(-4.05, -15.7); go(-1, -16); go(0, -18.9);
+      at(0, 0.6, -20); g.sim(240); g.castleTreasure(C); g.sim(30);
+      return { maze, ring, hall, two, secret, roof, top, got: C.mem.got.length, won: C.mem.won, saved: localStorage.getItem('brezh.castle.v1') }; }""")
+    assert r["maze"] and r["secret"] and r["got"] == 3
+    assert all(7.9 < y < 8.1 for y in r["ring"]), r["ring"]
+    assert (r["hall"], r["two"], r["roof"], r["top"]) == (0.6, 7, 12, 22)
+    assert r["won"] and "2,-1" in r["saved"]
+    assert not game.errors
+
+
+def test_catapult_lands_on_the_keep(game):
+    r = ev(game, "() => { " + CASTLE + """ g.castleSolid(C); at(-14, 0, 18); C.cat.t = 9; g.castleFling(C); g.sim(260); return [g.PL.y, g.PL.ground]; }""")
+    assert r == [12, True]

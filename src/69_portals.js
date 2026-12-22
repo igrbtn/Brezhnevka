@@ -35,7 +35,7 @@ function portMesh(kind, parent, x, z, ry) {
 function portalBlock(B, G) {
   B.portals = [];
   const bx = B.bx, bz = B.bz, home = bx === 0 && bz === 0, w = weirdAt((bx + 0.5) * BLOCK, (bz + 0.5) * BLOCK);
-  if (!home && (w < 0.12 || isRuin(bx, bz) || hash2(bx * 23 + 1, bz * 29 + 3) % 4 !== 0)) return;
+  if (!home && (w < 0.12 || noHomes(bx, bz) || hash2(bx * 23 + 1, bz * 29 + 3) % 4 !== 0)) return;
   let lx, lz, nx, nz;
   if (roadW(bx, bz)) { lx = 0; lz = home ? 70 : 50; nx = 0; nz = 1; } else if (roadS(bx, bz)) { lx = 50; lz = 0; nx = 1; nz = 0; } else return;
   let kind = home ? 'far' : ['far', 'home', 'sky', 'moon', 'far'][hash2(bx * 5 + 9, bz * 3 + 1) % 5];
@@ -49,7 +49,7 @@ function roadSpot(x, z) {
   const bx = Math.floor(x / BLOCK), bz = Math.floor(z / BLOCK);
   for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [1, 1], [-1, 0], [0, -1]]) {
     const X = bx + dx, Z = bz + dz;
-    if (isRuin(X, Z)) continue;
+    if (noHomes(X, Z)) continue;
     if (roadW(X, Z)) return { x: X * BLOCK, z: Z * BLOCK + 30, nx: 0, nz: 1 };
     if (roadS(X, Z)) return { x: X * BLOCK + 30, z: Z * BLOCK, nx: 1, nz: 0 };
   }

@@ -174,6 +174,7 @@ function enterCar(C) {
   DRIVE.spot.intensity = 900;
   PL.yaw = 0; PL.pitch = -0.12;
   DRIVE.camPos.copy(camera.position);
+  document.body.classList.toggle('fly', C.spec.kind === 'fly');
   $('speed').style.display = 'block'; $('jumpBtn').textContent = t(C.spec.kind === 'fly' ? 'cars.up' : 'cars.tormoz'); $('useBtn').textContent = t('cars.vyyti'); $('ballBtn').textContent = t(C.spec.kind === 'tank' ? 'cars.fire' : 'cars.nitro');
   sfx('door'); setTimeout(() => sfx('thud'), 350);
   noiseBurst(0.8, 120, 1, 0.3, 'lowpass', 60);
@@ -199,6 +200,7 @@ function exitCar() {
   const f = q.vmult(V3(1, 0, 0));
   tp(spot[0], spot[2], spot[1], Math.atan2(-f.x, -f.z), 0);
   camera.fov = 70; camera.updateProjectionMatrix();
+  document.body.classList.remove('fly', 'grounded'); DRIVE.brakeHeld = keys.KeyS = false;
   $('speed').style.display = 'none'; $('jumpBtn').textContent = t('ui.jump'); $('useBtn').textContent = t('ui.use'); $('ballBtn').textContent = t('ui.ball'); DRIVE.nitroHeld = false;
   loopSound('engine', false); loopSound('skid', false);
   sfx('door'); setTimeout(() => sfx('thud'), 300);
@@ -425,5 +427,9 @@ function updateCars(dt) {
   const L = AU.loops.engine;
   if (L && AU.ctx) { const gear = Math.abs(kmh) % 32; L.src.frequency.setTargetAtTime(38 + gear * 2.6 + Math.abs(DRIVE.thr) * 18 + Math.abs(kmh) * 0.35, AU.ctx.currentTime, 0.06); }
   loopSound('skid', slip > 0.35 && Math.abs(kmh) > 6, { f: 1300, q: 1.6, gain: 0.06 });
+  if (C.spec.kind === 'fly') {
+    document.body.classList.toggle('grounded', !DRIVE.flying);
+    $('flyUp').classList.toggle('on', !!(keys.Space || DRIVE.brakeHeld)); $('flyDown').classList.toggle('on', !!keys.KeyS);
+  }
   $('speed').innerHTML = Math.round(Math.abs(kmh)) + '<small>' + t('cars.kmh') + '</small><div class="nbar"><i style="width:' + Math.round(DRIVE.nitro * 100) + '%"></i></div>' + (DRIVE.flying ? '<div class="smash">' + t('cars.alt', { n: Math.round(b.position.y - groundAt(b.position.x, b.position.z, b.position.y)) }) + '</div>' : '') + (DRIVE.smash ? '<div class="smash">' + t('cars.smashed', { n: DRIVE.smash }) + '</div>' : '');
 }
