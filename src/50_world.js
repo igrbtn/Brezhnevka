@@ -165,7 +165,7 @@ function firGeo() {
 // a building: block-local centre (x,z), rotation, number of sections; local +z is the entrance side
 function blockPlan(bx, bz) {
   const h = hash2(bx, bz), t = (bx === 0 && bz === 0) ? 0 : h % 4;
-  if (isLuna(bx, bz)) return { t: 8, h, park: true, open: true, bld: [], yard: 'none', yc: [53, 53] };
+  if (isLuna(bx, bz) || isDino(bx, bz)) return { t: 8, h, park: true, open: true, bld: [], yard: 'none', yc: [53, 53] };
   if (isGiant(bx, bz)) return { t: 7, h, lot: true, open: true, bld: [], yard: 'none', yc: [53, 53] };
   if (isSquare(bx, bz)) return { t: 6, h, square: true, open: true, bld: [], yard: 'none', yc: [53, 53] };
   if (isCastle(bx, bz)) return { t: 5, h, castle: true, open: true, bld: [], yard: 'none', yc: [53, 53] };
@@ -186,7 +186,7 @@ function buildBlock(bx, bz) {
   const key = bx + ',' + bz, plan = blockPlan(bx, bz);
   const G = group(bx * BLOCK, 0, bz * BLOCK, 0, scene); G.name = 'block' + key;
   const B = { key, bx, bz, g: G, cols: [], surfs: [], sections: [], lamps: [], lampL: [], anims: [], porch: [], props: [], cars: [] };
-  BUILD = B;
+  BUILD = B; B.park = !!plan.park;
   withSeed(plan.h, () => {
     // roads on the west and south edges; some segments are missing, which turns crossings into T-junctions
     const rw = roadW(bx, bz), rs = roadS(bx, bz);

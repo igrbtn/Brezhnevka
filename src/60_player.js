@@ -84,7 +84,7 @@ for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('altBtn').add
 $('wpnBtn').addEventListener('pointerdown', (e) => { audio(); e.preventDefault(); wpnSwitch(1); });
 function togglePause() { if (performance.now() - unlockT < 300) return; showMenu(!paused); }
 $('bPause').addEventListener('click', () => showMenu(true));
-function jump() { if (GNT.ride) { giantStamp(); return; } if (pirBusy() || parkBusy()) return; if (MV.cur) { mvHop(); return; } if (PL.ground && !paused && !DRIVE.car) { PL.vy = 3.6; PL.ground = false; sfx('jump'); } }
+function jump() { if (GNT.ride) { giantStamp(); return; } if (DIN.ride) { dinRam(); return; } if (pirBusy() || parkBusy()) return; if (MV.cur) { mvHop(); return; } if (PL.ground && !paused && !DRIVE.car) { PL.vy = 3.6; PL.ground = false; sfx('jump'); } }
 
 function tp(x, y, z, yaw, pitch = 0) { PL.x = x; PL.y = y; PL.z = z; PL.vy = PL.vx = PL.vz = 0; PL.eye = y + EYE; if (yaw !== undefined) PL.yaw = yaw; PL.pitch = pitch; }
 function updatePlayer(dt, indoor) {
@@ -114,9 +114,9 @@ function updatePlayer(dt, indoor) {
     if (PL.ground || PL.airFrom == null) PL.airFrom = PL.y;
     const y0 = PL.y;
     PL.vy -= 9.8 * WEIRD.g * dt; PL.y += PL.vy * dt; PL.ground = false;
-    // head bump: slabs are about 0.3 m thick under their walkable top
+    // head bump: slabs are about 0.3 m thick under their walkable top; a lower surface is the next step of a stair, not a ceiling
     const ceil = ceilAt(PL.x, PL.z, PL.airFrom);
-    if (PL.vy > 0 && PL.y + BODY > ceil - 0.32) { PL.y = ceil - 0.32 - BODY; PL.vy = 0; sfx('thud'); }
+    if (PL.vy > 0 && PL.y + BODY > ceil - 0.32 && ceil - 0.32 - BODY > PL.airFrom - 0.1) { PL.y = ceil - 0.32 - BODY; PL.vy = 0; sfx('thud'); }
     // in the air only land on what is under the feet, never on a step overhead
     const g2 = groundAt(PL.x, PL.z, Math.max(PL.y, y0) - STEP + 0.05);
     if (PL.y <= g2 && PL.vy <= 0) { if (PL.vy < -5) sfx('thud'); PL.y = g2; PL.vy = 0; PL.ground = true; }
@@ -145,9 +145,9 @@ function updateHover(targets) {
     hover = h.object.userData.it || null; break;
   }
   if (!hover && MV.near) hover = MV.near.it;
-  if (!hover) hover = lunItem() || metItem() || pirItem() || giantItem() || rkNear();
+  if (!hover) hover = lunItem() || dinItem() || metItem() || pirItem() || giantItem() || rkNear();
   const p = $('prompt');
   if (hover) { p.textContent = (isTouch ? t('player.ruka') : 'E: ') + hover.label(); p.style.opacity = 1; } else p.style.opacity = 0;
   $('cross').classList.toggle('on', !!hover); $('useBtn').classList.toggle('on', !!hover);
 }
-function useHover() { if (paused) return; if (GNT.ride) { giantRide(false); return; } if (PIR.ride) { pirRide(false); return; } if (LUN.ride) { lunExit(); return; } if (MV.cur) { mvExit(); return; } if (DRIVE.car) { exitCar(); return; } if (hover) hover.act(); }
+function useHover() { if (paused) return; if (GNT.ride) { giantRide(false); return; } if (PIR.ride) { pirRide(false); return; } if (LUN.ride) { lunExit(); return; } if (DIN.ride) { dinRide(null); return; } if (MV.cur) { mvExit(); return; } if (DRIVE.car) { exitCar(); return; } if (hover) hover.act(); }

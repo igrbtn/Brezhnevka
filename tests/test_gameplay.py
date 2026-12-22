@@ -683,4 +683,17 @@ def test_signpost_at_home_points_to_every_place(game):
     r = ev(game, """() => { const g = __game, L = g.LUN, P = g.POST_SIGN; g.goHome(); g.tp(P.x, 0, P.z - 4, Math.PI, 0.2); g.sim(90); const seen = () => { const c = g.camera.position, b = L.bc.bs.getWorldPosition(new g.THREE.Vector3()); return !g.segHit(c.x, c.y, c.z, b.x, b.y, b.z, 0.1); };
       const o = { on: L.bc.g.visible, sign: P.g.visible, names: P.list.map(e => e.k), free: !g.solidAt(P.x, P.z, 0) }; g.tp(0, 0, 40, 0, 0); g.sim(60); o.road = seen(); return o; }""")
     assert r["on"] and r["sign"] and r["free"] and r["road"], r
-    assert {"luna", "metro", "castle", "square", "giant"} <= set(r["names"]), r
+    assert {"luna", "dino", "metro", "castle", "square", "giant"} <= set(r["names"]), r
+
+
+def test_dinosaur_park_eggs_ride_and_tyrannosaurus(game):
+    """Five eggs wake the tyrannosaurus, ramming it from a triceratops wins, then it can be ridden through the city."""
+    r = ev(game, """() => { const g = __game, D = g.DIN, o = {}; g.BIG.t = g.MON.t = g.PIR.rest = 1e9; g.goHome(); g.tp(253, 0, 212, 0, 0); g.sim(150); const F = D.F, X = D.rex, T = D.trike;
+      g.tp(F.x + 33.5, 0, F.z + 25, 0, 0); let n = 0; while (g.PL.z > F.z + 10 && n++ < 500) { if (n % 40 === 0) g.jump(); g.sim(1, ['KeyW']); } o.top = g.PL.y; g.sim(20); let it = g.dinItem(); if (it) it.act(); o.rock = D.eggs[1];
+      for (const i of [0, 2, 3]) g.dinEgg(i); g.tp(F.x + 9.5, 0, F.z + 27, -1.5, 0); n = 0; it = null; while (!it && n++ < 1200) { g.sim(1); const p = D.br.P.head.getWorldPosition(new g.THREE.Vector3()); g.PL.yaw = Math.atan2(g.PL.x - p.x, g.PL.z - p.z); it = g.dinItem(); } if (it) it.act(); o.eggs = D.eggs.filter(Boolean).length;
+      g.tp(F.x + 6, 0, F.z + 8, 0, 0); n = 0; while (!D.boss && n++ < 600) g.sim(1); o.boss = !!D.boss; if (D.boss) D.boss.hp = 0.3; n = 0;
+      while (D.boss && n++ < 4000) { D.me = 6; const k = [], B = D.boss; if (!D.ride) { g.tp(T.x + 1.5, 0, T.z, 0, 0); g.dinRide(T); } const w = Math.atan2(T.x - X.x, T.z - X.z), d = Math.hypot(T.x - X.x, T.z - X.z); g.PL.yaw = ['rush', 'aim', 'back'].includes(B.st) ? w + 1.6 : w; k.push('KeyW'); if (d < 9 && B.st !== 'rush') g.dinRam(); g.sim(1, k); }
+      o.wins = D.wins; if (D.ride) g.dinRide(null); g.sim(20); g.tp(X.x + 3, 0, X.z, 0, 0); g.dinRide(X); o.ride = D.ride && D.ride.kind; X.x = F.x - 30; X.z = F.z + 47; X.a = Math.PI / 2; g.PL.yaw = -Math.PI / 2; const x0 = X.x; g.sim(200, ['KeyW', 'ShiftLeft']); o.ran = X.x - x0; g.useHover(); g.sim(30); o.off = !D.ride && g.PL.ground; o.fin = [X.x, X.y, X.z, g.PL.y].every(Number.isFinite); return o; }""")
+    assert r["top"] > 3 and r["rock"], r
+    assert r["eggs"] == 5 and r["boss"] and r["wins"] == 1, r
+    assert r["ride"] == "rex" and r["ran"] > 25 and r["off"] and r["fin"], r

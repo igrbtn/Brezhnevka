@@ -123,7 +123,7 @@ function wpnMuzzle(reach = 60) {
 }
 // the other shot: a big snowball that grows while held, a snow shotgun, three rockets, a ring of frost, a full turn of the sword
 function wpnAlt() {
-  if (GNT.ride) { giantStamp(); return; } if (PIR.ride) { pirBroadside(); return; } if (PIR.climb || parkBusy()) return;
+  if (GNT.ride) { giantStamp(); return; } if (PIR.ride) { pirBroadside(); return; } if (DIN.ride) { dinRam(); return; } if (PIR.climb || parkBusy()) return;
   if (MV.cur) { mvHop(); return; }
   if (DRIVE.car) { DRIVE.nitroHeld = true; return; }
   if (paused || LOC.inSec) { if (LOC.inSec) toast(t('physics.snezhki_tolko_na')); return; }
@@ -152,7 +152,7 @@ function wpnRocket(side = 0) {
   for (let i = 0; i < 8; i++) emit(PART.add, M.p.x, M.p.y, M.p.z, d.x * 3 + R_(1.2), d.y * 3 + R_(1.2), d.z * 3 + R_(1.2), 0.2, 0.05, 1, 0.6, 0.2, 0, 2);
 }
 function wpnPress() {
-  if (GNT.ride) { giantStamp(); return; } if (PIR.ride) { pirBroadside(); return; } if (PIR.climb || parkBusy()) return;
+  if (GNT.ride) { giantStamp(); return; } if (PIR.ride) { pirBroadside(); return; } if (DIN.ride) { dinRam(); return; } if (PIR.climb || parkBusy()) return;
   if (MV.cur) { mvFire(); return; }
   if (DRIVE.car) { if (DRIVE.car.spec.kind === 'tank') tankFire(); return; }
   if (LOC.inSec) { toast(t('physics.snezhki_tolko_na')); return; }
@@ -230,7 +230,7 @@ function rocketBoom(R) {
 }
 // damage to everything that can be hurt around a point (monsters, the big bosses, the creature)
 function weaponHit(x, y, z, r, dmg) {
-  let n = monHit(x, y, z, r, dmg) + bigHit(x, y, z, r, dmg) + mvHit(x, y, z, r, dmg) + alHit(x, y, z, r, dmg) + queenHit(x, y, z, r, dmg) + giantHit(x, y, z, r, dmg) + pirHit(x, y, z, r, dmg) + metHit(x, y, z, r, dmg) + lunHit(x, y, z, r, dmg);
+  let n = monHit(x, y, z, r, dmg) + bigHit(x, y, z, r, dmg) + mvHit(x, y, z, r, dmg) + alHit(x, y, z, r, dmg) + queenHit(x, y, z, r, dmg) + giantHit(x, y, z, r, dmg) + pirHit(x, y, z, r, dmg) + metHit(x, y, z, r, dmg) + lunHit(x, y, z, r, dmg) + dinHit(x, y, z, r, dmg);
   if (BOSS.on && BOSS.at && Math.hypot(x - BOSS.at.x, z - BOSS.at.z) < 0.2 * BOSS_H + r) { bossHurt(Math.min(0.12, dmg * 0.025), x, y, z, 'boss.hit'); n++; }
   return n;
 }
@@ -276,7 +276,7 @@ function wpnTick(dt) {
       if (h) { const l = R.v.length() || 1; R.hitC = h.c; R.p.set(h.x - R.v.x / l * 0.25, Math.max(0.05, h.y - R.v.y / l * 0.25), h.z - R.v.z / l * 0.25); boom = true; }
       else if (R.p.y <= groundAt(R.p.x, R.p.z, R.p.y + 0.5) + 0.05) boom = true;
       else if (MAD.mode === 'moon' && mvRocketHit(R.p)) boom = true;
-      else if (monNear(R.p.x, R.p.y, R.p.z, 0.8) || bigNear(R.p.x, R.p.y, R.p.z, 0.8) || drgShield(R.p.x, R.p.y, R.p.z, 0.6) || queenNear(R.p.x, R.p.y, R.p.z, 0.7) || giantNearPoint(R.p.x, R.p.y, R.p.z, 0.7) || pirNear(R.p.x, R.p.y, R.p.z, 0.5) || metNearPoint(R.p.x, R.p.y, R.p.z, 0.5) || lunNearPoint(R.p.x, R.p.y, R.p.z, 0.5)) boom = true;
+      else if (monNear(R.p.x, R.p.y, R.p.z, 0.8) || bigNear(R.p.x, R.p.y, R.p.z, 0.8) || drgShield(R.p.x, R.p.y, R.p.z, 0.6) || queenNear(R.p.x, R.p.y, R.p.z, 0.7) || giantNearPoint(R.p.x, R.p.y, R.p.z, 0.7) || pirNear(R.p.x, R.p.y, R.p.z, 0.5) || metNearPoint(R.p.x, R.p.y, R.p.z, 0.5) || lunNearPoint(R.p.x, R.p.y, R.p.z, 0.5) || dinNearPoint(R.p.x, R.p.y, R.p.z, 0.4)) boom = true;
       else if (BOSS.on && BOSS.at && R.p.y < BOSS_H && Math.hypot(R.p.x - BOSS.at.x, R.p.z - BOSS.at.z) < 0.2 * BOSS_H * (1 - R.p.y / BOSS_H) + 1) boom = true;
     }
     R.from.copy(R.p);

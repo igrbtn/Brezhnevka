@@ -26,6 +26,7 @@ const QUESTS = [
   { id: 'newyear', stars: 5, n: 1, cnt: () => SQ.wins, at: () => squareGoal() },
   { id: 'giant', stars: 5, n: 1, cnt: () => GNT.wins, at: () => giantGoal() },
   { id: 'pirates', stars: 5, n: 1, cnt: () => PIR.wins, at: () => pirGoal() },
+  { id: 'dino', stars: 5, n: 1, cnt: () => DIN.wins, at: () => dinGoal() },
   { id: 'luna', stars: 5, n: 1, cnt: () => LUN.wins, at: () => lunGoal() },
   { id: 'metro', stars: 5, n: 1, cnt: () => MTR.wins, at: () => metGoal() },
   { id: 'portal', stars: 1, n: 1, cnt: () => QST.ev.portal || 0, at: () => (WEIRD.w > 0.05 ? null : { x: 0, y: 2, z: 70 }) },
@@ -82,7 +83,7 @@ function questSkip() { if (!paused) { QST.pick = true; questStart(questNext(QST.
 // an event on the way offers its quest, but never takes away the one the player has chosen with T
 function questOffer(id) { if (!QST.pick) questStart(id, true); }
 // a victory over an event counts even while another quest is on
-const QST_EV = ['newyear', 'giant', 'pirates', 'metro', 'luna', 'castle', 'dragon'], QST_SEEN = {};
+const QST_EV = ['newyear', 'giant', 'pirates', 'metro', 'luna', 'dino', 'castle', 'dragon'], QST_SEEN = {};
 function questSide() {
   for (const id of QST_EV) { const q = questOf(id), c = q.cnt(), was = QST_SEEN[id]; QST_SEEN[id] = c; if (was === undefined || c <= was || id === QST.id || QST.done.has(id)) continue; QST.done.add(id); QST.stars += q.stars; if (QST.want === id) QST.want = null; toast(t('quest.done', { name: t(`quest.${id}`), n: q.stars }), 5); questSave(); questHud(); }
 }
