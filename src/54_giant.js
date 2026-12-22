@@ -195,7 +195,7 @@ function giantTick(dt) {
   let ty = GNT.y, wx = 0, wz = 0, wob = 0, shut = 0;
   switch (GNT.st) {
     case 'sleep': ty = 0; shut = 1; if (Math.random() < dt * 0.8) emit(PART.soft, GNT.x - 8.6, GH + 3.8, GNT.z - 1.6, 0.4, 1.5, 0, 4, 0.8, 0.5, 0.5, 0.55, -0.2, 0.3, 0.8);
-      if (GNT.rest <= 0 && dist < 36 && !(SQ.q || DRG.d || BOSS.on || BIG.b || pirFight() || pirBusy())) { GNT.me = 5; GNT.off = [false, false, false]; for (const L of GNT.legs) L.hp = 3; giantDo('wake', 2.6); toast(t('giant.wake'), 4); if (!QST.done.has('giant') && QST.id !== 'giant' && !QST.st && !(QST.p > 0)) questStart('giant', true); giantRoar(1); } break;
+      if (GNT.rest <= 0 && dist < 36 && !(SQ.q || DRG.d || BOSS.on || BIG.b || pirFight() || pirBusy())) { GNT.me = 5; GNT.off = [false, false, false]; for (const L of GNT.legs) L.hp = 3; giantDo('wake', 2.6); toast(t('giant.wake'), 4); if (!QST.done.has('giant') && QST.id !== 'giant' && !QST.st && !(QST.p > 0)) questOffer('giant'); giantRoar(1); } break;
     case 'wake': wob = 0.25 * u; shut = 1 - u; PHYS.shake = Math.max(PHYS.shake, 0.35); if (u >= 1) { for (const L of GNT.legs) { giantFoot(L); L.hp = 3; } giantDo('rise', 3); noiseBurst(3, 120, 0.8, 0.6, 'lowpass', 45); } break;
     case 'rise': ty = GNT.y0 + (9 - GNT.y0) * ez; for (let i = 0; i < 5; i++) emit(PART.soft, GNT.x + R_(14), 0.4, GNT.z + R_(7), R_(3), 1 + Math.random() * 2, R_(3), 1.4, 0.8, 0.85, 0.88, 0.95, 1, 1, 1); if (u >= 1) { giantDo('walk'); GNT.shotT = 3; GNT.shakeT = 5; if (!aboard) giantTip('fight', 4.5, 3); } break;
     case 'walk': {

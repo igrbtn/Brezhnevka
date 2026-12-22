@@ -53,8 +53,8 @@ function randSec(not) {
   return Object.assign(homeSec(2), { k: 5 });
 }
 const questOf = (id) => QUESTS.find(q => q.id === id) || REPEAT.find(q => q.id === id);
-function questSave() { try { localStorage.setItem(QUEST_KEY, JSON.stringify({ done: [...QST.done], stars: QST.stars, id: QST.id, rep: QST.rep })); } catch (e) { /* private mode */ } }
-try { const S = JSON.parse(localStorage.getItem(QUEST_KEY)); if (S && Array.isArray(S.done)) { S.done.filter(id => QUESTS.some(q => q.id === id)).forEach(id => QST.done.add(id)); QST.stars = +S.stars || 0; QST.rep = +S.rep || 0; if (typeof S.id === 'string' && questOf(S.id) && !QST.done.has(S.id)) QST.want = S.id; } } catch (e) { /* a fresh start */ }
+function questSave() { try { localStorage.setItem(QUEST_KEY, JSON.stringify({ done: [...QST.done], stars: QST.stars, id: QST.id, rep: QST.rep, pick: QST.pick })); } catch (e) { /* private mode */ } }
+try { const S = JSON.parse(localStorage.getItem(QUEST_KEY)); if (S && Array.isArray(S.done)) { S.done.filter(id => QUESTS.some(q => q.id === id)).forEach(id => QST.done.add(id)); QST.stars = +S.stars || 0; QST.rep = +S.rep || 0; if (typeof S.id === 'string' && questOf(S.id) && !QST.done.has(S.id)) { QST.want = S.id; QST.pick = !!S.pick; } } } catch (e) { /* a fresh start */ }
 
 function questEvent(k) {
   QST.ev[k] = (QST.ev[k] || 0) + 1;
@@ -77,7 +77,14 @@ function questStart(id, quiet) {
   questSave(); questHud();
   if (!quiet) { toast(t(`quest.${id}`), 2.5); tone(660, 0.1, 0.06, 'triangle'); tone(880, 0.16, 0.06, 'triangle', 0.1); }
 }
-function questSkip() { if (!paused) questStart(questNext(QST.id)); }
+function questSkip() { if (!paused) { QST.pick = true; questStart(questNext(QST.id)); } }
+// an event on the way offers its quest, but never takes away the one the player has chosen with T
+function questOffer(id) { if (!QST.pick) questStart(id, true); }
+// a victory over an event counts even while another quest is on
+const QST_EV = ['newyear', 'giant', 'pirates', 'metro', 'castle', 'dragon'], QST_SEEN = {};
+function questSide() {
+  for (const id of QST_EV) { const q = questOf(id), c = q.cnt(), was = QST_SEEN[id]; QST_SEEN[id] = c; if (was === undefined || c <= was || id === QST.id || QST.done.has(id)) continue; QST.done.add(id); QST.stars += q.stars; if (QST.want === id) QST.want = null; toast(t('quest.done', { name: t(`quest.${id}`), n: q.stars }), 5); questSave(); questHud(); }
+}
 function questDone(q) {
   const s0 = QST.stars; QST.stars += q.stars;
   if (QUESTS.includes(q)) QST.done.add(q.id); else QST.rep++;
@@ -87,7 +94,7 @@ function questDone(q) {
   toast(t('quest.done', { name: t(`quest.${q.id}`), n: q.stars }) + (fresh ? ' ' + t('quest.unlock', { name: t(`fw.${fresh[0]}`) }) : ''), 5);
   // the yard celebrates too
   if (inCity() && !LOC.inSec) { const fx = -Math.sin(PL.yaw), fz = -Math.cos(PL.yaw); for (let i = 0; i < 3; i++) setTimeout(() => { if (!paused && inCity()) fwBurst(PL.x + fx * 45 + R_(16), PL.y + 34 + R_(6), PL.z + fz * 45 + R_(16), i ? 'peony' : (fresh ? fresh[0] : 'ring')); }, 200 + i * 450); }
-  QST.id = null; QST.wait = 3.5; QST.want = questNext(q.id); questSave(); questHud();
+  QST.pick = false; QST.id = null; QST.wait = 3.5; QST.want = questNext(q.id); questSave(); questHud();
 }
 
 // ---------- the panel and the pointer ----------
@@ -130,7 +137,7 @@ function questPoint(T, dt) {
 }
 function questTick(dt) {
   if (!started) return;
-  if (!QST.el) questUi();
+  if (!QST.el) questUi(); questSide();
   const show = MAD.mode !== 'fall' && !RK.fly && !DRIVE.car || QST.id && (questOf(QST.id).race || questOf(QST.id).cnt || questOf(QST.id).now);
   QST.el.style.visibility = show ? 'visible' : 'hidden';
   if (!QST.id) { questPoint(null); QST.obj.visible = QST.ring.visible = false; QST.wait -= dt; if (QST.wait <= 0) questStart(QST.want || questNext(null)); return; }

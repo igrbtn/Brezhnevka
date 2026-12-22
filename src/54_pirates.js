@@ -206,7 +206,7 @@ function pirParry(o, d) {
 // ---------- the fight ----------
 function pirAttack() {
   pirDo('attack'); PIR.hits = 0; PIR.me = 5; PIR.shot = 3; PIR.seen = true; toast(t('pirates.come'), 4); noiseBurst(1.2, 200, 1, 0.5, 'lowpass', 60); for (const [k, f] of [196, 196, 233, 196, 262, 247].entries()) tone(f, 0.28, 0.1, 'sawtooth', k * 0.26);
-  if (!QST.done.has('pirates') && QST.id !== 'pirates' && !QST.st && !(QST.p > 0)) questStart('pirates', true);
+  if (!QST.done.has('pirates') && QST.id !== 'pirates' && !QST.st && !(QST.p > 0)) questOffer('pirates');
 }
 function pirAnchor() { const n = PIR.crew.length; pirDo('anchor'); PIR.foot = null; PIR.spotT = 0; if (!n) toast(t('pirates.anchor'), 5); }
 function pirAboard() {

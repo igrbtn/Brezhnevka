@@ -647,3 +647,16 @@ def test_secret_metro_losing_and_stations(game):
     assert r["lost"][0] < 50 and not r["lost"][1] and r["lost"][2] < 0.5 and r["lost"][3] < 9 and abs(r["lost"][4] - 1) < 0.4 and r["lost"][5], r
     assert len(r["st"]) >= 5 and all(s[1] and s[2] >= 2 and s[3] for s in r["st"]), r
     assert not game.errors
+
+
+def test_metro_is_visible_from_home_and_a_chosen_quest_stays(game):
+    """The letter M stands over the roofs seen from the home entrance; an event on the way neither takes the chosen quest nor loses its reward."""
+    r = ev(game, """() => { const g = __game, M = g.MTR; g.BIG.t = g.MON.t = 1e9; g.goHome(); const s = g.ACT.sec.ent; g.tp(s.x, 0, s.z + 4, 0, 0); g.sim(120); const N = g.metNear(g.PL.x, g.PL.z);
+      const from = g.camera.position, top = M.bs.getWorldPosition(new g.THREE.Vector3()), hit = g.segHit(from.x, from.y, from.z, top.x, top.y, top.z, 0.1);
+      const seen = [M.bc.visible, Math.hypot(M.bc.position.x - N.x, M.bc.position.z - N.z) < 1, !hit, M.up];
+      g.questOffer('castle'); const offered = g.QST.id; let i = 0; for (; g.QST.id !== 'metro' && i < 30; i++) g.questSkip();
+      g.questOffer('pirates'); const kept = g.QST.id; g.sim(3); const s0 = g.QST.stars; g.PIR.wins++; g.sim(3); const paid = [g.QST.stars - s0, g.QST.done.has('pirates'), g.QST.id]; g.tp(M.at.x + 3, 0, M.at.z + 12, 0, 0); g.sim(320); const junk = [...g.PHYS.props.values()].filter(q => Math.abs(q.b.position.x - M.at.x) < 3.5 && Math.abs(q.b.position.z - M.at.z) < 3).length;
+      return { seen, offered, kept, paid, up: M.up, junk }; }""")
+    print(r)
+    assert r["seen"] == [True, True, True, 0] and r["offered"] == "castle" and r["kept"] == "metro" and r["paid"] == [5, True, "metro"] and r["up"] == 1 and r["junk"] == 0, r
+    assert not game.errors

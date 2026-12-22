@@ -83,7 +83,7 @@ function drgStart(C) {
   C.guards = C.hall = 1; if (C.door) C.door.target = 1;
   swordGive(); WPN.i = WPN.list.indexOf('sword'); WPN.held = false;
   if (MAD.strike) strikeEnd();
-  if (!QST.done.has('dragon') && QST.id !== 'dragon' && (!QST.id || !QST.p && !QST.st)) questStart('dragon', true);
+  if (!QST.done.has('dragon') && QST.id !== 'dragon' && (!QST.id || !QST.p && !QST.st)) questOffer('dragon');
   toast(t('dragon.come'), 4.5); drgRoar(1); drgHud(); renderer.compile(g, camera, scene);
 }
 function drgEnd() {

@@ -319,7 +319,7 @@ function squareTick(dt) {
     S.bell.rotation.x = S.show > 21 ? Math.sin(TT * 6) * 0.5 : 0; for (const L of S.lights) L.l.intensity = L.max;
     if (S.show > 0) squarePartyTick(S, dt);
     if (d > 60 || SQ.q || S.show > 0) continue;
-    if (!S.said && !S.mem.won) { S.said = true; if (S.mem.got < SQ.N) toast(t('square.hello'), 6); if (!QST.done.has('newyear') && QST.id !== 'newyear' && !QST.st && !(QST.p > 0)) questStart('newyear', true); }
+    if (!S.said && !S.mem.won) { S.said = true; if (S.mem.got < SQ.N) toast(t('square.hello'), 6); if (!QST.done.has('newyear') && QST.id !== 'newyear' && !QST.st && !(QST.p > 0)) questOffer('newyear'); }
     S.mem.rest -= dt;
     if (S.mem.got >= SQ.N && !S.mem.won && d < 34 && S.mem.rest <= 0 && me.y < 6) queenStart(S);
   }
