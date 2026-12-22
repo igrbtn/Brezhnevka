@@ -230,7 +230,7 @@ function rocketBoom(R) {
 }
 // damage to everything that can be hurt around a point (monsters, the big bosses, the creature)
 function weaponHit(x, y, z, r, dmg) {
-  let n = monHit(x, y, z, r, dmg) + bigHit(x, y, z, r, dmg) + mvHit(x, y, z, r, dmg) + alHit(x, y, z, r, dmg) + queenHit(x, y, z, r, dmg) + giantHit(x, y, z, r, dmg) + pirHit(x, y, z, r, dmg) + metHit(x, y, z, r, dmg) + lunHit(x, y, z, r, dmg) + dinHit(x, y, z, r, dmg);
+  let n = monHit(x, y, z, r, dmg) + bigHit(x, y, z, r, dmg) + mvHit(x, y, z, r, dmg) + alHit(x, y, z, r, dmg) + queenHit(x, y, z, r, dmg) + giantHit(x, y, z, r, dmg) + pirHit(x, y, z, r, dmg) + metHit(x, y, z, r, dmg) + lunHit(x, y, z, r, dmg) + dinHit(x, y, z, r, dmg) + seaHit(x, y, z, r, dmg);
   if (BOSS.on && BOSS.at && Math.hypot(x - BOSS.at.x, z - BOSS.at.z) < 0.2 * BOSS_H + r) { bossHurt(Math.min(0.12, dmg * 0.025), x, y, z, 'boss.hit'); n++; }
   return n;
 }
@@ -276,7 +276,7 @@ function wpnTick(dt) {
       if (h) { const l = R.v.length() || 1; R.hitC = h.c; R.p.set(h.x - R.v.x / l * 0.25, Math.max(0.05, h.y - R.v.y / l * 0.25), h.z - R.v.z / l * 0.25); boom = true; }
       else if (R.p.y <= groundAt(R.p.x, R.p.z, R.p.y + 0.5) + 0.05) boom = true;
       else if (MAD.mode === 'moon' && mvRocketHit(R.p)) boom = true;
-      else if (monNear(R.p.x, R.p.y, R.p.z, 0.8) || bigNear(R.p.x, R.p.y, R.p.z, 0.8) || drgShield(R.p.x, R.p.y, R.p.z, 0.6) || queenNear(R.p.x, R.p.y, R.p.z, 0.7) || giantNearPoint(R.p.x, R.p.y, R.p.z, 0.7) || pirNear(R.p.x, R.p.y, R.p.z, 0.5) || metNearPoint(R.p.x, R.p.y, R.p.z, 0.5) || lunNearPoint(R.p.x, R.p.y, R.p.z, 0.5) || dinNearPoint(R.p.x, R.p.y, R.p.z, 0.4)) boom = true;
+      else if (monNear(R.p.x, R.p.y, R.p.z, 0.8) || bigNear(R.p.x, R.p.y, R.p.z, 0.8) || drgShield(R.p.x, R.p.y, R.p.z, 0.6) || queenNear(R.p.x, R.p.y, R.p.z, 0.7) || giantNearPoint(R.p.x, R.p.y, R.p.z, 0.7) || pirNear(R.p.x, R.p.y, R.p.z, 0.5) || metNearPoint(R.p.x, R.p.y, R.p.z, 0.5) || lunNearPoint(R.p.x, R.p.y, R.p.z, 0.5) || dinNearPoint(R.p.x, R.p.y, R.p.z, 0.4) || seaNearPoint(R.p.x, R.p.y, R.p.z, 0.4)) boom = true;
       else if (BOSS.on && BOSS.at && R.p.y < BOSS_H && Math.hypot(R.p.x - BOSS.at.x, R.p.z - BOSS.at.z) < 0.2 * BOSS_H * (1 - R.p.y / BOSS_H) + 1) boom = true;
     }
     R.from.copy(R.p);

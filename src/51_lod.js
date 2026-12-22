@@ -55,7 +55,7 @@ function frontOf(cx, cz, lim) {
 }
 function lodTick(dt) {
   if (!LOD.g) return;
-  const on = MAD.mode !== 'moon' && !inMetro();
+  const on = MAD.mode !== 'moon' && !underWorld();
   LOD.g.visible = on; LOD.ground.visible = on;
   if (!on) return;
   camera.getWorldDirection(LOD.f); LOD.f.y = 0; LOD.f.normalize();

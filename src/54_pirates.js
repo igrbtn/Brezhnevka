@@ -287,7 +287,7 @@ function pirTick(dt) {
   const feet = pirFeet(), aboard = feet !== null && PL.y - feet < 3, lp = pirL(PL.x, PL.z); lp.push(PL.y - PIR.y); let lad = 0; const yaw0 = PIR.yaw;
   switch (PIR.st) {
     case 'far': PIR.a += dt * 7 / 130; pirSail(PIR.home.x + Math.cos(PIR.a + 0.12) * 130, PIR.home.z + Math.sin(PIR.a + 0.12) * 130, Math.max(38, pirClearY(PIR.x, PIR.z, PIR.vx * 2, PIR.vz * 2) + 7), 9, dt);
-      if (PIR.rest <= 0 && !LOC.inSec && !WEIRD.ride && !GNT.ride && (!PIR.seen && dist < 62 || QST.id === 'pirates' && dist < 95) && !(SQ.q || DRG.d || BOSS.on || BIG.b || giantAwake() || CST.cur || parkBusy() || parkFight() || LUN.F.on || DIN.F.on) && !(QST.st && QST.id !== 'pirates')) pirAttack(); break;
+      if (PIR.rest <= 0 && !LOC.inSec && !WEIRD.ride && !GNT.ride && (!PIR.seen && dist < 62 || QST.id === 'pirates' && dist < 95) && !(SQ.q || DRG.d || BOSS.on || BIG.b || giantAwake() || CST.cur || parkBusy() || parkFight() || LUN.F.on || DIN.F.on || SEA.P.on) && !(QST.st && QST.id !== 'pirates')) pirAttack(); break;
     case 'attack': { PIR.a = Math.atan2(PIR.z - me.z, PIR.x - me.x) + 0.35; const r = 30; pirSail(me.x + Math.cos(PIR.a) * r, me.z + Math.sin(PIR.a) * r, Math.max(me.y + 12, pirClearY(PIR.x, PIR.z, PIR.vx, PIR.vz) + 7), 14, dt, 0.9, Math.atan2(-(PIR.z - me.z), PIR.x - me.x) - Math.PI / 2);
       if (PIR.t > 3) pirTip('fight', 5, 1); PIR.shot -= dt; if (PIR.shot <= 0 && dist < 65 && !LOC.inSec) { pirSalvo(me); PIR.shot = 4.4; } if (PIR.t > 42 || aboard) { if (aboard) { PIR.st = 'anchor'; pirAboard(); } else pirAnchor(); } if (dist > 160 || LOC.inSec && PIR.t > 12) { toast(t('pirates.gone'), 3); pirReset(20); } break; }
     case 'anchor': case 'mine': {

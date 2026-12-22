@@ -8,7 +8,12 @@ cd "$(dirname "$0")/.."
 : "${DEPLOY_HOST:?}" "${DEPLOY_DIR:?}" "${PUBLIC_URL:?}"
 VER=$(cat VERSION)
 python3 build.py
-python3 -m pytest -q tests
+# the suite runs in 4 processes, together they cover every test; any failure stops the deploy
+PIDS=""
+for i in 0 1 2 3; do BREZH_NOBUILD=1 BREZH_SHARD=$i/4 python3 -m pytest -q tests & PIDS="$PIDS $!"; done
+BAD=0
+for p in $PIDS; do wait "$p" || BAD=1; done
+[ "$BAD" = 0 ] || { echo "tests failed, not deployed"; exit 1; }
 ssh "$DEPLOY_HOST" "mkdir -p '$DEPLOY_DIR'"
 rsync -az dist/index.html "$DEPLOY_HOST:$DEPLOY_DIR/index.html"
 # the live page must carry the version we just built

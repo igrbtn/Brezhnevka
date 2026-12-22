@@ -110,6 +110,6 @@ function gfxTick() {
   const ind = LOC.inSec;
   if (ind !== POST.indoor) { POST.indoor = ind; SH.warm = 3; POST.n = 0; }
   if (POST.bloom) POST.bloom.strength = ind ? 0.13 : 0.3;
-  scene.environmentIntensity = MAD.mode === 'moon' ? 0.15 : inMetro() ? 0.22 : ind ? 0.3 : 0.55;
+  scene.environmentIntensity = MAD.mode === 'moon' ? 0.15 : inMetro() ? 0.22 : inSea() ? 0.4 : ind ? 0.3 : 0.55;
   lightPoolTick(); shadowTick();
 }

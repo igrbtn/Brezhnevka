@@ -683,7 +683,7 @@ def test_signpost_at_home_points_to_every_place(game):
     r = ev(game, """() => { const g = __game, L = g.LUN, P = g.POST_SIGN; g.goHome(); g.tp(P.x, 0, P.z - 4, Math.PI, 0.2); g.sim(90); const seen = () => { const c = g.camera.position, b = L.bc.bs.getWorldPosition(new g.THREE.Vector3()); return !g.segHit(c.x, c.y, c.z, b.x, b.y, b.z, 0.1); };
       const o = { on: L.bc.g.visible, sign: P.g.visible, names: P.list.map(e => e.k), free: !g.solidAt(P.x, P.z, 0) }; g.tp(0, 0, 40, 0, 0); g.sim(60); o.road = seen(); return o; }""")
     assert r["on"] and r["sign"] and r["free"] and r["road"], r
-    assert {"luna", "dino", "metro", "castle", "square", "giant"} <= set(r["names"]), r
+    assert {"luna", "dino", "sea", "metro", "castle", "square", "giant"} <= set(r["names"]), r
 
 
 def test_dinosaur_park_eggs_ride_and_tyrannosaurus(game):
@@ -697,3 +697,19 @@ def test_dinosaur_park_eggs_ride_and_tyrannosaurus(game):
     assert r["top"] > 3 and r["rock"], r
     assert r["eggs"] == 5 and r["boss"] and r["wins"] == 1, r
     assert r["ride"] == "rex" and r["ran"] > 25 and r["off"] and r["fin"], r
+
+
+def test_undersea_station_pearls_kraken_and_dolphin(game):
+    """The bathyscaphe goes down, all six pearls can be reached, the kraken falls to thrown snowballs, the dolphin carries, the hole leads back."""
+    r = ev(game, """() => { const g = __game, S = g.SEA, o = {}; g.BIG.t = g.MON.t = g.PIR.rest = 1e9; g.goHome(); g.tp(-47, 0, 55, 0, 0); g.sim(100); let it = S.ride ? null : g.seaItem(); if (it) it.act(); o.down = g.MAD.mode; g.sim(600); const F = S.F; o.floor = g.PL.y - F.y; let n = 0;
+      g.tp(F.x + 3, F.y + 0.34, F.z, -Math.PI / 2, 0); while (g.PL.x < F.x + 48 && n++ < 900) g.sim(1, ['KeyW']); o.lab = g.PL.x - F.x; g.tp(F.x + 50.4, g.PL.y, F.z + 3.4, 0, 0); g.sim(3); it = g.seaItem(); if (it) it.act();
+      g.tp(F.x - 41, F.y + 0.34, F.z, Math.PI / 2, 0); n = 0; while (!(g.PL.ground && g.PL.y > F.y + 3) && n++ < 400) g.sim(1, ['KeyW']); it = g.seaItem(); if (it) it.act(); o.inside = S.pearls.slice(0, 2);
+      g.tp(F.x, F.y + 0.34, F.z - 44, 0, 0); g.sim(5); it = g.seaItem(); if (it) it.act(); o.wet = S.wet; const aim = (x, y, z) => { const dx = F.x + x - g.PL.x, dy = F.y + y - g.PL.y - 0.9, dz = F.z + z - g.PL.z, d = Math.hypot(dx, dz); g.PL.yaw = Math.atan2(-dx, -dz); g.PL.pitch = Math.atan2(dy + d * 0.02, d); return Math.hypot(d, dy); };
+      for (const i of [2, 3, 4, 5]) { const P = S.pp[i]; g.seaTp(P.x + (i === 3 ? 0 : 9), P.y + 6, P.z + (i === 3 ? -12 : 9), 0, 0); n = 0; while (!S.pearls[i] && n++ < 900) { g.sim(1, aim(P.x, P.y, P.z) > 1.6 ? ['KeyW'] : []); it = g.seaItem(); if (it && n % 10 === 0) it.act(); } } o.pearls = S.pearls.filter(Boolean).length;
+      g.seaTp(3, 9, 34, Math.PI, 0); n = 0; while (!S.boss && n++ < 600) g.sim(1); o.boss = !!S.boss; g.sim(240); if (S.boss) S.boss.hp = 0.35; n = 0;
+      while (S.boss && n++ < 4000) { S.me = 6; const A = S.K.arm.find(a => a.st === 2 && a.hp > 0), t = A ? [A.tip.x, A.tip.y, A.tip.z] : [g.KRK.x, 5, g.KRK.z], d = aim(...t); if (n % 18 === 0) g.wpnPress(); g.sim(1, d > 24 ? ['KeyW'] : []); g.wpnRelease(); }
+      o.wins = S.wins; g.seaRide('dol'); g.PL.yaw = 0.3; g.PL.pitch = 0; const x0 = g.PL.x, z0 = g.PL.z; g.sim(150, ['KeyW']); o.swam = Math.hypot(g.PL.x - x0, g.PL.z - z0); g.seaRide(null); g.seaTp(0, 38, 0, 0, 0); g.sim(60, ['Space']); it = g.seaItem(); if (it) it.act(); g.sim(30); o.back = [g.MAD.mode, g.PL.y, g.solidAt(g.PL.x, g.PL.z, 0)]; o.fin = [g.PL.x, g.PL.y, g.PL.z].every(Number.isFinite); return o; }""")
+    assert r["down"] == "sea" and abs(r["floor"] - 0.34) < 0.1 and r["lab"] > 47, r
+    assert r["inside"] == [True, True] and r["wet"] and r["pearls"] == 6, r
+    assert r["boss"] and r["wins"] == 1 and r["swam"] > 20, r
+    assert r["back"][0] is None and r["back"][1] < 1 and not r["back"][2] and r["fin"], r

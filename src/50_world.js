@@ -165,7 +165,7 @@ function firGeo() {
 // a building: block-local centre (x,z), rotation, number of sections; local +z is the entrance side
 function blockPlan(bx, bz) {
   const h = hash2(bx, bz), t = (bx === 0 && bz === 0) ? 0 : h % 4;
-  if (isLuna(bx, bz) || isDino(bx, bz)) return { t: 8, h, park: true, open: true, bld: [], yard: 'none', yc: [53, 53] };
+  if (isLuna(bx, bz) || isDino(bx, bz) || isSea(bx, bz)) return { t: 8, h, park: true, open: true, bld: [], yard: 'none', yc: [53, 53] };
   if (isGiant(bx, bz)) return { t: 7, h, lot: true, open: true, bld: [], yard: 'none', yc: [53, 53] };
   if (isSquare(bx, bz)) return { t: 6, h, square: true, open: true, bld: [], yard: 'none', yc: [53, 53] };
   if (isCastle(bx, bz)) return { t: 5, h, castle: true, open: true, bld: [], yard: 'none', yc: [53, 53] };

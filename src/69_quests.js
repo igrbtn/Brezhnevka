@@ -2,7 +2,7 @@
 // one quest is current, T (or a tap on the panel) takes another; after the last one errands and races go on forever
 const QST = { done: new Set(), stars: 0, id: null, p: 0, base: 0, st: 0, d: null, ev: {}, el: null, txt: '', mk: null, beam: null, obj: null, ring: null, t: 0, clock: 0, wait: 1.5, rep: 0 };
 const QUEST_KEY = 'brezh.quest.v1';
-const inCity = () => (!MAD.mode || inMetro()) && !WEIRD.ride;
+const inCity = () => (!MAD.mode || underWorld()) && !WEIRD.ride;
 const homeSec = (i) => ({ key: '0,0', i });
 // where the entrance of a section is, known without building the block
 function secSpot(key, i, out = 0.9) {
@@ -26,6 +26,7 @@ const QUESTS = [
   { id: 'newyear', stars: 5, n: 1, cnt: () => SQ.wins, at: () => squareGoal() },
   { id: 'giant', stars: 5, n: 1, cnt: () => GNT.wins, at: () => giantGoal() },
   { id: 'pirates', stars: 5, n: 1, cnt: () => PIR.wins, at: () => pirGoal() },
+  { id: 'sea', stars: 5, n: 1, cnt: () => SEA.wins, at: () => seaGoal() },
   { id: 'dino', stars: 5, n: 1, cnt: () => DIN.wins, at: () => dinGoal() },
   { id: 'luna', stars: 5, n: 1, cnt: () => LUN.wins, at: () => lunGoal() },
   { id: 'metro', stars: 5, n: 1, cnt: () => MTR.wins, at: () => metGoal() },
@@ -83,7 +84,7 @@ function questSkip() { if (!paused) { QST.pick = true; questStart(questNext(QST.
 // an event on the way offers its quest, but never takes away the one the player has chosen with T
 function questOffer(id) { if (!QST.pick) questStart(id, true); }
 // a victory over an event counts even while another quest is on
-const QST_EV = ['newyear', 'giant', 'pirates', 'metro', 'luna', 'dino', 'castle', 'dragon'], QST_SEEN = {};
+const QST_EV = ['newyear', 'giant', 'pirates', 'metro', 'luna', 'dino', 'sea', 'castle', 'dragon'], QST_SEEN = {};
 function questSide() {
   for (const id of QST_EV) { const q = questOf(id), c = q.cnt(), was = QST_SEEN[id]; QST_SEEN[id] = c; if (was === undefined || c <= was || id === QST.id || QST.done.has(id)) continue; QST.done.add(id); QST.stars += q.stars; if (QST.want === id) QST.want = null; toast(t('quest.done', { name: t(`quest.${id}`), n: q.stars }), 5); questSave(); questHud(); }
 }
