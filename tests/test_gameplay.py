@@ -2,6 +2,7 @@
 
 Frames are stepped by __game.sim(n, keys), so the results do not depend on the machine speed.
 """
+import os
 import pathlib
 import subprocess
 
@@ -22,12 +23,20 @@ DRIVE = """(x, z, px, pz) => { const g = __game; let C = null, bd = 1e9;
 
 @pytest.fixture(scope="module")
 def browser():
-    subprocess.run(["python3", str(ROOT / "build.py")], check=True, capture_output=True)
+    if not os.environ.get("BREZH_NOBUILD"):  # set when several pytest processes share one build
+        subprocess.run(["python3", str(ROOT / "build.py")], check=True, capture_output=True)
     with pw.sync_playwright() as p:
-        try:
-            b = p.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
-        except Exception as e:  # no browser binary installed
-            pytest.skip(f"chromium not available: {e}")
+        b = None
+        # the bundled Chromium with software GL, else the installed Chrome with whatever GPU there is
+        for opts in ({"args": ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]},
+                     {"channel": "chrome", "args": ["--enable-gpu", "--ignore-gpu-blocklist"]}):
+            try:
+                b = p.chromium.launch(**opts)
+                break
+            except Exception as e:  # no such browser on this machine
+                why = e
+        if b is None:
+            pytest.skip(f"no browser: {why}")
         yield b
         b.close()
 
@@ -94,8 +103,11 @@ def test_madness_event_runs_and_ends(game, event):
 
 def test_draw_call_budget(game):
     # regression guard for the perf work: home, far zone, and driving fast through it
-    home = ev(game, "() => { __game.sim(60); return __game.info(); }")
-    far = ev(game, "() => { __game.tp(1503, 0, -2000, 0, 0); __game.sim(240); return __game.info(); }")
+    # shadow maps are redrawn every few frames, so take the cheapest and the median of a run
+    probe = "const c = []; for (let i = 0; i < 40; i++) { g.sim(1); c.push([g.info().calls, g.info().tris]); } c.sort((a, b) => a[0] - b[0]); return { calls: c[0][0], med: c[20][0], tris: c[0][1] }; }"
+    home = ev(game, "() => { const g = __game; g.sim(60); " + probe)
+    far = ev(game, "() => { const g = __game; g.tp(1503, 0, -2000, 0, 0); g.sim(240); " + probe)
+    assert home["med"] < 750 and far["med"] < 1100, (home, far)
     assert home["calls"] < 700 and far["calls"] < 700, (home["calls"], far["calls"])
     assert far["tris"] < 600_000, far["tris"]
 
@@ -280,3 +292,71 @@ def test_physics_checks_only_moving_bodies(game):
     assert ev(game, "() => Array.isArray(__game.PHYS.world.broadphase.act)")
     ms = ev(game, "() => { const t = performance.now(); for (let i = 0; i < 300; i++) __game.PHYS.world.step(1 / 60, 1 / 60, 1); return (performance.now() - t) / 300; }")
     assert ms < 1.5, ms
+
+
+WALK = """const go = (x, z, n) => { for (let i = 0; i < n; i++) { const w = g.secToWorld(x, 0, z), dx = w.x - g.PL.x, dz = w.z - g.PL.z;
+  if (Math.hypot(dx, dz) < 0.15) return; g.PL.yaw = Math.atan2(-dx, -dz); g.sim(1, ['KeyW']); } };"""
+
+
+@pytest.mark.parametrize("low", [False, True])
+def test_stairs_lead_to_the_roof_and_back(game, low):
+    r = ev(game, """(low) => { const g = __game; """ + WALK + """
+      let s = g.ACT.sec;
+      if (low) for (const B of g.blocks.values()) for (const c of B.sections) if (c.floors < 9) s = c;
+      g.activate(s, s.floors, 1); const p = g.secToWorld(-0.8, g.floorY(s.floors), 0); g.tp(p.x, p.y, p.z, 0, 0); g.sim(5);
+      go(0.8, 0.6, 200); go(0.8, 4.4, 300); go(-0.8, 4.4, 200); go(-0.8, 0.5, 300);
+      const attic = g.LOC.lp.y - g.floorY(s.floors + 1);
+      go(4, 0.5, 200); const shut = g.LOC.lp.x;
+      g.ATTIC.door.it.act(); g.sim(80); go(5, 0.5, 400);
+      const out = [g.LOC.lp.x, g.LOC.onRoof, g.PL.y - s.roofY];
+      go(1, 0.5, 400); return { floors: s.floors, attic, shut, out, back: [g.LOC.lp.x, g.LOC.inStair] }; }""".replace("(low) =>", "() =>").replace("if (low)", "if (true)" if low else "if (false)"))
+    assert (r["floors"] < 9) == low
+    assert abs(r["attic"]) < 0.05
+    assert r["shut"] < 1.5, "a closed door holds"
+    assert r["out"][0] > 4 and r["out"][1] and abs(r["out"][2]) < 0.05
+    assert r["back"][0] < 1.4 and r["back"][1]
+    assert not game.errors
+
+
+def test_nothing_flies_through_walls(game):
+    r = ev(game, """() => { const g = __game; g.tp(56, 0, 40, 0, 0); g.sim(60); const o = g.camera.position.clone(), out = [];
+      for (let a = 0; a < 12; a++) { const d = new g.THREE.Vector3(Math.sin(a * 0.52), 0.1, Math.cos(a * 0.52)).normalize();
+        const h = g.segHit(o.x, o.y, o.z, o.x + d.x * 90, o.y + d.y * 90, o.z + d.z * 90, 0.06), want = h ? h.t * 90 : 1e9;
+        const R = g.rocketFire(o.clone(), d, 42, 1); let n = 0; while (g.WPN.rockets.includes(R) && n++ < 260) g.sim(1);
+        out.push([want, R.p.distanceTo(o)]); }
+      const wall = g.segHit(o.x, o.y, o.z, o.x, o.y, o.z - 60, 0.05).t * 60; let far = 0;
+      for (let k = 0; k < 4; k++) { g.throwSnowball(); for (let i = 0; i < 60; i++) { g.sim(1); for (const p of g.PHYS.props.values()) if (p.spec.thrown) far = Math.max(far, o.z - p.b.position.z); } }
+      return { out, wall, far }; }""")
+    for want, got in r["out"]:
+        assert got < want + 0.5
+    assert 0 < r["far"] < r["wall"] + 0.2
+    assert not game.errors
+
+
+def test_blast_does_not_reach_through_the_roof(game):
+    r = ev(game, """() => { const g = __game; const p = g.secToWorld(-0.8, g.floorY(9), 0); g.activate(g.ACT.sec, 9, 1); g.tp(p.x, p.y, p.z, 0, 0); g.sim(10);
+      const y = g.PL.y, q = g.secToWorld(5, 0, 3); g.explode(q.x, g.ACT.sec.roofY + 0.2, q.z, 1); g.sim(3); return [y, g.PL.y, g.PL.vy]; }""")
+    assert abs(r[0] - r[1]) < 0.05 and abs(r[2]) < 0.5
+
+
+def test_quests_run_pay_and_are_saved(game):
+    r = ev(game, """() => { const g = __game; g.questStart('salute', true); g.tp(56, 27.2, 33, 2.4, 0.9); g.sim(20);
+      while (g.WPN.list[g.WPN.i] !== 'rocket') g.wpnSwitch();
+      for (let i = 0; i < 3; i++) { g.wpnPress(); g.sim(130); }
+      const a = g.QST.done.has('salute');
+      g.questStart('parcel', true); g.sim(2); const D = g.QST.d; g.tp(D.p0.x, 0, D.p0.z, 0, 0); g.sim(5); const got = g.QST.st;
+      const s = g.ACT.sec.B.sections[D.to.i]; g.activate(s, D.k, D.s); const w = g.secToWorld(D.s * 1.15, g.floorY(D.k), 0.55); g.tp(w.x, w.y, w.z, 0, 0); g.sim(5);
+      return { a, got, b: g.QST.done.has('parcel'), stars: g.QST.stars, save: JSON.parse(localStorage.getItem('brezh.quest.v1')) }; }""")
+    assert r["a"] and r["got"] == 1 and r["b"]
+    assert r["stars"] >= 3 and "parcel" in r["save"]["done"]
+    assert not game.errors
+
+
+def test_race_through_all_rings(game):
+    ev(game, "() => { __game.tp(56, 0, 47, 0, 0); __game.sim(30); }")
+    ev(game, "() => (" + DRIVE + ")(50, 45, 0, 10)")
+    r = ev(game, """() => { const g = __game; g.questStart('race', true); g.sim(2); const seen = [];
+      for (const [x, z] of g.QST.d.pts) { const b = g.DRIVE.car.b; b.position.set(x, 1, z); b.velocity.set(0, 0, 0); g.sim(2); seen.push(g.QST.st); }
+      return { seen, done: g.QST.done.has('race') }; }""")
+    assert r["done"], r["seen"]
+    assert not game.errors

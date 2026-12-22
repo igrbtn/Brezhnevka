@@ -75,7 +75,7 @@ function portFlash(c) {
 }
 const _pqy = new CANNON.Quaternion(), _pax = new CANNON.Vec3(0, 1, 0);
 function portalGo(P, s) {
-  PORT.cd = 1.2; PORT.prev.clear();
+  PORT.cd = 1.2; PORT.prev.clear(); questEvent('portal');
   const C = DRIVE.car, fx = P.nx * s, fz = P.nz * s;
   let kind = P.kind;
   if (C && kind === 'moon') kind = 'sky';

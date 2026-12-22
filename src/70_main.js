@@ -7,6 +7,7 @@ buildSky();
 initPhysics();
 initCars();
 initWeird();
+lightPoolInit();
 updateBlocks(BLOCK / 2, BLOCK / 2, true);
 
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3();
@@ -42,21 +43,25 @@ function goHome() {
 $('bHome').addEventListener('click', () => { rkCancel(); if (DRIVE.car) exitCar(); goHome(); toast(t('main.doma')); });
 
 // quality: 'auto' starts low on touch devices and drops a level when the frame rate stays low
+const LOC = { onRoof: false, inSec: false, inApt: false, inStair: false, lp: new THREE.Vector3(), ap: new THREE.Vector3() };
 const QK = ['ui.q_low', 'ui.q_mid', 'ui.q_high'];
 let QMODE = localStorage.getItem('brezh.q') ?? 'auto';
 let Q = QMODE === 'auto' ? (isTouch ? 0 : 1) : +QMODE;
 // dynamic resolution: below 45 fps the picture gets up to 40% coarser before the quality level drops
 let PRB = 1, DR = 1;
-function setDR(v) { DR = clamp(v, 0.6, 1); renderer.setPixelRatio(PRB * DR); renderer.setSize(innerWidth, innerHeight); }
+function setDR(v) { DR = clamp(v, 0.6, 1); renderer.setPixelRatio(PRB * DR); renderer.setSize(innerWidth, innerHeight); postSize(); }
 function applyQuality() {
   PRB = Q === 0 ? Math.min(1, devicePixelRatio) * 0.8 : Q === 1 ? Math.min(1.5, devicePixelRatio) : Math.min(2, devicePixelRatio);
   renderer.setPixelRatio(PRB * DR);
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = Q > 0;
+  renderer.shadowMap.needsUpdate = true;
   const cl = LIV.chandLight; cl.castShadow = Q > 0; cl.shadow.camera.far = 7; cl.shadow.mapSize.set(Q === 2 ? 1024 : 512, Q === 2 ? 1024 : 512);
   if (cl.shadow.map) { cl.shadow.map.dispose(); cl.shadow.map = null; }
   scene.traverse(o => { if (o.material && !Array.isArray(o.material)) o.material.needsUpdate = true; });
   worldR = Q === 0 ? 1 : 2;
+  SKY.dome.material.uniforms.uHi.value = Q > 0 ? 1 : 0;
+  gfxQuality();
   lodApply();
 }
 function setQualityMode(m) {
@@ -75,7 +80,7 @@ function watchFps(dt) {
   FPS.low = fps < 26 ? FPS.low + 1 : 0;
   if (FPS.low >= 4) { FPS.low = 0; Q--; applyQuality(); updateBlocks(PL.x, PL.z, true); toast(t('ui.q_down', { q: t(QK[Q]) }), 3); }
 }
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); postSize(); });
 
 // save: where the player is, and which entrance and apartment were active
 const SAVE_KEY = 'brezh.save.v1';
@@ -98,7 +103,8 @@ function loadGame() {
     if (sec) activate(sec, S.k || 1, S.s || 1);
   }
   if (S.inside && !S.sec) return false;
-  tp(S.x, S.inside ? S.y : 0, S.z, S.yaw, 0);
+  // outside: whatever solid is under the saved height, a roof included
+  tp(S.x, S.inside ? S.y : groundAt(S.x, S.z, Math.min(S.y || 0, 60)), S.z, S.yaw, 0);
   return true;
 }
 addEventListener('pagehide', saveGame);
@@ -134,14 +140,16 @@ for (const r of ['living', 'torsher', 'kit', 'corr']) setRoom(r, true, false);
 showMenu(true);
 
 // where the player is relative to the active section
-const LOC = { inSec: false, inApt: false, inStair: false, lp: new THREE.Vector3(), ap: new THREE.Vector3() };
 function locate() {
-  const L = LOC; L.inSec = L.inApt = L.inStair = false;
+  const L = LOC; L.inSec = L.inApt = L.inStair = L.onRoof = false;
   if (!ACT.sec || MAD.mode) return;
   L.lp.set(PL.x, PL.y, PL.z).applyMatrix4(ACT.sec.inv);
   const lp = L.lp;
-  L.inSec = Math.abs(lp.x) < 9.6 && lp.z > -5.6 && lp.z < 5.45 && lp.y > -1;
-  L.inStair = L.inSec && Math.abs(lp.x) < 1.58;
+  // on the roof you are outside, except in the booth over the stairs
+  const roof = ACT.sec.roofY, booth = Math.abs(lp.x) < 1.62 && lp.z > HATCH.zb && lp.z < HATCH.zf && lp.y < roof + 1.8;
+  L.inSec = Math.abs(lp.x) < 9.6 && lp.z > -5.6 && lp.z < 5.45 && lp.y > -1 && (lp.y < roof - 0.7 || booth);
+  L.onRoof = !L.inSec && Math.abs(lp.x) < 9.6 && Math.abs(lp.z) < 5.6 && Math.abs(lp.y - roof) < 3;
+  L.inStair = L.inSec && (booth || Math.abs(lp.x) < 1.58);
   L.inApt = L.inSec && !L.inStair;
   if (L.inApt) L.ap.set(PL.x, PL.y, PL.z).applyMatrix4(_m.copy(APT.group.matrixWorld).invert());
 }
@@ -158,7 +166,8 @@ function updateWhere(dt) {
   whereT -= dt; if (whereT > 0) return; whereT = 0.25;
   const sec = ACT.sec; let txt = '';
   if (LOC.inApt) txt = t('where.apt', { street: sec.street, house: sec.house, apt: aptNumber(sec.p, ACT.k, ACT.s), floor: ACT.k });
-  else if (LOC.inStair) { const k = clamp(Math.round((LOC.lp.y - F1) / FH) + 1, 1, secFloors()); txt = t('where.stair', { street: sec.street, house: sec.house, p: sec.p, at: LOC.lp.y < F1 - 0.3 ? t('where.entrance') : t('where.floor', { k }) }) + (inCabin(LOC.lp) ? t('where.lift') : ''); }
+  else if (LOC.inStair) { const k = clamp(Math.round((LOC.lp.y - F1) / FH) + 1, 1, secFloors()); txt = t('where.stair', { street: sec.street, house: sec.house, p: sec.p, at: LOC.lp.y < F1 - 0.3 ? t('where.entrance') : LOC.lp.y > floorY(secFloors() + 1) - 0.5 ? t('where.attic') : t('where.floor', { k }) }) + (inCabin(LOC.lp) ? t('where.lift') : ''); }
+  else if (LOC.onRoof) txt = t('where.roof', { street: sec.street, house: sec.house });
   else { const n = nearestSection(PL, 40); txt = n ? t('where.street', { street: n.street, house: n.house, p: n.p }) : (Math.abs(((PL.x % BLOCK) + BLOCK) % BLOCK - 0) < 8 || Math.abs(((PL.x % BLOCK) + BLOCK) % BLOCK - BLOCK) < 8 ? STREETS_X[((Math.floor((PL.x + BLOCK / 2) / BLOCK) % 10) + 10) % 10] : STREETS_Z[((Math.floor((PL.z + BLOCK / 2) / BLOCK) % 10) + 10) % 10]); }
   $('where').textContent = txt;
 }
@@ -174,13 +183,13 @@ function step(dt) {
   if (!LOC.inSec && !MAD.mode) { const s = nearestSection(PL, 7); if (s && s !== ACT.sec) { activate(s, 1, 1); locate(); } }
   followDoor();
   APT.on = APT.group.visible = LOC.inSec;
-  STAIR.on = !!ACT.sec; STAIR.group.visible = ACT.sec && (LOC.inSec || ACT.sec.ent.distanceTo(_p.set(PL.x, 0, PL.z)) < 40);
+  STAIR.on = !!ACT.sec; STAIR.group.visible = ACT.sec && (LOC.inSec || ACT.sec.ent.distanceTo(_p.set(PL.x, 0, PL.z)) < (PL.y > 8 ? 25 : 40));
   updateMovers(dt);
   for (const f of devices) f(dt, TT);
   updateElevator(dt, LOC.inSec ? LOC.lp : null);
   weirdUpdate(dt);
   if (!DRIVE.car && !WEIRD.ride && !MAD.mode) updatePlayer(dt, indoor);
-  if (updateBlocks(PL.x, PL.z) || frameN % 30 === 0) syncDynamic(); else if (frameN % 3 === 0) buildPending();
+  if (updateBlocks(PL.x, PL.z) || frameN % 30 === 0) syncDynamic(); else if (pendingBlocks.length && (frameN % 3 === 0 || nearPending())) buildPending();
   lodTick(dt);
   netUpdate(dt);
   stepPhysics(dt);
@@ -196,6 +205,9 @@ function step(dt) {
   } else loopSound('wind', false);
   if (STAIR.group.visible) updateStairLights(LOC.inSec ? LOC.lp : _p.set(0, 0, 5), TT);
   updateSky(TT, camera, dt);
+  gfxTick();
+  fwTick(dt);
+  questTick(dt);
   loopSound('street', !indoor, { f: 260, type: 'lowpass', gain: 0.05 });
   hoverTargets.length = 0;
   if (APT.group.visible) hoverTargets.push(APT.group);
@@ -213,18 +225,18 @@ function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, clock.getDelta());
   if (!paused) { step(dt); watchFps(dt); }
-  renderer.render(scene, camera);
+  draw();
 }
 frame();
 
 // test hooks
 window.__game = {
-  THREE, CANNON, renderer, PHYS, PART, emit, CARS, DRIVE, keys, roadW, roadS, enterCar, exitCar, throwSnowball, burst, scene, camera, PL, ACT, ELEV, LOC, APT_DOORS, rooms, blocks, spaces, setRoom, get worldCols() { return worldCols; }, tp, goHome, activate, placeApt, useHover, elevCall, LOD, buildBlock, disposeBlock, liteGeo, syncDynamic, WEIRD, weirdAt, warpFrom, MAD, explode, blackHole, TOR, tornado, MET, meteorShower, WPN, wpnSwitch, wpnPress, wpnRelease, rocketFire, MON, monSpawn, monClear, BIG, bigStart, bigEnd, KINDS, tankFire, spawnCar, PORT, portalGo, portAll, roadSpot, FLYS, MH, mhAdd, moonG, MV, mvAdd, mvEnter, mvExit, mvFire, mvHop, mvSpawnRobot, AL, alAdd, alUfo, alBossStart, alHit, alBoom, AB, abDamage, abCenter, RK, rkNear, rkBoard, QUAKE, quake, crackSpot, crackSpawn, isRuin, RUIN, ruinTilt, BOSS, bossStart, PARK, moonEnter, fallStart, dropSpawn, strikeStart, NET, netCreate, netJoin, netLeave, netEmo, netPingHere,
+  THREE, CANNON, renderer, draw, segHit, floorY, HATCH, ATTIC, FW, fwBurst, QST, questStart, questEvent, POST, PHYS, PART, emit, CARS, DRIVE, keys, roadW, roadS, enterCar, exitCar, throwSnowball, burst, scene, camera, PL, ACT, ELEV, LOC, APT_DOORS, rooms, blocks, spaces, setRoom, get worldCols() { return worldCols; }, tp, goHome, activate, placeApt, useHover, elevCall, LOD, buildBlock, disposeBlock, liteGeo, syncDynamic, WEIRD, weirdAt, warpFrom, MAD, explode, blackHole, TOR, tornado, MET, meteorShower, WPN, wpnSwitch, wpnPress, wpnRelease, rocketFire, MON, monSpawn, monClear, BIG, bigStart, bigEnd, KINDS, tankFire, spawnCar, PORT, portalGo, portAll, roadSpot, FLYS, MH, mhAdd, moonG, MV, mvAdd, mvEnter, mvExit, mvFire, mvHop, mvSpawnRobot, AL, alAdd, alUfo, alBossStart, alHit, alBoom, AB, abDamage, abCenter, RK, rkNear, rkBoard, QUAKE, quake, crackSpot, crackSpawn, isRuin, RUIN, ruinTilt, BOSS, bossStart, PARK, moonEnter, fallStart, dropSpawn, strikeStart, NET, netCreate, netJoin, netLeave, netEmo, netPingHere,
   get hover() { return hover ? hover.label() : null; },
   look(yaw, pitch) { PL.yaw = yaw; PL.pitch = pitch; },
   // deterministic stepping for automated tests (rAF is throttled in hidden tabs)
   play() { startPlay(false); },
-  sim(n, codes = []) { for (const c of codes) keys[c] = true; for (let i = 0; i < n; i++) step(1 / 60); for (const c of codes) keys[c] = false; renderer.render(scene, camera); return this.info(); },
+  sim(n, codes = []) { for (const c of codes) keys[c] = true; for (let i = 0; i < n; i++) step(1 / 60); for (const c of codes) keys[c] = false; draw(); return this.info(); },
   aptToWorld, secToWorld: (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(ACT.sec.m),
   info: () => ({ v: VERSION, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, blocks: blocks.size, pos: [PL.x, PL.y, PL.z].map(v => +v.toFixed(2)), where: $('where').textContent })
 };

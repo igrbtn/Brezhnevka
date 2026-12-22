@@ -12,30 +12,32 @@ function explode(x, y, z, k = 1) {
   if (!_boomM) _boomM = new THREE.SpriteMaterial({ map: T.glow, color: 0xffa040, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
   const fb = new THREE.Sprite(_boomM.clone()); fb.position.set(x, y + 1, z); scene.add(fb);
   BOOMS.push({ fb, t: 0, k });
-  BOOM_L.position.set(x, y + 2, z); BOOM_L.intensity = 2500 * k;
+  BOOM_L.position.set(x, y + 2, z); BOOM_L.intensity = 2500 * k; BOOM_L.distance = 45; BOOM_L.color.setHex(0xff8a30);
+  PART.fl = MAD.mode === 'moon' ? 0.02 : groundAt(x, z, y + 0.3) + 0.02;
   for (let i = 0; i < 70 * k; i++) { const a = Math.random() * 6.28, s = (4 + Math.random() * 10) * k; emit(PART.add, x, y + 0.6, z, Math.cos(a) * s, 2 + Math.random() * 9 * k, Math.sin(a) * s, 0.5 + Math.random() * 0.6, 0.18 + Math.random() * 0.2, 1, 0.45 + Math.random() * 0.4, 0.08, 4, 1.2, 0.6); }
   for (let i = 0; i < 50 * k; i++) emit(PART.soft, x + R_(1.5), y + 0.5 + Math.random() * 2, z + R_(1.5), R_(3) * k, (2 + Math.random() * 4) * k, R_(3) * k, 2.5 + Math.random() * 2, 0.5 + Math.random() * 0.6, 0.16, 0.15, 0.17, -0.6, 0.8, 1.4);
   burst(x, y + 0.5, z, 50 * k, 'spark', 2 * k); burst(x, y + 0.3, z, 60, 'snow', 2 * k);
   noiseBurst(1.4, 120, 0.8, Math.min(1, 0.6 * k), 'lowpass'); noiseBurst(0.5, 2600, 0.7, 0.3 * k, 'bandpass', 400); tone(42, 1.2, 0.3, 'sine');
   // the blast: props fly, cars jump, the player is thrown
-  const R = 9 * k;
+  PART.fl = 0.02;
+  const R = 9 * k, y1 = y + 1;
   for (const P of PHYS.props.values()) {
     const b = P.b; if (b.type !== CANNON.Body.DYNAMIC) continue;
-    const dx = b.position.x - x, dz = b.position.z - z, d = Math.hypot(dx, dz);
-    if (d > R) continue;
+    const dx = b.position.x - x, dz = b.position.z - z, d = Math.hypot(dx, b.position.y - y, dz);
+    if (d > R || wallBetween(x, y1, z, b.position.x, b.position.y + 0.3, b.position.z)) continue;
     const f = (1 - d / R) * 14 * k, l = d || 1;
     b.wakeUp(); b.velocity.x += dx / l * f; b.velocity.z += dz / l * f; b.velocity.y += f * 0.8; b.angularVelocity.set(R_(8), R_(8), R_(8));
   }
   for (const C of CARS.values()) {
     if (C.remoteBy) continue;
-    const b = C.b, dx = b.position.x - x, dz = b.position.z - z, d = Math.hypot(dx, dz);
-    if (d > R || C === DRIVE.car) continue;
+    const b = C.b, dx = b.position.x - x, dz = b.position.z - z, d = Math.hypot(dx, b.position.y - y, dz);
+    if (d > R || C === DRIVE.car || wallBetween(x, y1, z, b.position.x, b.position.y + 0.3, b.position.z)) continue;
     const f = (1 - d / R) * 10 * k, l = d || 1;
     b.wakeUp(); b.velocity.x += dx / l * f; b.velocity.z += dz / l * f; b.velocity.y += f; b.angularVelocity.set(R_(3), R_(2), R_(3));
   }
   const who = DRIVE.car ? DRIVE.car.b.position : _p.set(PL.x, PL.y, PL.z), d = Math.hypot(who.x - x, who.z - z);
   PHYS.shake = Math.min(1.6, PHYS.shake + clamp(1.4 - d / 30, 0, 1.4) * k);
-  if (d < R * 0.6 && Math.abs(who.y - y) < 4) knock(x, z, 8 + 6 * k * (1 - d / R));
+  if (d < R * 0.6 && Math.abs(who.y - y) < 4 && !wallBetween(x, y1, z, who.x, who.y + 1, who.z)) knock(x, z, 8 + 6 * k * (1 - d / R));
 }
 function boomTick(dt) {
   BOOM_L.intensity *= Math.exp(-dt * 6);
@@ -71,7 +73,7 @@ function dropSpawn() {
   for (let k = 0; k < 6 && !ok; k++) {
     const a = Math.random() * 6.28, r = 3 + Math.random() * 10;
     x = P.x + v.x * 1.6 + Math.cos(a) * r; z = P.z + v.z * 1.6 + Math.sin(a) * r;
-    ok = !blockedAt(x, z, 0.5, x, z) && groundAt(x, z, 1) < 0.3;
+    ok = !solidAt(x, z, 0.5) && groundAt(x, z, 1) < 0.3;
   }
   if (!ok) return;
   const G = dropGeos(), isCar = Math.random() < 0.65;
@@ -552,6 +554,6 @@ function madUpdate(dt) {
   if (!fight && outside && w > 0.5 && MAD.boomT <= 0) {
     MAD.boomT = 5 + Math.random() * 9;
     const a = Math.random() * 6.28, r = 25 + Math.random() * 50, x = PL.x + Math.cos(a) * r, z = PL.z + Math.sin(a) * r;
-    if (!blockedAt(x, z, 0.5, x, z)) explode(x, groundAt(x, z, 2), z, 0.8 + Math.random() * 0.8);
+    if (!solidAt(x, z, 0.5)) explode(x, groundAt(x, z, 2), z, 0.8 + Math.random() * 0.8);
   }
 }

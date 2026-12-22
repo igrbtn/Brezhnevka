@@ -32,7 +32,20 @@ function bendMat(m) {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uBend = WEIRD.bend;
     sh.vertexShader = 'uniform float uBend;\n' + sh.vertexShader.replace('#include <project_vertex>', BEND_VS);
+    if (!m.userData.sparkle) return;
+    sh.vertexShader = 'varying vec3 vGw;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+      { vec4 gw = vec4(transformed, 1.0);
+      #ifdef USE_INSTANCING
+        gw = instanceMatrix * gw;
+      #endif
+      vGw = (modelMatrix * gw).xyz; }`);
+    sh.fragmentShader = 'varying vec3 vGw;\nfloat gh(vec3 p){ p = fract(p * 0.3183 + vec3(0.1, 0.17, 0.13)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }\n'
+      + sh.fragmentShader.replace('#include <opaque_fragment>', `{ vec3 toC = cameraPosition - vGw; float gd = length(toC);
+        if (gd < 16.0) { vec3 cell = floor(vGw * 28.0); float g0 = gh(cell); float tw = pow(max(0.0, sin(g0 * 60.0 + dot(toC / gd, vec3(23.0, 31.0, 19.0)))), 12.0);
+          outgoingLight += step(0.975, g0) * tw * (reflectedLight.directDiffuse + 0.02) * 9.0 * smoothstep(16.0, 5.0, gd); } }
+      #include <opaque_fragment>`);
   };
+  m.customProgramCacheKey = () => (m.userData.sparkle ? 'bend-sparkle' : 'bend');
   m.needsUpdate = true;
 }
 function bendTree(root) { root.traverse(o => { if (o.material) for (const m of [].concat(o.material)) bendMat(m); }); }
@@ -330,7 +343,7 @@ function rideTick(dt) {
 function initWeird() {
   for (const m of [...W_M.car, W_M.carGlass, M.snow, M.rubber, M.chrome]) bendMat(m);
   for (const k in PT) if (PT[k] && PT[k].im) for (const m of [].concat(PT[k].im.material)) bendMat(m);
-  bendMat(W_M.ground); bendMat(W_M.glowPts); bendMat(W_M.porchGlow); bendMat(W_M.pool);
+  bendMat(W_M.cone); bendMat(W_M.ground); bendMat(W_M.glowPts); bendMat(W_M.porchGlow); bendMat(W_M.pool);
   // the ground follows the camera in 40 m steps: give it vertices so it can bend
   SKY.ground.geometry.dispose();
   SKY.ground.geometry = quadsGeo([[-240, 240, -240, 240]], (u, v) => [u, 0, v], [0, 1, 0]);
@@ -369,7 +382,7 @@ function updateSilhouette(w, tt) {
 
 // ---------- per frame ----------
 // fog takes the colour of the sky at the horizon (50_world.js buildSky), so the far city fades into the sky
-const _wv = new THREE.Vector3(), _base = new THREE.Color().setRGB(0.17, 0.12, 0.13, THREE.SRGBColorSpace), _odd = new THREE.Color().setRGB(0.3, 0.07, 0.32, THREE.SRGBColorSpace);
+const _wv = new THREE.Vector3(), _base = new THREE.Color().setRGB(0.25, 0.19, 0.25, THREE.SRGBColorSpace), _odd = new THREE.Color().setRGB(0.34, 0.09, 0.36, THREE.SRGBColorSpace);
 function weirdUpdate(dt) {
   const w = WEIRD.w = weirdAt(PL.x, PL.z), tt = TT;
   if (WEIRD.ride) rideTick(dt);

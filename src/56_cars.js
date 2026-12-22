@@ -188,7 +188,7 @@ function exitCar() {
     const x = p.x + o.x, z = p.z + o.z;
     // on whatever the car stands on (a roof, a ramp), not on the street under it
     const y = groundAt(x, z, p.y);
-    if (!blockedAt(x, z, y, x, z) || side === 2.4) { spot = [x, z, y]; if (!blockedAt(x, z, y, x, z)) break; }
+    if (!solidAt(x, z, y) || side === 2.4) { spot = [x, z, y]; if (!solidAt(x, z, y)) break; }
   }
   DRIVE.car = null;
   for (const h of C.V.heads) h.material = carMats.headOff;
@@ -215,7 +215,7 @@ function kickProp(C, o) {
   const P = o.userData.prop, snowy = P.spec.type === 'snow';
   burst(o.position.x, o.position.y + 0.2, o.position.z, snowy ? 40 : 18, snowy ? 'snow' : 'dust', Math.min(1.8, sp / 7));
   if (!snowy && sp > 6) burst(o.position.x, o.position.y + 0.3, o.position.z, 14, 'spark', 0.8);
-  if (C === DRIVE.car) { PHYS.shake = Math.min(0.8, PHYS.shake + sp * 0.025); DRIVE.smash++; }
+  if (C === DRIVE.car) { PHYS.shake = Math.min(0.8, PHYS.shake + sp * 0.025); DRIVE.smash++; questEvent('smash'); }
   noiseBurst(0.18, P.spec.type === 'bin' || P.spec.type === 'cont' ? 700 : 260, 1.4, Math.min(0.6, sp * 0.04), 'bandpass');
 }
 const BREAKQ = [], _zeroM = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -349,6 +349,7 @@ function breakLamps() {
     B.lampIM.setMatrixAt(L.i, _zeroM); B.lampIM.instanceMatrix.needsUpdate = true;
     const pa = B.lampPts.geometry.attributes.position; pa.setY(L.i, -500); pa.needsUpdate = true;
     if (B.lampPool) { const pp = B.lampPool.geometry.attributes.position; for (let k = 0; k < 4; k++) pp.setY(L.i * 4 + k, -500); pp.needsUpdate = true; }
+    if (B.lampCone) { const cp = B.lampCone.geometry.attributes.position; for (let k = 0; k < B.coneV; k++) cp.setY(L.i * B.coneV + k, -500); cp.needsUpdate = true; }
     const P = spawnProp({ id: B.key + ':L' + L.i, type: 'pole', x: L.base.x, y: 3.52, z: L.base.z, ry: L.ry, awake: true }, B.key);
     const [vx, vz] = L.v;
     if (P) { P.b.velocity.set(vx * 0.35, 0.5, vz * 0.35); P.b.angularVelocity.set(vz * 0.22, R_(0.6), -vx * 0.22); }

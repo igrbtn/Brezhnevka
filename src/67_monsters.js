@@ -92,7 +92,7 @@ function monTick(dt, fight) {
     MON.t = 4 + Math.random() * 5;
     const a = Math.random() * 6.28, r = 35 + Math.random() * 20, x = PL.x + Math.cos(a) * r, z = PL.z + Math.sin(a) * r;
     const kinds = w > 0.45 ? ['snowman', 'snowman', 'blob', 'shadow'] : ['snowman', 'blob'];
-    if (!blockedAt(x, z, 0.5, x, z) && groundAt(x, z, 3) < 2) monSpawn(pick(kinds), x, z);
+    if (!solidAt(x, z, 0.5) && groundAt(x, z, 3) < 2) monSpawn(pick(kinds), x, z);
   }
   if (!MON.list.length) return;
   const car = DRIVE.car, P = car ? car.b.position : _p.set(PL.x, PL.y, PL.z), sp = car ? Math.hypot(car.b.velocity.x, car.b.velocity.z) : 0;

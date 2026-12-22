@@ -191,7 +191,7 @@ function placeSpace(sp, matrix) {
 let worldCols = [], worldSurfs = [];
 const dynCols = [];   // colliders of moving physics objects (cars), refreshed every frame
 function overlapCol(c, x, z, b0, b1) {
-  if (c.ramp || c.obb || (c.on && !c.on())) return false;
+  if (x < c.x0 - R || x > c.x1 + R || z < c.z0 - R || z > c.z1 + R || c.ramp || c.obb || (c.on && !c.on()) || (c.cut && c.cut(x, z))) return false;
   const dy = c.dy ? c.dy() : 0;
   if (b1 <= c.y0 + dy || b0 >= c.y1 + dy) return false;
   const cx = x < c.x0 ? c.x0 : x > c.x1 ? c.x1 : x, cz = z < c.z0 ? c.z0 : z > c.z1 ? c.z1 : z;
@@ -207,11 +207,13 @@ function blockedAt(x, z, y, ox, oz) {
 }
 function surfH(s, x, z) {
   if (s.on && !s.on()) return null;
-  if (x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1) return null;
+  if (x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1 || (s.cut && s.cut(x, z))) return null;
   let h;
   if (s.ya === s.yb) h = s.ya; else { let t = ((s.ax === 'x' ? x : z) - s.a) / (s.b - s.a); t = t < 0 ? 0 : t > 1 ? 1 : t; h = s.ya + (s.yb - s.ya) * t; }
   return h + (s.dy ? s.dy() : 0);
 }
+// is there a wall right here (blockedAt lets out whoever already stands in one)
+const solidAt = (x, z, y) => blockedAt(x, z, y, 1e6, 1e6);
 function groundAt(x, z, y) {
   let best = 0; const lim = y + STEP;
   for (const sp of spaces) if (sp.on) for (const s of sp.wsurfs) { const h = surfH(s, x, z); if (h !== null && h <= lim && h > best) best = h; }
@@ -225,6 +227,78 @@ function ceilAt(x, z, y) {
   for (const s of worldSurfs) { const h = surfH(s, x, z); if (h !== null && h > lim && h < best) best = h; }
   return best;
 }
+
+// ---------- segment against everything solid ----------
+// where a flying thing going from a to b first meets a wall, a roof, a tree, a car or a prop: { t, x, y, z, c, prop }.
+// r is its radius; los: only walls count and the ones the ray starts in are skipped (is there a wall between two points)
+const _hit = { t: 1, x: 0, y: 0, z: 0, c: null, prop: null, on: false };
+let _seg = null;
+function slab(o, d, lo, hi, w) {
+  if (Math.abs(d) < 1e-9) return o >= lo && o <= hi;
+  let a = (lo - o) / d, b = (hi - o) / d; if (a > b) { const k = a; a = b; b = k; }
+  if (a > w[0]) w[0] = a; if (b < w[1]) w[1] = b;
+  return w[0] <= w[1];
+}
+const _w = [0, 1];
+function segBox(ax, ay, az, dx, dy, dz, x0, x1, y0, y1, z0, z1) {
+  _w[0] = -1e9; _w[1] = 1e9;
+  if (!slab(ax, dx, x0, x1, _w) || !slab(ay, dy, y0, y1, _w) || !slab(az, dz, z0, z1, _w)) return -1;
+  if (_w[1] < 0 || _w[0] > 1) return -1;
+  return _w[0] <= 0 ? 0 : _w[0];
+}
+const _segQ = new THREE.Quaternion(), _segO = new THREE.Vector3(), _segD = new THREE.Vector3();
+function colObb(c) {
+  if (c.obb) return c.obb;
+  if (!c._o) {
+    const r = c.ramp, q = new THREE.Quaternion();
+    if (r.axis === 'z') q.setFromEuler(new THREE.Euler(r.dir > 0 ? -r.a : r.a, 0, 0)); else q.setFromEuler(new THREE.Euler(0, 0, r.dir > 0 ? r.a : -r.a));
+    c._o = { p: [r.cx, r.cy, r.cz], q: [q.x, q.y, q.z, q.w], h: r.h };
+  }
+  return c._o;
+}
+function segCol(c) {
+  const s = _seg, H = _hit;
+  if (c.on && !c.on()) return;
+  let t;
+  if (c.ramp || c.obb) {
+    const o = colObb(c), far = Math.max(o.h[0], o.h[1], o.h[2]) * 1.8 + s.r;
+    if (o.p[0] < s.x0 - far || o.p[0] > s.x1 + far || o.p[2] < s.z0 - far || o.p[2] > s.z1 + far) return;
+    _segQ.set(-o.q[0], -o.q[1], -o.q[2], o.q[3]);
+    _segO.set(s.ax - o.p[0], s.ay - o.p[1], s.az - o.p[2]).applyQuaternion(_segQ); _segD.set(s.dx, s.dy, s.dz).applyQuaternion(_segQ);
+    t = segBox(_segO.x, _segO.y, _segO.z, _segD.x, _segD.y, _segD.z, -o.h[0] - s.r, o.h[0] + s.r, -o.h[1] - s.r, o.h[1] + s.r, -o.h[2] - s.r, o.h[2] + s.r);
+  } else {
+    if (c.x0 > s.x1 || c.x1 < s.x0 || c.z0 > s.z1 || c.z1 < s.z0) return;
+    const dy = c.dy ? c.dy() : 0;
+    t = segBox(s.ax, s.ay, s.az, s.dx, s.dy, s.dz, c.x0 - s.r, c.x1 + s.r, c.y0 + dy - s.r, c.y1 + dy + s.r, c.z0 - s.r, c.z1 + s.r);
+  }
+  if (t < 0 || t >= H.t && H.on || (s.los && t === 0)) return;
+  if (c.cut && c.cut(s.ax + s.dx * t, s.az + s.dz * t)) return;
+  H.t = t; H.c = c; H.prop = null; H.on = true;
+}
+function segHit(ax, ay, az, bx, by, bz, r = 0, los = false) {
+  const H = _hit, dx = bx - ax, dy = by - ay, dz = bz - az;
+  H.t = 1; H.c = H.prop = null; H.on = false;
+  _seg = { ax, ay, az, dx, dy, dz, r, los, x0: Math.min(ax, bx) - r, x1: Math.max(ax, bx) + r, z0: Math.min(az, bz) - r, z1: Math.max(az, bz) + r };
+  for (const c of worldCols) segCol(c);
+  for (const sp of spaces) if (sp.on) for (const c of sp.wcols) segCol(c);
+  if (!los) {
+    const own = DRIVE.car && DRIVE.car.col;
+    for (const c of dynCols) if (c !== own) segCol(c);
+    const L2 = dx * dx + dy * dy + dz * dz || 1;
+    for (const P of PHYS.props.values()) {
+      if (P.spec.thrown || P.spec.type === 'pole') continue;
+      const p = P.b.position, ex = p.x - ax, ey = p.y - ay, ez = p.z - az, R0 = P.b.boundingRadius * 0.8 + r;
+      const t = clamp((ex * dx + ey * dy + ez * dz) / L2, 0, 1), gx = ex - dx * t, gy = ey - dy * t, gz = ez - dz * t;
+      if (gx * gx + gy * gy + gz * gz < R0 * R0 && (!H.on || t < H.t)) { H.t = t; H.c = null; H.prop = P; H.on = true; }
+    }
+    // the street itself
+    if (by < r && dy < 0) { const t = clamp((r - ay) / dy, 0, 1); if (!H.on || t < H.t) { H.t = t; H.c = H.prop = null; H.on = true; } }
+  }
+  if (!H.on) return null;
+  H.x = ax + dx * H.t; H.y = ay + dy * H.t; H.z = az + dz * H.t;
+  return H;
+}
+const wallBetween = (ax, ay, az, bx, by, bz) => { const h = segHit(ax, ay, az, bx, by, bz, 0, true); return !!h && h.t < 0.93; };
 
 // ---------- movers and interaction ----------
 const movers = [];
@@ -326,6 +400,8 @@ const SFX = {
   flush: () => { noiseBurst(2.6, 700, 0.6, 0.35, 'lowpass', 220); noiseBurst(0.3, 300, 1, 0.3, 'lowpass'); },
   ignite: () => noiseBurst(0.15, 3200, 2, 0.28),
   slide: () => noiseBurst(0.9, 400, 2, 0.08, 'bandpass', 900),
+  snowstep: () => noiseBurst(0.11, 1500 + Math.random() * 500, 0.8, 0.045, 'bandpass', 700),
+  step: () => noiseBurst(0.06, 190, 1, 0.06, 'lowpass'),
   jump: () => noiseBurst(0.12, 300, 1, 0.12, 'lowpass')
 };
 function sfx(n) { try { if (SFX[n]) SFX[n](); } catch (e) { /* audio is optional */ } }

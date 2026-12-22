@@ -143,6 +143,16 @@ function updateProps(dt) {
     if (P.dead) { removeProp(P); continue; }
     if (P.life) { P.life -= dt; if (P.life <= 0) { removeProp(P); continue; } }
     const b = P.b;
+    // a snowball flies half a metre per step and walls are 0.3 m: follow its path, not only its position
+    if (P.spec.thrown && b.position.y < 2000) {
+      const o = P.from || (P.from = { x: P.spec.x, y: P.spec.y, z: P.spec.z });
+      const h = segHit(o.x, o.y, o.z, b.position.x, b.position.y, b.position.z, P.r * 0.5);
+      if (h) {
+        if (h.prop) { const v = b.velocity, B = h.prop.b, k = Math.min(1.2, 3 / (B.mass || 1)); B.wakeUp(); B.velocity.x += v.x * k * 0.35; B.velocity.y += 1.2 * k; B.velocity.z += v.z * k * 0.35; }
+        burst(h.x, h.y, h.z, P.r < 0.09 ? 14 : 34, 'snow', 1); sfx('thud'); b.position.set(h.x, h.y, h.z); removeProp(P); continue;
+      }
+      o.x = b.position.x; o.y = b.position.y; o.z = b.position.z;
+    }
     if (b.sleepState === CANNON.Body.SLEEPING && P.drawn) continue;
     P.drawn = true;
     _p3.set(b.position.x, b.position.y, b.position.z); _q.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
@@ -155,7 +165,7 @@ function updateProps(dt) {
 function throwSnowball() {
   if (LOC.inSec || DRIVE.car) { toast(t('physics.snezhki_tolko_na')); return; }
   const d = new THREE.Vector3(); camera.getWorldDirection(d);
-  const p = camera.position.clone().addScaledVector(d, 0.5);
+  const p = camera.position.clone().addScaledVector(d, 0.2);
   const P = spawnProp({ id: 'ball' + Math.random(), type: 'snow', r: 0.1, x: p.x, y: p.y, z: p.z, awake: true, thrown: true, life: 6 });
   if (!P) return;
   P.b.velocity.set(d.x * 19, d.y * 19 + 2.5, d.z * 19);
@@ -166,7 +176,7 @@ function throwSnowball() {
 // ---------- particles: one pool with normal blending, one additive for sparks ----------
 const PART = {};
 function makePool(N, additive) {
-  const P = { N, i: 0, pos: new Float32Array(N * 3), vel: new Float32Array(N * 3), life: new Float32Array(N), max: new Float32Array(N), size: new Float32Array(N), col: new Float32Array(N * 3), grav: new Float32Array(N), drag: new Float32Array(N), grow: new Float32Array(N), alpha: new Float32Array(N), sz: new Float32Array(N) };
+  const P = { N, i: 0, pos: new Float32Array(N * 3), vel: new Float32Array(N * 3), life: new Float32Array(N), max: new Float32Array(N), size: new Float32Array(N), col: new Float32Array(N * 3), grav: new Float32Array(N), drag: new Float32Array(N), grow: new Float32Array(N), alpha: new Float32Array(N), sz: new Float32Array(N), fl: new Float32Array(N), idle: false };
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(P.pos, 3).setUsage(THREE.DynamicDrawUsage));
   g.setAttribute('color', new THREE.BufferAttribute(P.col, 3).setUsage(THREE.DynamicDrawUsage));
@@ -176,16 +186,17 @@ function makePool(N, additive) {
     uniforms: { uScale: SKY.snowU.uScale }, transparent: true, depthWrite: false,
     blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, vertexColors: true,
     vertexShader: 'attribute float alpha; attribute float sz; uniform float uScale; varying float vA; varying vec3 vC; void main(){ vA = alpha; vC = color; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * mv; gl_PointSize = alpha > 0.0 ? sz * uScale / -mv.z : 0.0; }',
-    fragmentShader: 'varying float vA; varying vec3 vC; void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.1, d) * vA; if (a < 0.01) discard; gl_FragColor = vec4(vC, a); }'
+    fragmentShader: 'varying float vA; varying vec3 vC; void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.1, d) * vA; if (a < 0.01) discard; gl_FragColor = vec4(vC, a); '
+      + 'gl_FragColor.rgb = pow(max(gl_FragColor.rgb, 0.0), vec3(2.2))' + (additive ? ' * 2.6' : '') + ';\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'
   });
   P.pts = new THREE.Points(g, m); P.pts.frustumCulled = false; P.pts.renderOrder = 3; scene.add(P.pts);
   return P;
 }
-function initParticles() { PART.soft = makePool(3000, false); PART.add = makePool(1200, true); }
+function initParticles() { PART.fl = 0.02; PART.soft = makePool(isTouch ? 2000 : 3000, false); PART.add = makePool(isTouch ? 1500 : 4000, true); }
 function emit(pool, x, y, z, vx, vy, vz, life, size, r, g, b, grav = 0, drag = 0.5, grow = 0) {
   const P = pool, i = P.i; P.i = (P.i + 1) % P.N;
   P.pos[i * 3] = x; P.pos[i * 3 + 1] = y; P.pos[i * 3 + 2] = z;
-  P.vel[i * 3] = vx; P.vel[i * 3 + 1] = vy; P.vel[i * 3 + 2] = vz;
+  P.vel[i * 3] = vx; P.vel[i * 3 + 1] = vy; P.vel[i * 3 + 2] = vz; P.fl[i] = PART.fl; P.idle = false;
   P.life[i] = P.max[i] = life; P.size[i] = size; P.grav[i] = grav; P.drag[i] = drag; P.grow[i] = grow;
   P.col[i * 3] = r; P.col[i * 3 + 1] = g; P.col[i * 3 + 2] = b;
 }
@@ -199,18 +210,22 @@ function burst(x, y, z, n, kind, k = 1) {
   }
 }
 function updatePool(P, dt) {
+  P.pts.visible = !P.idle;
+  if (P.idle) return;
   const pos = P.pos, vel = P.vel;
+  let live = 0;
   for (let i = 0; i < P.N; i++) {
     if (P.life[i] <= 0) { P.alpha[i] = 0; continue; }
-    P.life[i] -= dt;
+    P.life[i] -= dt; live++;
     const dr = Math.exp(-P.drag[i] * dt);
     vel[i * 3] *= dr; vel[i * 3 + 1] = vel[i * 3 + 1] * dr - P.grav[i] * dt; vel[i * 3 + 2] *= dr;
     pos[i * 3] += vel[i * 3] * dt; pos[i * 3 + 1] += vel[i * 3 + 1] * dt; pos[i * 3 + 2] += vel[i * 3 + 2] * dt;
-    if (pos[i * 3 + 1] < 0.02) { pos[i * 3 + 1] = 0.02; vel[i * 3 + 1] *= -0.3; vel[i * 3] *= 0.6; vel[i * 3 + 2] *= 0.6; }
+    if (pos[i * 3 + 1] < P.fl[i]) { pos[i * 3 + 1] = P.fl[i]; vel[i * 3 + 1] *= -0.3; vel[i * 3] *= 0.6; vel[i * 3 + 2] *= 0.6; }
     const t = P.life[i] / P.max[i];
     P.alpha[i] = Math.min(1, t * 3) * 0.9;
     P.sz[i] = P.size[i] * (1 + P.grow[i] * (1 - t) * 6);
   }
+  P.idle = !live;
   const g = P.pts.geometry;
   g.attributes.position.needsUpdate = true; g.attributes.alpha.needsUpdate = true; g.attributes.sz.needsUpdate = true; g.attributes.color.needsUpdate = true;
 }

@@ -1,5 +1,5 @@
 // ===== player: look, walk, jump, use things =====
-const PL = { x: 0, y: 0, z: 0, vy: 0, yaw: 0, pitch: 0, ground: true, eye: 0, moved: false };
+const PL = { x: 0, y: 0, z: 0, vy: 0, yaw: 0, pitch: 0, ground: true, eye: 0, moved: false, vx: 0, vz: 0, bob: 0 };
 const keys = {}, joy = { x: 0, y: 0, id: null };
 let paused = false;
 const cvs = renderer.domElement;
@@ -68,7 +68,7 @@ function togglePause() { if (performance.now() - unlockT < 300) return; showMenu
 $('bPause').addEventListener('click', () => showMenu(true));
 function jump() { if (MV.cur) { mvHop(); return; } if (PL.ground && !paused && !DRIVE.car) { PL.vy = 3.6; PL.ground = false; sfx('jump'); } }
 
-function tp(x, y, z, yaw, pitch = 0) { PL.x = x; PL.y = y; PL.z = z; PL.vy = 0; PL.eye = y + EYE; if (yaw !== undefined) PL.yaw = yaw; PL.pitch = pitch; }
+function tp(x, y, z, yaw, pitch = 0) { PL.x = x; PL.y = y; PL.z = z; PL.vy = PL.vx = PL.vz = 0; PL.eye = y + EYE; if (yaw !== undefined) PL.yaw = yaw; PL.pitch = pitch; }
 function updatePlayer(dt, indoor) {
   let f = 0, s = 0;
   if (keys.KeyW || keys.ArrowUp) f += 1; if (keys.KeyS || keys.ArrowDown) f -= 1;
@@ -80,11 +80,15 @@ function updatePlayer(dt, indoor) {
   const run = keys.ShiftLeft || keys.ShiftRight || Math.hypot(joy.x, joy.y) > 0.92;
   const sp = indoor ? (run ? 3.0 : 1.7) : (run ? 7.5 : 3.6);
   const sy = Math.sin(PL.yaw), cy = Math.cos(PL.yaw);
-  const vx = (-sy * f + cy * s) * sp, vz = (-cy * f - sy * s) * sp;
+  // a little inertia: quick to start and stop on the ground, less steering in the air
+  const ak = 1 - Math.exp(-dt * (PL.ground ? (indoor ? 18 : 13) : 4));
+  PL.vx += ((-sy * f + cy * s) * sp - PL.vx) * ak; PL.vz += ((-cy * f - sy * s) * sp - PL.vz) * ak;
+  if (l < 0.05 && Math.hypot(PL.vx, PL.vz) < 0.05) PL.vx = PL.vz = 0;
+  const vx = PL.vx, vz = PL.vz;
   const n = Math.max(1, Math.ceil(Math.max(Math.abs(vx), Math.abs(vz)) * dt / 0.08));
   for (let i = 0; i < n; i++) {
-    const nx = PL.x + vx * dt / n; if (!blockedAt(nx, PL.z, PL.y, PL.x, PL.z)) PL.x = nx;
-    const nz = PL.z + vz * dt / n; if (!blockedAt(PL.x, nz, PL.y, PL.x, PL.z)) PL.z = nz;
+    const nx = PL.x + vx * dt / n; if (!blockedAt(nx, PL.z, PL.y, PL.x, PL.z)) PL.x = nx; else PL.vx = 0;
+    const nz = PL.z + vz * dt / n; if (!blockedAt(PL.x, nz, PL.y, PL.x, PL.z)) PL.z = nz; else PL.vz = 0;
   }
   const g = groundAt(PL.x, PL.z, PL.y);
   if (PL.vy <= 0 && g >= PL.y - (PL.ground ? 0.32 : 0.001) && g <= PL.y + (PL.ground ? STEP : 0.05)) { PL.y = g; PL.vy = 0; PL.ground = true; PL.airFrom = null; }
@@ -102,8 +106,10 @@ function updatePlayer(dt, indoor) {
   // the eye follows the feet smoothly over steps, quickly when riding or falling
   const target = PL.y + EYE;
   PL.eye += (target - PL.eye) * Math.min(1, dt * (Math.abs(target - PL.eye) > 0.6 ? 30 : 14));
-  const sh = PHYS.shake * PHYS.shake * 0.12;
-  camera.position.set(PL.x + R_(sh), PL.eye + R_(sh), PL.z + R_(sh));
+  const sh = PHYS.shake * PHYS.shake * 0.12, v = Math.hypot(PL.vx, PL.vz);
+  if (PL.ground && v > 0.4) { const b0 = Math.floor(PL.bob / Math.PI); PL.bob += dt * (3.2 + v * 1.15); if (Math.floor(PL.bob / Math.PI) !== b0) sfx(indoor || PL.y > 0.5 && LOC.inSec ? 'step' : 'snowstep'); }
+  const by = PL.ground ? (Math.abs(Math.cos(PL.bob)) - 0.6) * 0.045 * clamp(v / 4, 0, 1) : 0;
+  camera.position.set(PL.x + R_(sh), PL.eye + by + R_(sh), PL.z + R_(sh));
   camera.rotation.set(PL.pitch, PL.yaw, 0);
 }
 

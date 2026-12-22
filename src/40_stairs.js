@@ -2,13 +2,14 @@
 // Section-local frame: x -9.5..9.5, z -5.5..5.5, +z is the entrance facade, y=0 is the street.
 const STAIR = new Space('stair');
 const ACT = { sec: null, k: 1, s: 1, p: 1 };   // active section, apartment floor and side (-1 left, +1 right)
-const TOP = floorY(FLOORS) + CEIL + 0.1;
+const TOP = floorY(FLOORS + 1);   // the landing under the roof exit
 const ELEV = { y: floorY(1), at: 1, dest: 1, door: 0, state: 'closed', timer: 0, queue: [], speed: 1.5 };
 const SDOORS = [];   // static apartment doors [k][side]
 let stairLights = [], cabLight = null, entranceDoor = null;
 // lower houses reuse the 9-floor stairwell: everything above their roof is clipped away
 const STAIR_CLIP = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e4);
 let stairCap = null;
+const ATTIC = { g: null, y: TOP, door: null };   // the way out to the roof: moved to the top of whatever house is active
 const secFloors = () => (ACT.sec && ACT.sec.floors) || FLOORS;
 
 function flight(G, x0, x1, zS, zE, yS, yE, n, inner) {
@@ -65,7 +66,6 @@ function buildStairs() {
   col(G, -1.5, -0.45, 0, TOP, -1.8, -1.6); col(G, 0.45, 1.5, 0, TOP, -1.8, -1.6);
   col(G, -0.45, 0.45, 0, floorY(1), -1.8, -1.6);
   for (let k = 1; k <= FLOORS; k++) col(G, -0.45, 0.45, floorY(k) + 2.0, floorY(k) + FH, -1.8, -1.6);
-  mesh(quadsGeo([[-1.5, 1.5, -1.6, 5.2]], (u, v) => [u, TOP, v], [0, -1, 0]), M.ceil, 0, 0, 0, G);
   // elevator shaft behind the landing doors: without it the hole showed the street through the gaps
   const shaft = std({ map: T.concrete, color: 0x8a867c, roughness: 0.95, side: THREE.DoubleSide });
   bnd(-0.9, -0.86, -0.3, TOP, -3.5, -1.62, shaft, G, { cast: false });
@@ -97,7 +97,7 @@ function buildStairs() {
     const y = floorY(k);
     bnd(-1.5, 1.5, y - 0.22, y - 0.005, -1.6, 1.0, M.plaster, G); mesh(quadsGeo([[-1.5, 1.5, -1.6, 1.0]], (u, v) => [u, y, v], [0, 1, 0]), M.stairFloor, 0, 0, 0, G, { cast: false });
     surf(G, -1.5, 1.5, -1.6, 1.0, y); surf(G, -0.45, 0.45, -1.85, -1.6, y);
-    if (k < FLOORS) {
+    {
       const L = y + 1.4;
       flight(G, 0.05, 1.5, 1.0, 3.8, y, L, 8, 0.05);
       surf(G, 0.05, 1.5, 1.0, 3.8, y, L);
@@ -106,10 +106,6 @@ function buildStairs() {
       flight(G, -1.5, -0.05, 3.8, 1.0, L, floorY(k + 1), 8, -0.05);
       surf(G, -1.5, -0.05, 1.0, 3.8, floorY(k + 1), L);
       col(G, -0.05, 0.05, y, y + FH, 1.0, 3.8);
-      { const kk = k; col(G, 0.05, 1.5, y, y + FH, 1.0, 1.12, { on: () => secFloors() === kk }); }
-    } else {
-      col(G, 0.0, 1.5, y, y + FH, 1.0, 1.1);
-      bnd(0.0, 1.5, y + 0.9, y + 0.94, 1.03, 1.07, std({ color: 0x4a2a1a, roughness: 0.5 }), G);
     }
     col(G, -0.05, 0.05, 0, F1, 1.0, 3.8);
     // floor number, call button, bulbs
@@ -125,6 +121,7 @@ function buildStairs() {
     cyl(0.04, 0.04, 0.02, M.paint, 0, y + CEIL - 0.01, -0.3, G, 12, { cast: false });
     sph(0.045, M.stairBulb, 0, y + CEIL - 0.08, -0.3, G, { cast: false, recv: false });
     if (k < FLOORS) sph(0.045, M.stairBulb, 0, y + 1.4 + 2.3, 4.9, G, { cast: false, recv: false });
+    if (k === FLOORS) { bnd(-1.5, 1.5, TOP - 0.22, TOP - 0.005, -1.6, 1.0, M.plaster, G); mesh(quadsGeo([[-1.5, 1.5, -1.6, 1.0]], (u, v) => [u, TOP, v], [0, 1, 0]), M.stairFloor, 0, 0, 0, G, { cast: false }); surf(G, -1.5, 1.5, -1.6, 1.0, TOP); }
     // landing doors of the elevator
     const pair = [];
     for (const s of [-1, 1]) { const lf = dyn(box(0.45, 2.0, 0.04, std({ color: 0x8a8070, roughness: 0.4, metalness: 0.4 }), s * 0.225, y + 1.0, -1.68, G)); pair.push(lf); }
@@ -191,13 +188,56 @@ function buildStairs() {
   });
   stairCap = dyn(group(0, 0, 0, 0, G));
   const capM = std({ color: 0xd8d4c8, roughness: 1 });
-  mesh(new THREE.PlaneGeometry(3.0, 6.8).rotateX(Math.PI / 2), capM, 0, 0, 1.8, stairCap, { cast: false });
   mesh(new THREE.PlaneGeometry(1.8, 1.94).rotateX(Math.PI / 2), capM, 0, 0, -2.57, stairCap, { cast: false });
   stairCap.visible = false;
+  buildAttic(G);
   BUILD = null;
 }
+// local frame: y=0 is the landing one flight above the last floor, the roof is 0.6 m higher, the door is in the +x wall
+const HATCH = { z0: 0.05, z1: 0.95, h: 2.0, x0: -1.5, x1: 1.5, zb: -1.65, zf: 5.25, H: 3.0 };
+function buildAttic(G) {
+  const A = dyn(group(0, TOP, 0, 0, G)), S = new THREE.Group(), H = HATCH, sw = std({ map: T.concrete, color: 0xb8c4bc, roughness: 0.9, side: THREE.DoubleSide });
+  ATTIC.g = A; A.add(S);
+  const dy = () => ATTIC.y;
+  // inner walls and ceiling; the shell outside belongs to the house (50_world.js buildBuilding)
+  mesh(quadsGeo(rectMinus(-1.6, 5.2, 0, H.H - 0.1, [[H.z0, H.z1, 0.6, 0.6 + H.h]]), (u, v) => [1.5, v, u], [-1, 0, 0]), sw, 0, 0, 0, S);
+  mesh(quadsGeo([[-1.6, 5.2, 0, H.H - 0.1]], (u, v) => [-1.5, v, u], [1, 0, 0]), sw, 0, 0, 0, S);
+  mesh(quadsGeo([[-1.5, 1.5, 0, H.H - 0.1]], (u, v) => [u, v, -1.6], [0, 0, 1]), sw, 0, 0, 0, S);
+  mesh(quadsGeo([[-1.5, 1.5, 0, H.H - 0.1]], (u, v) => [u, v, 5.2], [0, 0, -1]), sw, 0, 0, 0, S);
+  mesh(quadsGeo([[-1.5, 1.5, -1.6, 5.2]], (u, v) => [u, H.H - 0.1, v], [0, -1, 0]), M.ceil, 0, 0, 0, S);
+  // two steps up to the threshold, jambs through the wall
+  bnd(0.72, 1.5, 0, 0.3, -0.1, 1.0, M.concrete, S); bnd(1.1, 1.5, 0.3, 0.6, -0.1, 1.0, M.concrete, S); bnd(1.5, 1.74, 0.52, 0.61, H.z0, H.z1, M.concrete, S);
+  for (const z of [H.z0, H.z1]) bnd(1.48, 1.74, 0.6, 0.6 + H.h, z - 0.04, z + 0.04, M.doorPaint, S, { cast: false });
+  bnd(1.48, 1.74, 0.6 + H.h - 0.04, 0.6 + H.h + 0.04, H.z0, H.z1, M.doorPaint, S, { cast: false });
+  surf(G, 0.72, 1.12, -0.1, 1.0, 0.3, 0.3, 'z', { dy }); surf(G, 1.1, 1.8, -0.1, 1.0, 0.6, 0.6, 'z', { dy });
+  // a railing over the flight that comes from below
+  bnd(0.05, 1.5, 0.9, 0.94, 1.03, 1.07, std({ color: 0x4a2a1a, roughness: 0.5 }), S);
+  for (let i = 0; i < 7; i++) box(0.014, 0.9, 0.014, M.metal, 0.12 + i * 0.22, 0.45, 1.05, S, { cast: false });
+  col(G, 0.0, 1.5, 0, 1.0, 1.0, 1.1, { dy });
+  sph(0.06, M.stairBulb, 0, 2.7, -0.2, S, { cast: false, recv: false });
+  const sign = mesh(new THREE.PlaneGeometry(0.75, 0.24).rotateY(-Math.PI / 2), std({ map: labelTex(t('stairs.roof_sign'), 256, 80, '#8a1c18', '#f4ead2', 'bold 44px sans-serif'), roughness: 0.6 }), 1.49, 2.76, 0.5, S, { cast: false });
+  sign.userData.keep = false;
+  bakeStatic(S);
+  const leafM = std({ color: 0x4e6a5c, metalness: 0.35, roughness: 0.55 });
+  const d = ATTIC.door = hinge(A, 1.66, 0.61, H.z0 + 0.04, (p) => {
+    box(0.05, H.h - 0.06, H.z1 - H.z0 - 0.08, leafM, 0, H.h / 2 - 0.02, (H.z1 - H.z0) / 2 - 0.04, p);
+    for (const y of [0.45, 1.45]) box(0.07, 0.07, H.z1 - H.z0 - 0.12, M.metal, 0, y, (H.z1 - H.z0) / 2 - 0.04, p, { cast: false });
+    box(0.14, 0.03, 0.12, M.brass, 0, 0.98, 0.72, p, { cast: false });
+  }, 1.75, { sOpen: 'door', sClose: 'thud', labels: [t('stairs.roof_open'), t('stairs.roof_close')] });
+  col(G, 1.6, 1.72, 0.6, 0.6 + H.h, H.z0, H.z1, { dy, on: () => d.v < 0.6 });
+}
+// everything of the 9-floor stairwell above the landing under the roof is not there in a lower house
+function stairCut(n) {
+  const top = floorY(n + 1);
+  STAIR.wcols = STAIR.wcols.filter(c => c.dy || c.y0 < top - 0.01);
+  for (const c of STAIR.wcols) if (!c.dy && c.y1 > top) c.y1 = top;
+  STAIR.wsurfs = STAIR.wsurfs.filter(s => s.dy || Math.max(s.ya, s.yb) < top + 0.01);
+}
 function setStairFloors(n) {
-  STAIR_CLIP.constant = n < FLOORS ? floorY(n + 1) - 0.01 : 1e4;
+  ATTIC.y = floorY(n + 1); ATTIC.g.position.y = ATTIC.y;
+  ATTIC.door.target = 0; ATTIC.door.v = 0; ATTIC.door.apply(0);
+  stairCut(n);
+  STAIR_CLIP.constant = n < FLOORS ? floorY(n + 1) + 0.006 : 1e4;
   stairCap.visible = n < FLOORS; stairCap.position.y = floorY(n + 1) - 0.015;
   for (let k = 1; k <= FLOORS; k++) ELEV['cbm' + k].visible = k <= n;
   ELEV.queue = ELEV.queue.filter(k => k <= n);
@@ -245,10 +285,10 @@ function updateElevator(dt, pl) {
 // the player rides the cabin: returns true when standing inside it (local coords)
 const inCabin = (pl) => Math.abs(pl.x) < 0.8 && pl.z > -3.4 && pl.z < -1.85 && Math.abs(pl.y - ELEV.y) < 0.6;
 function updateStairLights(pl, t) {
-  const fk = clamp(Math.round((pl.y - F1) / FH) + 1, 1, FLOORS);
+  const nf = secFloors(), fk = clamp(Math.round((pl.y - F1) / FH) + 1, 1, nf + 1);
   stairLights[0].position.set(0, floorY(fk) + CEIL - 0.2, -0.3);
-  const hk = clamp(pl.z > 2.5 ? Math.floor((pl.y - F1 + 0.7) / FH) + 1 : fk, 1, FLOORS - 1);
+  const hk = clamp(pl.z > 2.5 ? Math.floor((pl.y - F1 + 0.7) / FH) + 1 : fk, 1, nf);
   stairLights[1].position.set(0, floorY(hk) + 1.4 + 2.2, 4.8);
   // the bulb on the 5th floor is about to die
-  stairLights[0].intensity = fk === 5 ? (Math.sin(t * 23) + Math.sin(t * 7.1) > 1.2 ? 0.2 : 2.2) : 4.5;
+  stairLights[0].intensity = fk === 5 && nf > 5 ? (Math.sin(t * 23) + Math.sin(t * 7.1) > 1.2 ? 0.2 : 2.2) : 4.5;
 }

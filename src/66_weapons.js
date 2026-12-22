@@ -32,15 +32,31 @@ const VM = { g: null, parts: {}, kick: 0, bob: 0 };
 function vmBuild() {
   scene.add(camera);
   const g = VM.g = new THREE.Group(); camera.add(g);
-  const mk = (o) => { const m = std(Object.assign({ roughness: 0.6, depthTest: false, depthWrite: false }, o)); return m; };
-  const mitten = mk({ color: 0x9a2a2a, emissive: 0x2a0808 }), snow = mk({ color: 0xffffff, emissive: 0x606a78 }), metal = mk({ color: 0x7a8088, metalness: 0.5, emissive: 0x15181c });
-  const green = mk({ color: 0x3a7a3a, emissive: 0x0c2010 }), red = mk({ color: 0xd02a2a, emissive: 0x401010 }), ice = mk({ color: 0x9ae8ff, emissive: 0x3ab8ff, emissiveIntensity: 1.6 }), blue = mk({ color: 0x3050a0, emissive: 0x0a1430 });
+  // drawn last with its own fresh depth, so it is solid and never sinks into a wall
+  const mk = (o) => std(Object.assign({ roughness: 0.6, transparent: true, envMapIntensity: 1.6 }, o));
+  const knit = canvasTex(64, 64, (c, w, h) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(0,0,0,.3)'; c.lineWidth = 2; for (let y = 0; y < h; y += 8) for (let x = 0; x < w; x += 8) { c.beginPath(); c.moveTo(x, y); c.lineTo(x + 4, y + 6); c.lineTo(x + 8, y); c.stroke(); } }, [3, 3]);
+  const wool = mk({ map: knit, color: 0xb02c2c, roughness: 1, emissive: 0x240606 }), cuff = mk({ map: knit, color: 0xe8dcc8, roughness: 1, emissive: 0x1c1a16 }), coat = mk({ color: 0x2c3c58, roughness: 0.95, emissive: 0x080c14 });
+  const snow = mk({ color: 0xf4f8ff, roughness: 0.9, emissive: 0x20262e }), metal = mk({ color: 0x9aa2ac, metalness: 0.85, roughness: 0.32 }), dark = mk({ color: 0x24262c, metalness: 0.4, roughness: 0.5 });
+  const green = mk({ color: 0x3a6a3a, metalness: 0.3, roughness: 0.5, emissive: 0x040a04 }), red = mk({ color: 0xd02a2a, emissive: 0x300808, roughness: 0.4 }), gold = mk({ color: 0xffc850, metalness: 0.6, roughness: 0.3, emissive: 0x302004 }), ice = mk({ color: 0x9ae8ff, emissive: 0x3ab8ff, emissiveIntensity: 1.8, roughness: 0.1 }), blue = mk({ color: 0x3a5cb0, metalness: 0.5, roughness: 0.35 });
   const part = (geo, mat, x, y, z, parent) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.renderOrder = 20; m.frustumCulled = false; parent.add(m); return m; };
+  const first = part(new THREE.PlaneGeometry(1e-4, 1e-4), dark, 0, 0, 0, g); first.renderOrder = 19;
+  first.onBeforeRender = (r) => { r.state.buffers.depth.setMask(true); r.clearDepth(); };
+  // a mitten on a sleeve; grip: the fist is closed around a handle
+  const hand = (parent, x, y, z, grip) => {
+    const h = new THREE.Group(); h.position.set(x, y, z); parent.add(h);
+    const palm = part(new THREE.SphereGeometry(0.075, 18, 14), wool, 0, 0, 0, h); palm.scale.set(grip ? 0.82 : 1, grip ? 0.95 : 0.62, 1.12);
+    if (grip) { const f = part(new THREE.SphereGeometry(0.05, 14, 10), wool, -0.03, 0.045, -0.03, h); f.scale.set(1.1, 0.7, 1.2); }
+    const th = part(new THREE.CapsuleGeometry(0.024, 0.05, 6, 10), wool, -0.068, grip ? 0.05 : 0.03, -0.02, h); th.rotation.set(-0.7, 0, 0.5);
+    const c = part(new THREE.CylinderGeometry(0.06, 0.064, 0.07, 16), cuff, 0.012, -0.035, 0.1, h); c.rotation.x = -1.15;
+    const s = part(new THREE.CylinderGeometry(0.068, 0.11, 0.5, 16), coat, 0.05, -0.15, 0.35, h); s.rotation.set(-1.15, 0, 0.12);
+    return h;
+  };
   const P = VM.parts;
-  P.snow = new THREE.Group(); P.snow.position.z = -0.15; part(new THREE.BoxGeometry(0.11, 0.08, 0.14), mitten, 0, -0.05, 0, P.snow); part(new THREE.SphereGeometry(0.06, 14, 10), snow, 0, 0.02, -0.02, P.snow);
-  P.gun = new THREE.Group(); part(new THREE.CylinderGeometry(0.035, 0.045, 0.45, 12).rotateX(Math.PI / 2), metal, 0, 0, -0.12, P.gun); part(new THREE.SphereGeometry(0.07, 12, 8), snow, 0, 0.08, 0.02, P.gun); part(new THREE.BoxGeometry(0.05, 0.1, 0.06), mitten, 0, -0.08, 0.06, P.gun);
-  P.rocket = new THREE.Group(); part(new THREE.CylinderGeometry(0.06, 0.06, 0.6, 14).rotateX(Math.PI / 2), green, 0, 0, -0.1, P.rocket); part(new THREE.ConeGeometry(0.05, 0.14, 12).rotateX(-Math.PI / 2), red, 0, 0, -0.45, P.rocket); part(new THREE.BoxGeometry(0.05, 0.1, 0.06), mitten, 0, -0.09, 0.08, P.rocket);
-  P.ice = new THREE.Group(); part(new THREE.CylinderGeometry(0.04, 0.05, 0.38, 12).rotateX(Math.PI / 2), blue, 0, 0, -0.08, P.ice); part(new THREE.OctahedronGeometry(0.07), ice, 0, 0, -0.32, P.ice); part(new THREE.BoxGeometry(0.05, 0.1, 0.06), mitten, 0, -0.08, 0.06, P.ice);
+  P.snow = new THREE.Group(); P.snow.position.z = -0.15; hand(P.snow, 0, -0.05, 0, false);
+  { const g0 = new THREE.SphereGeometry(0.066, 26, 18), q = g0.attributes.position; for (let i = 0; i < q.count; i++) { const k = 1 + 0.05 * Math.sin(q.getX(i) * 90) * Math.cos(q.getY(i) * 70 + q.getZ(i) * 80); q.setXYZ(i, q.getX(i) * k, q.getY(i) * k, q.getZ(i) * k); } g0.computeVertexNormals(); part(g0, snow, 0, 0.045, -0.015, P.snow); }
+  P.gun = new THREE.Group(); part(new THREE.CylinderGeometry(0.032, 0.036, 0.42, 16).rotateX(Math.PI / 2), metal, 0, 0, -0.16, P.gun); part(new THREE.TorusGeometry(0.036, 0.009, 8, 18), red, 0, 0, -0.36, P.gun); part(new THREE.CylinderGeometry(0.05, 0.05, 0.16, 16).rotateX(Math.PI / 2), dark, 0, 0, 0.03, P.gun); part(new THREE.CylinderGeometry(0.075, 0.03, 0.09, 16, 1, true), dark, 0, 0.085, 0.02, P.gun); part(new THREE.SphereGeometry(0.068, 16, 10), snow, 0, 0.12, 0.02, P.gun); hand(P.gun, 0.01, -0.09, 0.09, true);
+  P.rocket = new THREE.Group(); part(new THREE.CylinderGeometry(0.062, 0.062, 0.58, 20, 1, true).rotateX(Math.PI / 2), green, 0, 0, -0.1, P.rocket); for (const z of [-0.38, -0.16, 0.18]) part(new THREE.TorusGeometry(0.064, 0.008, 8, 22), gold, 0, 0, z, P.rocket); part(new THREE.CylinderGeometry(0.05, 0.05, 0.1, 18).rotateX(Math.PI / 2), gold, 0, 0, -0.4, P.rocket); part(new THREE.ConeGeometry(0.052, 0.13, 18).rotateX(-Math.PI / 2), red, 0, 0, -0.51, P.rocket); part(new THREE.BoxGeometry(0.012, 0.05, 0.02), dark, 0, 0.08, -0.3, P.rocket); hand(P.rocket, 0.01, -0.1, 0.08, true);
+  P.ice = new THREE.Group(); part(new THREE.CylinderGeometry(0.036, 0.052, 0.36, 16).rotateX(Math.PI / 2), blue, 0, 0, -0.08, P.ice); VM.crystal = part(new THREE.OctahedronGeometry(0.07), ice, 0, 0, -0.34, P.ice); for (const z of [-0.2, -0.1, 0]) part(new THREE.TorusGeometry(0.052, 0.008, 8, 18), ice, 0, 0, z, P.ice); for (let i = 0; i < 3; i++) { const c = part(new THREE.CylinderGeometry(0.006, 0.01, 0.16, 6).rotateX(Math.PI / 2), metal, Math.cos(i * 2.1 + 0.5) * 0.06, Math.sin(i * 2.1 + 0.5) * 0.06, -0.31, P.ice); c.rotation.z = 0; } hand(P.ice, 0.01, -0.09, 0.08, true);
   for (const k in P) { P[k].visible = false; g.add(P[k]); }
 }
 function vmTick(dt) {
@@ -56,7 +72,7 @@ function vmTick(dt) {
   const a = moving ? 0.012 : 0.004;
   VM.g.position.set(0.2 * clamp(camera.aspect / 1.6, 0.35, 1) + Math.cos(VM.bob * 0.5) * a, -0.19 + Math.abs(Math.sin(VM.bob * 0.5)) * a, -0.42 + VM.kick);
   VM.g.rotation.set(VM.kick * 2, 0.04, 0); VM.g.scale.setScalar(0.5);
-  if (w === 'ice' && WPN.held) VM.parts.ice.children[1].rotation.z += dt * 12;
+  if (w === 'ice' && WPN.held) VM.crystal.rotation.z += dt * 12;
 }
 function wpnSwitch(d = 1) {
   if (DRIVE.car || MV.cur) return;
@@ -72,7 +88,7 @@ function wpnPress() {
   if (LOC.inSec) { toast(t('physics.snezhki_tolko_na')); return; }
   const w = WPN.list[WPN.i];
   if (w === 'snow') { throwSnowball(); WPN.cd = 0.35; VM.kick = 0.12; }
-  else if (w === 'rocket') { if (WPN.cd <= 0) { WPN.cd = 0.7; const d = new THREE.Vector3(); camera.getWorldDirection(d); rocketFire(camera.position.clone().addScaledVector(d, 0.8), d, 42, 1); VM.kick = 0.2; } }
+  else if (w === 'rocket') { if (WPN.cd <= 0) { WPN.cd = 0.7; const d = new THREE.Vector3(); camera.getWorldDirection(d); const R = rocketFire(camera.position.clone().addScaledVector(d, 0.8), d, 42, 1); R.from.copy(camera.position); if (d.y > 0.4 && !MAD.mode && !BIG.b && !BOSS.on) R.fuse = 1.45; VM.kick = 0.2; } }
   else WPN.held = true;
 }
 function wpnRelease() { WPN.held = false; }
@@ -80,7 +96,7 @@ function wpnRelease() { WPN.held = false; }
 function gunShot() {
   const d = new THREE.Vector3(); camera.getWorldDirection(d);
   d.x += R_(0.04); d.y += R_(0.04); d.z += R_(0.04); d.normalize();
-  const p = camera.position.clone().addScaledVector(d, 0.6);
+  const p = camera.position.clone().addScaledVector(d, 0.25);
   const P = spawnProp({ id: 'ball' + Math.random(), type: 'snow', r: 0.07, x: p.x, y: p.y - 0.15, z: p.z, awake: true, thrown: true, life: 2.5, dmg: 0.5 });
   if (!P) return;
   P.b.velocity.set(d.x * 30, d.y * 30 + 1.2, d.z * 30);
@@ -93,19 +109,26 @@ function rocketFire(p, d, speed, k) {
     _rkRes = { geo: new THREE.ConeGeometry(0.09 * 1.6, 0.5, 8).rotateX(Math.PI / 2), bodyM };
   }
   const m = new THREE.Mesh(_rkRes.geo, _rkRes.bodyM); m.scale.setScalar(k); m.position.copy(p); m.lookAt(p.clone().add(d)); scene.add(m);
-  WPN.rockets.push({ m, p: p.clone(), v: d.clone().multiplyScalar(speed), t: 0, k, hue: Math.random() });
+  const R = { m, p: p.clone(), from: p.clone(), v: d.clone().multiplyScalar(speed), t: 0, k, hue: Math.random(), fuse: 3 };
+  WPN.rockets.push(R);
   noiseBurst(0.35, 900, 1, 0.12 * k, 'bandpass', 300);
+  return R;
 }
 function rocketBoom(R) {
   const { x, y, z } = R.p, k = R.k;
   scene.remove(R.m);
+  // up in the open sky it is a firework, against something solid it is a bang with sparks
+  if (R.sky) { fwBurst(x, y, z, fwPick(), R.hue); weaponHit(x, y, z, 9, 4.5 * k); questEvent('firework', { x, y, z }); return; }
   explode(x, Math.max(0, y - 0.5), z, 0.55 * k);
-  // the fireworks part: a coloured ball of sparks
   const c = new THREE.Color().setHSL(R.hue, 0.9, 0.6);
+  PART.fl = MAD.mode === 'moon' ? 0.02 : groundAt(x, z, y + 0.3) + 0.02;
   for (let i = 0; i < 70 * k; i++) {
     const a = Math.random() * 6.28, u = Math.random() * 2 - 1, s = (6 + Math.random() * 6) * k, q = Math.sqrt(1 - u * u);
     emit(PART.add, x, y, z, Math.cos(a) * q * s, u * s + 2, Math.sin(a) * q * s, 0.8 + Math.random() * 0.6, 0.12 * k, c.r, c.g, c.b, 3, 1.2, 0);
   }
+  PART.fl = 0.02;
+  const L = R.hitC && R.hitC.lamp;
+  if (L && !L.dead) { L.dead = true; L.p.dead = true; L.col.on = () => false; L.v = [R.v.x * 0.2, R.v.z * 0.2]; L.mine = false; BREAKQ.push(L); }
   weaponHit(x, y, z, 5 * k, 4.5 * k);
 }
 // damage to everything that can be hurt around a point (monsters, the big bosses, the creature)
@@ -129,7 +152,7 @@ function wpnTick(dt) {
   loopSound('ice', on && w === 'ice', { f: 2400, q: 3, gain: 0.03 });
   if (on && w === 'ice') {
     camera.getWorldDirection(_wd);
-    const o = camera.position, len = 26;
+    const o = camera.position, wall = segHit(o.x, o.y, o.z, o.x + _wd.x * 26, o.y + _wd.y * 26, o.z + _wd.z * 26, 0, true), len = wall ? Math.max(1.5, wall.t * 26) : 26;
     for (let i = 0; i < 10; i++) { const s = 1 + Math.random() * len; emit(PART.add, o.x + _wd.x * s + R_(0.15), o.y - 0.25 + _wd.y * s + R_(0.15), o.z + _wd.z * s + R_(0.15), R_(0.5), R_(0.5), R_(0.5), 0.35, 0.16, 0.55, 0.85, 1, 0, 1); }
     monFreezeRay(o.x, o.y, o.z, _wd.x, _wd.y, _wd.z, len, dt);
     bigFreezeRay(o.x, o.y, o.z, _wd.x, _wd.y, _wd.z, len, dt);
@@ -146,16 +169,21 @@ function wpnTick(dt) {
     const steps = 3;
     let boom = false;
     for (let s = 0; s < steps && !boom; s++) {
+      if (s) R.from.copy(R.p);
       R.p.addScaledVector(R.v, dt / steps);
-      if (R.p.y <= groundAt(R.p.x, R.p.z, R.p.y + 0.5) + 0.05 || blockedAt(R.p.x, R.p.z, R.p.y - 1, R.p.x, R.p.z)) boom = true;
+      // the path since the last check, so nothing thin is skipped: walls, roofs, trees, lamps, cars, boxes, the street
+      const h = MAD.mode === 'moon' ? null : segHit(R.from.x, R.from.y, R.from.z, R.p.x, R.p.y, R.p.z, 0.06 * R.k);
+      if (h) { const l = R.v.length() || 1; R.hitC = h.c; R.p.set(h.x - R.v.x / l * 0.25, Math.max(0.05, h.y - R.v.y / l * 0.25), h.z - R.v.z / l * 0.25); boom = true; }
+      else if (R.p.y <= groundAt(R.p.x, R.p.z, R.p.y + 0.5) + 0.05) boom = true;
       else if (MAD.mode === 'moon' && mvRocketHit(R.p)) boom = true;
       else if (monNear(R.p.x, R.p.y, R.p.z, 0.8) || bigNear(R.p.x, R.p.y, R.p.z, 0.8)) boom = true;
       else if (BOSS.on && BOSS.at && R.p.y < BOSS_H && Math.hypot(R.p.x - BOSS.at.x, R.p.z - BOSS.at.z) < 0.2 * BOSS_H * (1 - R.p.y / BOSS_H) + 1) boom = true;
     }
+    R.from.copy(R.p);
     R.m.position.copy(R.p); R.m.lookAt(_wd.copy(R.p).add(R.v));
     for (let j = 0; j < 3; j++) emit(PART.add, R.p.x + R_(0.05), R.p.y + R_(0.05), R.p.z + R_(0.05), -R.v.x * 0.05 + R_(0.6), -R.v.y * 0.05 + R_(0.6), -R.v.z * 0.05 + R_(0.6), 0.35, 0.14 * R.k, 1, 0.65, 0.2, 0, 1);
     if (Math.random() < 0.5) emit(PART.soft, R.p.x, R.p.y, R.p.z, R_(0.3), 0.4, R_(0.3), 1.2, 0.25 * R.k, 0.7, 0.7, 0.72, -0.3, 0.8, 1);
-    if (boom || R.t > 3) { WPN.rockets.splice(i, 1); rocketBoom(R); }
+    if (boom || R.t > R.fuse) { R.sky = !boom && R.k < 1.5; WPN.rockets.splice(i, 1); rocketBoom(R); }
   }
 }
 function wpnClear() { for (const R of WPN.rockets) scene.remove(R.m); WPN.rockets.length = 0; WPN.held = false; }
