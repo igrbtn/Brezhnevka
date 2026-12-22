@@ -242,7 +242,7 @@ def test_moon_lunokhod_drives_and_tank_kills_robot(game):
     r = ev(game, """() => { const g = __game; g.tp(10, 0, 40, 0, 0); g.sim(20); g.moonEnter(10, 40); g.AL.t = 1e9; g.AL.bossT = 1e9; g.sim(30);
       // fallen houses land at random: none of them in the way of this run
       g.MH.t = 1e9; g.MH.falls.length = 0; g.MH.list.length = 0;
-      const V = g.MV.list.find(v => v.kind === 'rover'), x0 = V.x, z0 = V.z; g.mvEnter(V); g.sim(150, ['KeyW']);
+      const V = g.MV.list.find(v => v.kind === 'rover'), x0 = V.x = -9, z0 = V.z = 7; V.yaw = 0.6; V.v = 0; g.sim(60); g.mvEnter(V); g.sim(150, ['KeyW']);
       const moved = Math.hypot(V.x - x0, V.z - z0); g.mvHop(); g.sim(20); const air = V.y - g.moonG(V.x, V.z, V.y + 1.2);
       g.mvExit(); g.sim(5); const T = g.MV.list.find(v => v.kind === 'tank'); g.mvEnter(T); g.sim(5);
       g.MV.t = 1e9; const R = g.mvSpawnRobot(); let f = 0; while (R.drop && f < 900) { g.sim(10); f += 10; }
@@ -312,7 +312,7 @@ def test_moon_alien_base(game):
 
 def test_moon_rocket_home_and_back(game):
     r = ev(game, """() => { const g = __game; g.tp(10, 0, 40, 0, 0); g.sim(20); g.moonEnter(10, 40); g.MV.t = 1e9; g.AL.t = 1e9; g.AL.bossT = 1e9; g.MH.t = 1e9; g.sim(10);
-      for (const F of g.MH.falls) F.t = 1e9; const P = g.RK.pad, x = P.x - 4.5, z = P.z;
+      g.MH.falls.length = 0; g.MH.list.length = 0; const P = g.RK.pad, x = P.x - 4.5, z = P.z;
       // the rocket on its pad is solid; next to it the hatch offers a seat
       const solid = g.moonG(P.x + 1, P.z, 400) - P.top;
       g.tp(x, 3000 + g.moonG(x, z, 400), z, 0, 0); g.sim(4); const near = !!g.rkNear();
