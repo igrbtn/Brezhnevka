@@ -198,11 +198,17 @@ function overlapCol(c, x, z, b0, b1) {
   return (x - cx) * (x - cx) + (z - cz) * (z - cz) < R * R;
 }
 // a collider the player already overlaps is ignored, so closing a door on someone never traps them
+// turned frames (the pirate ship): colliders and decks in the frame's own axes, the query is brought there; the player is
+// round, so nothing else changes
+const SPIN = [];
+const spinX = (F, x, z) => (x - F.x) * F.c - (z - F.z) * F.s, spinZ = (F, x, z) => (x - F.x) * F.s + (z - F.z) * F.c;
+const spinNear = (F, x, z) => F.on && Math.abs(x - F.x) < F.r && Math.abs(z - F.z) < F.r;
 function blockedAt(x, z, y, ox, oz) {
   const b0 = y + 0.38, b1 = y + BODY;
   for (const sp of spaces) if (sp.on) for (const c of sp.wcols) if (overlapCol(c, x, z, b0, b1) && !overlapCol(c, ox, oz, b0, b1)) return true;
   for (const c of worldCols) if (overlapCol(c, x, z, b0, b1) && !overlapCol(c, ox, oz, b0, b1)) return true;
   for (const c of dynCols) if (overlapCol(c, x, z, b0, b1) && !overlapCol(c, ox, oz, b0, b1)) return true;
+  for (const F of SPIN) if (spinNear(F, x, z)) { const a = spinX(F, x, z), b = spinZ(F, x, z), p = spinX(F, ox, oz), q = spinZ(F, ox, oz); for (const c of F.cols) if (overlapCol(c, a, b, b0 - F.y, b1 - F.y) && !overlapCol(c, p, q, b0 - F.y, b1 - F.y)) return true; }
   return false;
 }
 function surfH(s, x, z) {
@@ -218,6 +224,7 @@ function groundAt(x, z, y) {
   let best = 0; const lim = y + STEP;
   for (const sp of spaces) if (sp.on) for (const s of sp.wsurfs) { const h = surfH(s, x, z); if (h !== null && h <= lim && h > best) best = h; }
   for (const s of worldSurfs) { const h = surfH(s, x, z); if (h !== null && h <= lim && h > best) best = h; }
+  for (const F of SPIN) if (spinNear(F, x, z)) { const a = spinX(F, x, z), b = spinZ(F, x, z); for (const s of F.surfs) { const h = surfH(s, a, b); if (h !== null && h + F.y <= lim && h + F.y > best) best = h + F.y; } }
   return best;
 }
 // lowest walkable surface clearly above the feet: the underside of a flight or landing overhead
@@ -225,6 +232,7 @@ function ceilAt(x, z, y) {
   let best = Infinity; const lim = y + STEP;
   for (const sp of spaces) if (sp.on) for (const s of sp.wsurfs) { const h = surfH(s, x, z); if (h !== null && h > lim && h < best) best = h; }
   for (const s of worldSurfs) { const h = surfH(s, x, z); if (h !== null && h > lim && h < best) best = h; }
+  for (const F of SPIN) if (spinNear(F, x, z)) { const a = spinX(F, x, z), b = spinZ(F, x, z); for (const s of F.surfs) { const h = surfH(s, a, b); if (h !== null && h + F.y > lim && h + F.y < best) best = h + F.y; } }
   return best;
 }
 
@@ -281,6 +289,11 @@ function segHit(ax, ay, az, bx, by, bz, r = 0, los = false) {
   _seg = { ax, ay, az, dx, dy, dz, r, los, x0: Math.min(ax, bx) - r, x1: Math.max(ax, bx) + r, z0: Math.min(az, bz) - r, z1: Math.max(az, bz) + r };
   for (const c of worldCols) segCol(c);
   for (const sp of spaces) if (sp.on) for (const c of sp.wcols) segCol(c);
+  for (const F of SPIN) if (spinNear(F, ax, az) || spinNear(F, bx, bz)) {
+    const w = _seg, a = spinX(F, ax, az), c0 = spinZ(F, ax, az), b = spinX(F, bx, bz), d = spinZ(F, bx, bz);
+    _seg = { ax: a, ay: ay - F.y, az: c0, dx: b - a, dy, dz: d - c0, r, los, x0: Math.min(a, b) - r, x1: Math.max(a, b) + r, z0: Math.min(c0, d) - r, z1: Math.max(c0, d) + r };
+    for (const c of F.cols) segCol(c); _seg = w;
+  }
   if (!los) {
     const own = DRIVE.car && DRIVE.car.col;
     for (const c of dynCols) if (c !== own) segCol(c);

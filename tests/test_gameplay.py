@@ -569,3 +569,39 @@ def test_walking_house_shakes_off_stamps_and_falls_asleep(game):
     print(r)
     assert r["stood"] and r["tossed"] and not r["inside"] and r["me"] == 0 and r["st"] == "sleep" and r["y"] == 0, r
     assert not game.errors
+
+
+PIRATES = """const g = __game, P = g.PIR; g.BIG.t = g.MON.t = 1e9; g.tp(60, 0, 46, 0, 0); g.sim(110); g.tp(P.x - 30, 0, P.z + 30, 0, 0); g.sim(20);
+      const face = (x, y, z) => { const o = g.camera.position; g.PL.yaw = Math.atan2(-(x - o.x), -(z - o.z)); g.PL.pitch = Math.atan2(y - o.y, Math.hypot(x - o.x, z - o.z)); };
+      const deck = (x, y, z) => { const [X, Z] = g.pirW(x, z); g.PL.x = X; g.PL.z = Z; g.PL.y = P.y + y; g.PL.vy = 0; g.PL.eye = g.PL.y + 1.6; };
+      const board = () => { let i = 0; for (; i < 60 * 40 && !(P.foot && P.foot.on); i++) g.sim(1); const Q = P.foot; g.tp(Q.x + 1.3, Q.y, Q.z + 0.8, 0, 0); g.sim(4); const it = g.pirItem(); if (it) it.act(); for (i = 0; i < 900 && P.climb; i++) g.sim(1); return !!it; }; """
+
+
+def test_pirate_ship_is_shot_down_boarded_and_sailed(game):
+    """A bot hits the ship with the snow gun, climbs the ladder, beats the crew and the captain with the sword, takes the wheel."""
+    r = ev(game, "() => { " + PIRATES + """ const st0 = P.st; g.WPN.i = 1; let f = 0; while (P.st === 'attack' && f < 60 * 60) { P.me = 5; face(P.x, P.y + 2 + 0.006 * Math.hypot(P.x - g.PL.x, P.z - g.PL.z) ** 2, P.z); g.wpnPress(); g.sim(1); f++; }
+      g.wpnRelease(); const hits = P.hits, up = board(), first = [P.st, g.PL.y - P.y, g.WPN.list.includes('sword')]; let crew = 0, duel = 0, lost = 0; const seen = new Set();
+      while (P.st === 'sail' && crew < 60 * 120) { if (P.me < 5) { lost++; P.me = 5; } const a = g.pirL(g.PL.x, g.PL.z), M = P.crew.filter(m => m.hp > 0).sort((p, q) => Math.hypot(p.x - a[0], p.z - a[1]) - Math.hypot(q.x - a[0], q.z - a[1]))[0]; if (M) { const [x, z] = g.pirW(M.x, M.z); face(x, P.y + M.y + 1.2, z); g.wpnPress(); } g.sim(1, M && Math.hypot(M.x - a[0], M.z - a[1]) > 2 ? ['KeyW'] : []); crew++; }
+      const st1 = P.st; while (P.st === 'duel' && duel < 60 * 150) { const D = P.cap; if (P.me < 5) { lost++; P.me = 5; } seen.add(D.st); const [x, z] = g.pirW(D.x, D.z), d = Math.hypot(x - g.PL.x, z - g.PL.z); face(x, P.y + D.y + 1.4, z); if (D.st !== 'wind' || D.t > D.T * 0.3) g.wpnPress(); else g.wpnRelease(); if (P.wave && !P.wave.hit) { const a = g.pirL(g.PL.x, g.PL.z), e = Math.hypot(a[0] - P.wave.x, a[1] - P.wave.z) - P.wave.r; if (e > 0 && e < 1.6) g.jump(); } g.sim(1, d > 2.1 && D.st !== 'over' ? ['KeyW'] : []); duel++; }
+      g.wpnRelease(); const won = [P.st, P.wins, localStorage.getItem('brezh.pirates.v1')]; g.sim(60 * 16); deck(-8.9, 2.5, 0.6); g.sim(5); const helm = g.pirItem(); if (helm) helm.act(); const x0 = P.x, z0 = P.z, y0 = P.y; g.sim(60 * 12, ['KeyW', 'Space', 'KeyA']); const trip = [P.ride, Math.hypot(P.x - x0, P.z - z0), P.y - y0]; g.wpnPress(); const balls = P.balls.length;
+      g.sim(60 * 8, ['KeyS']); g.useHover(); g.sim(30); const feet = g.pirFeet() - P.y; for (let i = 0; i < 1500 && !(P.foot && P.foot.on); i++) g.sim(1); deck(0.9, 0, 3.4); g.sim(5); const down = g.pirItem(); if (down) down.act(); for (let i = 0; i < 900 && P.climb; i++) g.sim(1); g.sim(20);
+      return { st0, f, hits, up, first, crew: crew / 60, st1, duel: duel / 60, lost, seen: [...seen], won, helm: !!helm, trip, balls, feet, down: !!down, y: g.PL.y - (P.foot ? P.foot.y : 0), aboard: g.pirFeet() !== null, done: g.QST.done.has('pirates') }; }""")
+    print(r)
+    assert r["st0"] == "attack" and r["hits"] >= 6 and r["f"] < 60 * 40 and r["up"] and r["first"][0] == "sail" and abs(r["first"][1]) < 0.2 and r["first"][2], r
+    assert r["st1"] == "duel" and {"wind", "stun", "idle"} <= set(r["seen"]) and r["won"] == ["mine", 1, "1"] and r["done"], r
+    assert r["helm"] and r["trip"][0] and r["trip"][1] > 20 and r["trip"][2] > 30 and r["balls"] == 6 and abs(r["feet"] - 2.5) < 0.1 and r["down"] and abs(r["y"]) < 1 and not r["aboard"], r
+    assert not game.errors
+
+
+def test_pirate_ship_holds_you_on_deck_while_it_turns(game):
+    r = ev(game, "() => { " + PIRATES + """ g.pirAnchor(); board(); P.crew.forEach(m => { m.wait = 1e9; }); let out = 0; const lp = [];
+      // run at the rails and stairs in all directions while it sails and turns
+      for (const [x, y, z] of [[-1, 0, 0], [5, 0, 2], [-9, 2.5, 1.5], [10, 1.5, 1.5]]) for (let a = 0; a < 6; a++) { deck(x, y, z); g.PL.yaw = a * 1.05 + 0.2; g.sim(90, ['KeyW', 'ShiftLeft']); const l = g.pirL(g.PL.x, g.PL.z); if (g.pirFeet() === null) { out++; lp.push([x, a, ...l, g.PL.y - P.y]); } }
+      deck(-1, 0, 0); const a0 = g.pirL(g.PL.x, g.PL.z), w0 = [g.PL.x, g.PL.z]; g.sim(300); const a1 = g.pirL(g.PL.x, g.PL.z), moved = Math.hypot(g.PL.x - w0[0], g.PL.z - w0[1]);
+      // overboard: the ship comes back; standing still you lose, and it flies away
+      deck(0.9, 0, 6); g.sim(60 * 9); const back = P.st, crew = P.crew.length; const up = board(); const again = P.st; P.crew.forEach(m => { m.wait = 0; }); let f = 0; while (P.st === 'sail' && f < 60 * 90) { g.sim(1); f++; }
+      return { out, lp, slip: Math.hypot(a1[0] - a0[0], a1[1] - a0[1]), moved, back, crew, up, again, f: f / 60, end: P.st, left: P.crew.length, y: g.PL.y }; }""")
+    print(r)
+    assert r["out"] <= 1 and r["slip"] < 0.05 and r["moved"] > 10, r
+    assert r["back"] == "anchor" and r["crew"] == 5 and r["up"] and r["again"] == "sail" and r["end"] == "far" and r["left"] == 0 and r["y"] < 1, r
+    assert not game.errors

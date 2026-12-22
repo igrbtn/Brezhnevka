@@ -32,7 +32,7 @@ function bigRes() {
 }
 const _bigF = new THREE.Vector3();
 function bigStart(kind) {
-  if (BIG.b || BOSS.on || MAD.mode || DRG.d || SQ.q || giantAwake() || GNT.ride) return;
+  if (BIG.b || BOSS.on || MAD.mode || DRG.d || SQ.q || giantAwake() || GNT.ride || pirFight() || pirBusy()) return;
   const R = bigRes(), g = new THREE.Group(); scene.add(g);
   camera.getWorldDirection(_bigF); _bigF.y = 0; _bigF.normalize();
   const B = { kind, g, hp: 1, me: 3, t: 0, atkT: 4, safeT: 0, hurtT: 0, dying: 0, x: PL.x + _bigF.x * 60, z: PL.z + _bigF.z * 60, y: 0, balls: [], parts: {} };

@@ -305,7 +305,7 @@ function castleTick(dt) {
       if (MAD.mode || d > 135) continue;
       // come by portal or by loading a save: it is simply there
       if (d < 50 && C.v === 0 || C.v >= 1) { castleSolid(C); if (C.v2) { sfx('thud'); PHYS.shake = 1.1; } continue; }
-      if (C.v === 0) { toast(t('castle.rise'), 5); if (!QST.done.has('castle') && !QST.p && !QST.st && QST.id) questStart('castle', true); C.v2 = true; C.g.visible = true; noiseBurst(8, 70, 0.8, 0.7, 'lowpass', 40); for (const [i, f] of [98, 117, 147, 196].entries()) tone(f, 3.5, 0.07, 'sawtooth', i * 1.6); }
+      if (C.v === 0) { toast(t('castle.rise'), 5); if (!QST.done.has('castle') && !pirFight() && !QST.p && !QST.st && QST.id) questStart('castle', true); C.v2 = true; C.g.visible = true; noiseBurst(8, 70, 0.8, 0.7, 'lowpass', 40); for (const [i, f] of [98, 117, 147, 196].entries()) tone(f, 3.5, 0.07, 'sawtooth', i * 1.6); }
       C.v = Math.min(1, C.v + dt / 7.5); const e = 1 - (1 - C.v) ** 2; C.g.position.y = -CST.h * (1 - e); PHYS.shake = Math.max(PHYS.shake, 0.55 * clamp(1.4 - d / 130, 0, 1));
       if (POST.n % 2 === 0) SKY.dl.shadow.needsUpdate = true;
       for (let i = 0; i < 9; i++) { const a = Math.random() * 4 | 0, u = R_(38), o = 35 + Math.random() * 5, [x, z] = C.toL(...[[u, o], [u, -o], [o, u], [-o, u]][a]); emit(PART.soft, x, 0.4, z, R_(3), 2 + Math.random() * 5, R_(3), 1.6 + Math.random() * 1.4, 0.8 + Math.random() * 1.4, 0.86, 0.9, 1, 3, 0.8, 1.2); }

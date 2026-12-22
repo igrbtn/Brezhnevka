@@ -169,6 +169,7 @@ function updateWhere(dt) {
   else if (LOC.inStair) { const k = clamp(Math.round((LOC.lp.y - F1) / FH) + 1, 1, secFloors()); txt = t('where.stair', { street: sec.street, house: sec.house, p: sec.p, at: LOC.lp.y < F1 - 0.3 ? t('where.entrance') : LOC.lp.y > floorY(secFloors() + 1) - 0.5 ? t('where.attic') : t('where.floor', { k }) }) + (inCabin(LOC.lp) ? t('where.lift') : ''); }
   else if (CST.cur && !MAD.mode) txt = t('castle.name');
   else if (SQ.cur) txt = t('square.name');
+  else if (PIR.ride || PIR.g && pirFeet() !== null) txt = t('pirates.place');
   else if (GNT.g && (GNT.ride || giantHere(PL.x, PL.z, 25))) txt = t('giant.place');
   else if (LOC.onRoof) txt = t('where.roof', { street: sec.street, house: sec.house });
   else { const n = nearestSection(PL, 40); txt = n ? t('where.street', { street: n.street, house: n.house, p: n.p }) : (Math.abs(((PL.x % BLOCK) + BLOCK) % BLOCK - 0) < 8 || Math.abs(((PL.x % BLOCK) + BLOCK) % BLOCK - BLOCK) < 8 ? STREETS_X[((Math.floor((PL.x + BLOCK / 2) / BLOCK) % 10) + 10) % 10] : STREETS_Z[((Math.floor((PL.z + BLOCK / 2) / BLOCK) % 10) + 10) % 10]); }
@@ -191,7 +192,7 @@ function step(dt) {
   for (const f of devices) f(dt, TT);
   updateElevator(dt, LOC.inSec ? LOC.lp : null);
   weirdUpdate(dt);
-  if (!DRIVE.car && !WEIRD.ride && !MAD.mode && !GNT.ride) updatePlayer(dt, indoor);
+  if (!DRIVE.car && !WEIRD.ride && !MAD.mode && !GNT.ride && !pirBusy()) updatePlayer(dt, indoor);
   if (updateBlocks(PL.x, PL.z) || frameN % 30 === 0) syncDynamic(); else if (pendingBlocks.length && (frameN % 3 === 0 || nearPending())) buildPending();
   lodTick(dt);
   netUpdate(dt);
@@ -210,7 +211,7 @@ function step(dt) {
   updateSky(TT, camera, dt);
   gfxTick();
   fwTick(dt);
-  castleTick(dt); drgTick(dt); squareTick(dt); giantTick(dt);
+  castleTick(dt); drgTick(dt); squareTick(dt); giantTick(dt); pirTick(dt);
   questTick(dt);
   loopSound('street', !indoor, { f: 260, type: 'lowpass', gain: 0.05 });
   hoverTargets.length = 0;
@@ -235,6 +236,7 @@ frame();
 
 // test hooks
 window.__game = {
+  PIR, pirDo, pirItem, pirFeet, pirRide, pirAttack, pirAnchor, pirHit, pirW, pirL, pirGoal, pirClimb, pirReset, pirCapDo, pirCapHurt, pirCapCome, pirBroadside,
   GNT, isGiant, giantNear, giantHit, giantValve, giantRide, giantDo, giantFeet, giantHere, giantGoal, giantTop, giantItem, useHover,
   SQ, isSquare, squareNear, squareMem, squareBell, squareParty, squareGoal, queenStart, queenHit, queenDo,
   wpnMuzzle, wpnAlt, wpnAltUp, VM,
