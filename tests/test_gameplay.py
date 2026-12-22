@@ -549,8 +549,8 @@ def test_walking_house_is_climbed_and_ridden(game):
       g.wpnRelease(); const knelt = G.st; g.sim(100); g.PL.x = G.x; g.PL.z = G.z + 16; g.PL.y = 0; g.PL.pitch = 0; const ramp = go(0, 6.6), feet = g.giantFeet(); g.sim(240); const rides = [G.st, g.PL.y - G.y];
       const use = () => { const it = g.giantItem(); if (it) it.act(); return !!it; };
       const path = [go(-14, 6.6), go(-13.45, 0.6), use(), go(-13.4, -3), go(-14.2, -6.7), go(-11.8, -6.7), go(6, -6.7), go(11, -6.3)]; face(G.x + 12.6, G.z - 7); path.push(use(), go(12.6, -5.9), go(14.1, -6), go(14.1, 4.8), go(12.4, 4.8), go(8, 4), go(3.8, 1)); face(G.x + 2, G.z + 0.6); const roof = g.PL.y - G.y; path.push(use());
-      const won = [G.wins, localStorage.getItem('brezh.giant.v1'), G.off.length]; g.sim(420); const friend = G.st; path.push(go(9, 3.8)); face(G.x + 9, G.z + 2); path.push(use()); const x0 = G.x, z0 = G.z; g.PL.yaw = 0; g.sim(60 * 20, ['KeyW']);
-      const ride = [G.ride, Math.hypot(G.x - x0, G.z - z0)]; let over = 0; for (let i = 0; i < 60 * 14; i++) { g.sim(1, ['KeyW', 'ShiftLeft']); over = Math.max(over, G.y - 0); } g.jump(); g.sim(60); g.useHover(); g.sim(20);
+      const won = [G.wins, localStorage.getItem('brezh.giant.v1'), G.off.length]; g.sim(420); const friend = G.st; path.push(go(9, 3.8)); face(G.x + 9, G.z + 2); path.push(use()); const x0 = G.x, z0 = G.z; let over = 0; g.PL.yaw = 0; for (let i = 0; i < 60 * 20; i++) { g.sim(1, ['KeyW']); over = Math.max(over, G.y); }
+      const ride = [G.ride, Math.hypot(G.x - x0, G.z - z0)]; for (let i = 0; i < 60 * 14; i++) { g.sim(1, ['KeyW', 'ShiftLeft']); over = Math.max(over, G.y - 0); } g.jump(); g.sim(60); g.useHover(); g.sim(20);
       return { woke, up, shots, lost, knelt, ramp, feet, rides, path, roof, won, friend, ride, over, off: G.ride, top: g.PL.y - G.y - 11, done: g.QST.done.has('giant') }; }""")
     print(r)
     assert r["woke"] in ("wake", "rise") and r["up"][0] == "walk" and r["up"][1] > 8 and r["knelt"] == "kneel" and r["shots"] < 60 * 60, r
