@@ -55,7 +55,7 @@ function weirdBlock(B, G) {
   bendTree(G);
   const cx = (B.bx + 0.5) * BLOCK, cz = (B.bz + 0.5) * BLOCK, w = weirdAt(cx, cz);
   B.zones = []; B.marks = [];
-  if (w < 0.06 || B.castle || B.square || isGiant(B.bx, B.bz)) return;
+  if (w < 0.06 || B.castle || B.square || isGiant(B.bx, B.bz) || isLuna(B.bx, B.bz)) return;
   withSeed(hash2(B.bx * 13 + 5, B.bz * 29 + 7), () => {
     const n = Math.min(3, Math.floor(w * 3.2 + rnd()));
     const plan = blockPlan(B.bx, B.bz);

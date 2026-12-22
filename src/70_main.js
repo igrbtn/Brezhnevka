@@ -169,6 +169,7 @@ function updateWhere(dt) {
   else if (LOC.inStair) { const k = clamp(Math.round((LOC.lp.y - F1) / FH) + 1, 1, secFloors()); txt = t('where.stair', { street: sec.street, house: sec.house, p: sec.p, at: LOC.lp.y < F1 - 0.3 ? t('where.entrance') : LOC.lp.y > floorY(secFloors() + 1) - 0.5 ? t('where.attic') : t('where.floor', { k }) }) + (inCabin(LOC.lp) ? t('where.lift') : ''); }
   else if (CST.cur && !MAD.mode) txt = t('castle.name');
   else if (SQ.cur) txt = t('square.name');
+  else if (LUN.F.on && Math.hypot(PL.x - LUN.F.x, PL.z - LUN.F.z) < 48) txt = t('luna.place');
   else if (inMetro()) txt = t(PL.x - MTR.F.x > 300 ? 'metro.place_cave' : 'metro.place');
   else if (PIR.ride || PIR.g && pirFeet() !== null) txt = t('pirates.place');
   else if (GNT.g && (GNT.ride || giantHere(PL.x, PL.z, 25))) txt = t('giant.place');
@@ -193,7 +194,7 @@ function step(dt) {
   for (const f of devices) f(dt, TT);
   updateElevator(dt, LOC.inSec ? LOC.lp : null);
   weirdUpdate(dt);
-  if (!DRIVE.car && !WEIRD.ride && (!MAD.mode || inMetro()) && !GNT.ride && !pirBusy()) updatePlayer(dt, indoor);
+  if (!DRIVE.car && !WEIRD.ride && (!MAD.mode || inMetro()) && !GNT.ride && !pirBusy() && !parkBusy()) updatePlayer(dt, indoor);
   if (inMetro()) { /* the city above sleeps */ } else if (updateBlocks(PL.x, PL.z) || frameN % 30 === 0) syncDynamic(); else if (pendingBlocks.length && (frameN % 3 === 0 || nearPending())) buildPending();
   lodTick(dt);
   netUpdate(dt);
@@ -212,7 +213,7 @@ function step(dt) {
   updateSky(TT, camera, dt);
   gfxTick();
   fwTick(dt);
-  castleTick(dt); drgTick(dt); squareTick(dt); giantTick(dt); pirTick(dt); metTick(dt);
+  castleTick(dt); drgTick(dt); squareTick(dt); giantTick(dt); pirTick(dt); metTick(dt); lunTick(dt); lunFloat(dt);
   questTick(dt);
   loopSound('street', !indoor, { f: 260, type: 'lowpass', gain: 0.05 });
   hoverTargets.length = 0;
@@ -237,6 +238,7 @@ frame();
 
 // test hooks
 window.__game = {
+  LUN, solidAt, isLuna, lunNear, lunRide, lunExit, lunItem, lunStart, lunHit, lunDo, lunTrack, lunGoal, lunBalP, lunAtS, PARKS, POST_SIGN,
   MTR, isMetro, metNear, metEnter, metLeave, metBreaker, metItem, metGo, metGoal, metHit, metAboard, metBossDo, metBossHit, metPlaces, metDo, metMole, metPlace, metBossBuild,
   PIR, pirDo, pirItem, pirFeet, pirRide, pirAttack, pirAnchor, pirHit, pirW, pirL, pirGoal, pirClimb, pirReset, pirCapDo, pirCapHurt, pirCapCome, pirBroadside,
   GNT, isGiant, giantNear, giantHit, giantValve, giantRide, giantDo, giantFeet, giantHere, giantGoal, giantTop, giantItem, useHover,

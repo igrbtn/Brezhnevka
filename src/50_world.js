@@ -165,6 +165,7 @@ function firGeo() {
 // a building: block-local centre (x,z), rotation, number of sections; local +z is the entrance side
 function blockPlan(bx, bz) {
   const h = hash2(bx, bz), t = (bx === 0 && bz === 0) ? 0 : h % 4;
+  if (isLuna(bx, bz)) return { t: 8, h, park: true, open: true, bld: [], yard: 'none', yc: [53, 53] };
   if (isGiant(bx, bz)) return { t: 7, h, lot: true, open: true, bld: [], yard: 'none', yc: [53, 53] };
   if (isSquare(bx, bz)) return { t: 6, h, square: true, open: true, bld: [], yard: 'none', yc: [53, 53] };
   if (isCastle(bx, bz)) return { t: 5, h, castle: true, open: true, bld: [], yard: 'none', yc: [53, 53] };
@@ -200,7 +201,7 @@ function buildBlock(bx, bz) {
     if (!rw) funStrip(B, G, 'z');
     if (!rs) funStrip(B, G, 'x');
     plan.bld.forEach(([x, z, ry, n, kind], j) => kind ? buildRuin(B, G, x, z, ry, n, j, kind) : buildBuilding(B, G, x, z, ry, n, j, plan));
-    if (plan.castle) buildCastle(B, G); else if (plan.square) buildSquare(B, G); else if (plan.lot) buildLot(B, G); else buildYard(B, G, plan);
+    if (plan.castle) buildCastle(B, G); else if (plan.square) buildSquare(B, G); else if (plan.lot) buildLot(B, G); else if (plan.park) { /* 54_luna and the like put one moving copy here */ } else buildYard(B, G, plan);
     // a few parked cars along the walkways
     const used = [];
     for (let i = 0; i < (plan.open ? 0 : 5); i++) {

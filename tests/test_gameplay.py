@@ -660,3 +660,27 @@ def test_metro_is_visible_from_home_and_a_chosen_quest_stays(game):
     print(r)
     assert r["seen"] == [True, True, True, 0] and r["offered"] == "castle" and r["kept"] == "metro" and r["paid"] == [5, True, "metro"] and r["up"] == 1 and r["junk"] == 0, r
     assert not game.errors
+
+
+def test_amusement_park_rides_games_and_clown(game):
+    """Coaster lap, wheel, shooting gallery and hammer give the tickets, the clown is beaten and hands out balloons."""
+    r = ev(game, """() => { const g = __game, L = g.LUN; g.BIG.t = g.MON.t = g.PIR.rest = 1e9; g.goHome(); g.tp(-47, 0, -20, 0, 0); g.sim(120); const F = L.F, o = {};
+      g.tp(F.x + 10, 0.5, F.z - 32.6, 0, 0); g.sim(10); g.useHover(); o.ride = L.ride; let n = 0; while (L.ride && n++ < 3000) { g.sim(1); o.maxY = Math.max(o.maxY || 0, g.PL.y); } o.lap = L.got.coaster;
+      g.tp(F.x - 20, 0.4, F.z - 18, 0, 0); g.sim(10); g.useHover(); g.sim(300); o.wheel = L.ride; g.useHover(); o.out = L.ride;
+      g.tp(F.x + 27.5, 0, F.z - 10, -Math.PI / 2, 0); g.sim(10); g.useHover(); o.gal = L.gal.on; for (const D of L.duck) { D.hit = 0; g.lunHit(F.x + D.x, D.y + 0.4, F.z + D.z, 0.3, 1); } for (const D of L.duck) { D.hit = 0; g.lunHit(F.x + D.x, D.y + 0.4, F.z + D.z, 0.3, 1); } g.sim(3); o.gallery = L.got.gallery;
+      g.tp(F.x - 10, 0, F.z + 31.5, 0, 0); g.sim(10); n = 0; while (!L.got.hammer && n++ < 900) { if (!L.puck.on && Math.abs(L.pin.position.x + 10) < 0.3) g.useHover(); g.sim(1); } o.hammer = L.got.hammer;
+      g.tp(F.x + L.dx - 1.4, 0, F.z + L.dz - 1.4, -2.356, 0); g.sim(10); g.useHover(); o.boss = L.boss && L.boss.st; n = 0;
+      while (L.boss && L.boss.st !== 'friend' && n++ < 6000) { const B = L.boss; L.me = 6; let p = [F.x + B.x, B.y + 2.8, F.z + B.z]; if (B.st === 'air') { const i = B.bal.findIndex(Boolean); if (i >= 0) p = g.lunBalP(i); } if (n % 20 === 0) g.weaponHit(p[0], p[1], p[2], 0.3, 1); g.sim(1); }
+      o.wins = L.wins; g.tp(F.x + L.boss.x - 1.5, 0, F.z + L.boss.z, -Math.PI / 2, 0); g.sim(10); g.useHover(); g.sim(200, ['Space']); o.fly = g.PL.y; return o; }""")
+    assert r["ride"] == "coaster" and r["maxY"] > 25 and r["lap"], r
+    assert r["wheel"] == "wheel" and not r["out"], r
+    assert r["gal"] and r["gallery"] and r["hammer"], r
+    assert r["boss"] == "come" and r["wins"] == 1 and r["fly"] > 5, r
+
+
+def test_signpost_at_home_points_to_every_place(game):
+    """The park is behind the home house, so a signpost at the entrance has to name it; its beacon shows from the open road."""
+    r = ev(game, """() => { const g = __game, L = g.LUN, P = g.POST_SIGN; g.goHome(); g.tp(P.x, 0, P.z - 4, Math.PI, 0.2); g.sim(90); const seen = () => { const c = g.camera.position, b = L.bc.bs.getWorldPosition(new g.THREE.Vector3()); return !g.segHit(c.x, c.y, c.z, b.x, b.y, b.z, 0.1); };
+      const o = { on: L.bc.g.visible, sign: P.g.visible, names: P.list.map(e => e.k), free: !g.solidAt(P.x, P.z, 0) }; g.tp(0, 0, 40, 0, 0); g.sim(60); o.road = seen(); return o; }""")
+    assert r["on"] and r["sign"] and r["free"] and r["road"], r
+    assert {"luna", "metro", "castle", "square", "giant"} <= set(r["names"]), r

@@ -84,7 +84,7 @@ for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('altBtn').add
 $('wpnBtn').addEventListener('pointerdown', (e) => { audio(); e.preventDefault(); wpnSwitch(1); });
 function togglePause() { if (performance.now() - unlockT < 300) return; showMenu(!paused); }
 $('bPause').addEventListener('click', () => showMenu(true));
-function jump() { if (GNT.ride) { giantStamp(); return; } if (pirBusy()) return; if (MV.cur) { mvHop(); return; } if (PL.ground && !paused && !DRIVE.car) { PL.vy = 3.6; PL.ground = false; sfx('jump'); } }
+function jump() { if (GNT.ride) { giantStamp(); return; } if (pirBusy() || parkBusy()) return; if (MV.cur) { mvHop(); return; } if (PL.ground && !paused && !DRIVE.car) { PL.vy = 3.6; PL.ground = false; sfx('jump'); } }
 
 function tp(x, y, z, yaw, pitch = 0) { PL.x = x; PL.y = y; PL.z = z; PL.vy = PL.vx = PL.vz = 0; PL.eye = y + EYE; if (yaw !== undefined) PL.yaw = yaw; PL.pitch = pitch; }
 function updatePlayer(dt, indoor) {
@@ -145,9 +145,9 @@ function updateHover(targets) {
     hover = h.object.userData.it || null; break;
   }
   if (!hover && MV.near) hover = MV.near.it;
-  if (!hover) hover = metItem() || pirItem() || giantItem() || rkNear();
+  if (!hover) hover = lunItem() || metItem() || pirItem() || giantItem() || rkNear();
   const p = $('prompt');
   if (hover) { p.textContent = (isTouch ? t('player.ruka') : 'E: ') + hover.label(); p.style.opacity = 1; } else p.style.opacity = 0;
   $('cross').classList.toggle('on', !!hover); $('useBtn').classList.toggle('on', !!hover);
 }
-function useHover() { if (paused) return; if (GNT.ride) { giantRide(false); return; } if (PIR.ride) { pirRide(false); return; } if (MV.cur) { mvExit(); return; } if (DRIVE.car) { exitCar(); return; } if (hover) hover.act(); }
+function useHover() { if (paused) return; if (GNT.ride) { giantRide(false); return; } if (PIR.ride) { pirRide(false); return; } if (LUN.ride) { lunExit(); return; } if (MV.cur) { mvExit(); return; } if (DRIVE.car) { exitCar(); return; } if (hover) hover.act(); }
