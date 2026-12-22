@@ -474,3 +474,29 @@ def test_dragon_wins_against_someone_who_stands_still_and_can_be_called_again(ga
       const R = g.DRG.d; g.sim(300); at(-8, 0, 18); g.drgLand(false); g.sim(110); const w = g.weaponHit(R.x, 2.5, R.z, 5, 9); return { hp, me, landed, again, untouched: R.hp === 1, st: R.st }; }""")
     assert r["hp"] == 1 and r["me"] == 0 and r["landed"] and r["again"] and r["untouched"], str(r)
     assert not game.errors
+
+
+def test_shots_leave_the_barrel_and_both_mouse_buttons_fire(game):
+    """Every shot starts at the muzzle, right of and below the cross, and still lands where the cross points."""
+    r = ev(game, """() => { const g = __game; g.tp(-3, 0, 60, 0, 0.05); g.sim(30); const out = [];
+      for (const [n, alt] of [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0], [2, 1], [3, 0], [3, 1]]) {
+        g.WPN.i = n; g.WPN.cd = g.WPN.altT = g.WPN.gunT = 0; g.PL.pitch = 0; g.sim(2); const near = n === 3 && alt ? 5 : 9;
+        const M = g.monSpawn('snowman', g.PL.x, g.PL.z - near); M.frozen = 9; g.PL.pitch = Math.atan2(M.y + 1.4 - g.PL.eye, near); g.sim(1);
+        const m = g.wpnMuzzle(), v = m.p.clone().project(g.camera), h = M.hp;
+        if (alt) { g.wpnAlt(); g.sim(n ? 40 : 70); g.wpnAltUp(); g.sim(50); } else { g.wpnPress(); g.sim(15); g.wpnRelease(); g.sim(50); }
+        out.push([n, alt, v.x > 0.1 && v.y < -0.1, g.MON.list.includes(M) ? h - M.hp : h]); if (g.MON.list.includes(M)) { M.frozen = 0; g.monClear(); } }
+      return out; }""")
+    assert all(side and dmg > 0 for _, _, side, dmg in r), r
+    # headless Chrome does not capture the pointer, so the capture is faked; the clicks are real
+    ev(game, """() => { const c = document.querySelector('canvas'); Object.defineProperty(document, 'pointerLockElement', { get: () => c, configurable: true });
+      document.dispatchEvent(new Event('pointerlockchange')); }""")
+    game.mouse.move(480, 300)
+    ev(game, "() => { __game.WPN.i = 1; __game.WPN.altT = 0; }")
+    game.mouse.down(button="left")
+    held = ev(game, "() => __game.WPN.held")
+    game.mouse.down(button="right")
+    alt = ev(game, "() => __game.WPN.altT > 0")
+    game.mouse.up(button="right")
+    game.mouse.up(button="left")
+    assert held and alt and not ev(game, "() => __game.WPN.held")
+    assert not game.errors

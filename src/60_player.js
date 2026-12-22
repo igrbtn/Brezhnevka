@@ -22,11 +22,20 @@ document.addEventListener('mousemove', (e) => {
 });
 cvs.addEventListener('pointerdown', (e) => {
   audio();
-  if (e.pointerType === 'mouse' && canLock) { if (locked) { if (MV.cur) wpnPress(); else if (!DRIVE.car) useHover(); } else if (!paused) lockPointer(); return; }
+  // captured: the left button shoots, the right one is the other shot; indoors, where nobody shoots, a click uses things
+  if (e.pointerType === 'mouse' && canLock) { if (!locked && !paused) lockPointer(); return; }
+  if (e.button === 2) return;
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 };
   try { cvs.setPointerCapture(e.pointerId); } catch (err) { /* synthetic events */ }
   cvs.classList.add('drag');
 });
+// mouse events, not pointer ones: a second button pressed while the first is down gives no pointerdown
+addEventListener('mousedown', (e) => {
+  if (paused || !(locked || e.button === 2 && e.target === cvs)) return;
+  audio(); if (e.button === 0) { if (LOC.inSec) useHover(); else wpnPress(); } else if (e.button === 2) { if (!LOC.inSec) wpnAlt(); }
+});
+addEventListener('mouseup', (e) => { if (e.button === 0 && locked) wpnRelease(); else if (e.button === 2) wpnAltUp(); });
+cvs.addEventListener('contextmenu', (e) => e.preventDefault());
 cvs.addEventListener('pointermove', (e) => {
   if (!drag || drag.id !== e.pointerId) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
@@ -41,12 +50,13 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE' || e.code === 'Enter') useHover();
   if (e.code === 'Space') { jump(); e.preventDefault(); }
   if (e.code === 'KeyF' && !e.repeat) wpnPress();
+  if (e.code === 'KeyR' && !e.repeat) wpnAlt();
   if (e.code === 'KeyQ' && !e.repeat) wpnSwitch(1);
   if (/^Digit[1-5]$/.test(e.code) && !e.repeat && +e.code[5] <= WPN.list.length) wpnSwitch(+e.code[5] - 1 - WPN.i);
   if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
 });
-addEventListener('keyup', (e) => { keys[e.code] = false; if (e.code === 'KeyF') wpnRelease(); });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+addEventListener('keyup', (e) => { keys[e.code] = false; if (e.code === 'KeyF') wpnRelease(); if (e.code === 'KeyR') wpnAltUp(); });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; wpnRelease(); WPN.charge = 0; DRIVE.nitroHeld = false; });
 // touch joystick and buttons
 const joyEl = $('joy'), knob = $('knob');
 joyEl.addEventListener('pointerdown', (e) => { audio(); joy.id = e.pointerId; try { joyEl.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ } joyMove(e); e.stopPropagation(); });
@@ -69,6 +79,8 @@ const flyHold = (id, set) => {
 flyHold('flyUp', (v) => { DRIVE.brakeHeld = v; }); flyHold('flyDown', (v) => { keys.KeyS = v; });
 $('ballBtn').addEventListener('pointerdown', (e) => { audio(); e.preventDefault(); if (DRIVE.car && DRIVE.car.spec.kind !== 'tank') DRIVE.nitroHeld = true; else wpnPress(); });
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('ballBtn').addEventListener(ev, () => { DRIVE.nitroHeld = false; wpnRelease(); });
+$('altBtn').addEventListener('pointerdown', (e) => { audio(); e.preventDefault(); wpnAlt(); });
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('altBtn').addEventListener(ev, wpnAltUp);
 $('wpnBtn').addEventListener('pointerdown', (e) => { audio(); e.preventDefault(); wpnSwitch(1); });
 function togglePause() { if (performance.now() - unlockT < 300) return; showMenu(!paused); }
 $('bPause').addEventListener('click', () => showMenu(true));

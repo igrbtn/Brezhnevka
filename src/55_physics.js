@@ -162,13 +162,13 @@ function updateProps(dt) {
   }
   for (const im of touched) im.instanceMatrix.needsUpdate = true;
 }
-function throwSnowball() {
+// k: 0 a plain snowball, up to 1 a big one that was grown in the hand
+function throwSnowball(k = 0) {
   if (LOC.inSec || DRIVE.car) { toast(t('physics.snezhki_tolko_na')); return; }
-  const d = new THREE.Vector3(); camera.getWorldDirection(d);
-  const p = camera.position.clone().addScaledVector(d, 0.2);
-  const P = spawnProp({ id: 'ball' + Math.random(), type: 'snow', r: 0.1, x: p.x, y: p.y, z: p.z, awake: true, thrown: true, life: 6 });
+  const { p, d } = wpnMuzzle(24);
+  const P = spawnProp({ id: 'ball' + Math.random(), type: 'snow', r: 0.1 + 0.22 * k, dmg: 1 + 4 * k, x: p.x, y: p.y, z: p.z, awake: true, thrown: true, life: 6 });
   if (!P) return;
-  P.b.velocity.set(d.x * 19, d.y * 19 + 2.5, d.z * 19);
+  const v = 19 + 5 * k; P.b.velocity.set(d.x * v, d.y * v + 2.5, d.z * v);
   netBall(P);
   noiseBurst(0.15, 1200, 1, 0.12, 'bandpass', 500);
 }

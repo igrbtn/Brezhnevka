@@ -1,6 +1,6 @@
-// ===== weapons on foot: Q switches, F (or the ball button) fires; all of them are toys: snow, fireworks, frost =====
+// ===== weapons on foot: Q switches, the left button or F fires, the right one or R is the other shot; all of them are toys: snow, fireworks, frost =====
 // rockets and the tank shell are plain moving points checked against the ground, walls, monsters and bosses
-const WPN = { i: 0, list: ['snow', 'gun', 'rocket', 'ice'], cd: 0, held: false, rockets: [], gunT: 0, el: null, sw: null };
+const WPN = { i: 0, list: ['snow', 'gun', 'rocket', 'ice'], cd: 0, held: false, rockets: [], gunT: 0, altT: 0, charge: 0, el: null, sw: null };
 // the sword from the castle chest is the fifth weapon and stays for good
 function swordGive() {
   if (WPN.list.includes('sword')) return;
@@ -27,7 +27,7 @@ function wpnHud() {
     WPN.shown = -1;
   }
   const show = !DRIVE.car && !MV.cur && !LOC.inSec && MAD.mode !== 'fall' && !RK.fly;
-  WPN.el.style.display = show ? 'flex' : 'none';
+  WPN.el.style.display = show ? 'flex' : 'none'; $('altBtn').style.display = isTouch && show ? 'block' : 'none';
   if (WPN.shown !== WPN.i) {
     WPN.shown = WPN.i;
     [...WPN.el.children].forEach((b, i) => { const on = i === WPN.i; b.style.borderColor = on ? '#ffd060' : 'rgba(200,220,255,.35)'; b.style.background = on ? 'rgba(120,80,10,.7)' : 'rgba(15,22,40,.55)'; b.style.transform = on ? 'scale(1.12)' : ''; });
@@ -84,6 +84,7 @@ function vmTick(dt) {
   if (!show) return;
   const w = WPN.list[WPN.i];
   for (const k in VM.parts) VM.parts[k].visible = k === w && !(w === 'snow' && WPN.cd > 0.2);
+  VM.parts.snow.scale.setScalar(1 + 1.1 * clamp(WPN.charge / 1.1, 0, 1));
   VM.kick *= Math.exp(-dt * 10);
   const moving = !!(keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD) || Math.hypot(joy.x, joy.y) > 0.1;
   VM.bob += dt * (moving ? 9 : 2);
@@ -94,6 +95,7 @@ function vmTick(dt) {
   const K = WPN.sw, S = VM.parts.sword; VM.arc.visible = !!K && w === 'sword';
   if (w !== 'sword') return;
   const fire = DRG.wins > 0; VM.steel.emissive.setHex(fire ? 0xff6a10 : 0x2a6aa8); VM.arcM.color.setHex(fire ? 0xffa040 : 0x9ad8ff);
+  if (K && K.spin) { VM.blade.rotation.set(-0.9, 0, 0.3); S.rotation.set(-0.45, 0.25, 0.55); S.position.set(-0.22, -0.1, -0.12); VM.arc.visible = false; return; }
   if (!K) { VM.blade.rotation.set(0, 0, 0); S.rotation.set(-0.35, 0.25, 0.2); S.position.set(0, 0, 0); return; }
   // drawn back, a fast cut across, and home again
   const u = K.t / SWORD_T, q = u < 0.2 ? -u / 0.2 * 0.35 : u < 0.55 ? -0.35 + 1.35 * (1 - (1 - (u - 0.2) / 0.35) ** 2) : 1 - (u - 0.55) / 0.45, d = K.dir;
@@ -108,13 +110,53 @@ function wpnSwitch(d = 1) {
   tone(600 + WPN.i * 140, 0.08, 0.05, 'square');
   wpnHud();
 }
+// where the shot leaves the weapon in the hand and where it goes: to whatever the cross points at
+const MUZZLE = { snow: [0, 0.045, -0.17], gun: [0, 0, -0.4], rocket: [0, 0, -0.6], ice: [0, 0, -0.42] };
+const _muz = new THREE.Vector3(), _ma = new THREE.Vector3();
+function wpnMuzzle(reach = 60) {
+  const o = camera.position, d = camera.getWorldDirection(new THREE.Vector3()), p = new THREE.Vector3(), m = MUZZLE[WPN.list[WPN.i]];
+  if (VM.g && m) { camera.updateMatrixWorld(true); VM.g.localToWorld(p.set(...m)); if (segHit(o.x, o.y, o.z, p.x, p.y, p.z, 0.03, true)) p.copy(o).addScaledVector(d, 0.1); }
+  else p.copy(o).addScaledVector(d, 0.2);
+  _ma.copy(o).addScaledVector(d, reach); const h = segHit(o.x, o.y, o.z, _ma.x, _ma.y, _ma.z, 0); let l = h ? Math.max(2.5, h.t * reach) : reach;
+  for (const M of MON.list) { const [x, y, z] = monCenter(M); _muz.set(x - o.x, y - o.y, z - o.z); const s = _muz.dot(d); if (s > 1 && s < l && _muz.lengthSq() - s * s < (M.T.r + 0.3) ** 2) l = s; }
+  return { p, d: _ma.copy(o).addScaledVector(d, l).sub(p).normalize().clone(), l };
+}
+// the other shot: a big snowball that grows while held, a snow shotgun, three rockets, a ring of frost, a full turn of the sword
+function wpnAlt() {
+  if (MV.cur) { mvHop(); return; }
+  if (DRIVE.car) { DRIVE.nitroHeld = true; return; }
+  if (paused || LOC.inSec) { if (LOC.inSec) toast(t('physics.snezhki_tolko_na')); return; }
+  const w = WPN.list[WPN.i];
+  if (w === 'snow') { if (WPN.cd <= 0) WPN.charge = 0.01; return; }
+  if (WPN.altT > 0) return;
+  if (w === 'gun') { WPN.altT = 0.75; VM.kick = 0.22; for (let i = 0; i < 9; i++) gunShot(0.17, i > 0); const M = wpnMuzzle(); burst(M.p.x + M.d.x * 0.8, M.p.y + M.d.y * 0.8, M.p.z + M.d.z * 0.8, 10, 'snow', 0.4); noiseBurst(0.3, 500, 1, 0.35, 'bandpass', 160); }
+  else if (w === 'rocket') { WPN.altT = 1.8; WPN.cd = 0.7; for (const a of [-0.09, 0, 0.09]) wpnRocket(a); VM.kick = 0.3; }
+  else if (w === 'ice') {
+    WPN.altT = 2.6; VM.kick = 0.16; const o = camera.position;
+    for (let i = 0; i < 24; i++) for (const y of [-0.25, 0.1]) { const a = i / 24 * 6.2832, k = Math.hypot(1, y), x = Math.cos(a) / k, z = Math.sin(a) / k, h = segHit(o.x, o.y, o.z, o.x + x * 11, o.y + y / k * 11, o.z + z * 11, 0, true), l = h ? h.t * 11 : 11; monFreezeRay(o.x, o.y, o.z, x, y / k, z, l, 0.25); bigFreezeRay(o.x, o.y, o.z, x, y / k, z, l, 0.1); mvFreezeRay(o.x, o.y, o.z, x, y / k, z, l, 0.1); alFreezeRay(o.x, o.y, o.z, x, y / k, z, l); }
+    for (let i = 0; i < 160; i++) { const a = Math.random() * 6.28, s = 13 + Math.random() * 5; emit(PART.add, PL.x + Math.cos(a), PL.y + 0.3 + Math.random() * 0.9, PL.z + Math.sin(a), Math.cos(a) * s, R_(0.8), Math.sin(a) * s, 0.7, 0.2, 0.5, 0.85, 1, 0, 1.2); }
+    noiseBurst(0.8, 2600, 1.5, 0.3, 'bandpass', 500); tone(1400, 0.5, 0.08, 'sine'); tone(2100, 0.6, 0.05, 'sine', 0.06);
+  } else if (w === 'sword' && !WPN.sw) { WPN.altT = 1.3; swordSwing(); WPN.sw.spin = true; }
+}
+function wpnAltUp() {
+  DRIVE.nitroHeld = false; const c = WPN.charge; if (!c) return; WPN.charge = 0;
+  if (DRIVE.car || MV.cur || LOC.inSec || paused) return;
+  throwSnowball(clamp(c / 1.1, 0, 1)); WPN.cd = 0.45; VM.kick = 0.2;
+}
+// side: radians off the aim, for the volley
+function wpnRocket(side = 0) {
+  const M = wpnMuzzle(), look = camera.getWorldDirection(_muz).y, d = M.d; if (side) d.applyAxisAngle(_ma.set(0, 1, 0), side);
+  const R = rocketFire(M.p, d, 42, 1); R.from.copy(camera.position);
+  if (look > 0.4 && !MAD.mode && !BIG.b && !BOSS.on) R.fuse = 1.45 + Math.abs(side) * 2;
+  for (let i = 0; i < 8; i++) emit(PART.add, M.p.x, M.p.y, M.p.z, d.x * 3 + R_(1.2), d.y * 3 + R_(1.2), d.z * 3 + R_(1.2), 0.2, 0.05, 1, 0.6, 0.2, 0, 2);
+}
 function wpnPress() {
   if (MV.cur) { mvFire(); return; }
   if (DRIVE.car) { if (DRIVE.car.spec.kind === 'tank') tankFire(); return; }
   if (LOC.inSec) { toast(t('physics.snezhki_tolko_na')); return; }
   const w = WPN.list[WPN.i];
-  if (w === 'snow') { throwSnowball(); WPN.cd = 0.35; VM.kick = 0.12; }
-  else if (w === 'rocket') { if (WPN.cd <= 0) { WPN.cd = 0.7; const d = new THREE.Vector3(); camera.getWorldDirection(d); const R = rocketFire(camera.position.clone().addScaledVector(d, 0.8), d, 42, 1); R.from.copy(camera.position); if (d.y > 0.4 && !MAD.mode && !BIG.b && !BOSS.on) R.fuse = 1.45; VM.kick = 0.2; } }
+  if (w === 'snow') { if (WPN.charge) return; throwSnowball(); WPN.cd = 0.35; VM.kick = 0.12; }
+  else if (w === 'rocket') { if (WPN.cd <= 0) { WPN.cd = 0.7; wpnRocket(); VM.kick = 0.2; } }
   else { WPN.held = true; if (w === 'sword') swordSwing(); }
 }
 // a cut takes SWORD_T seconds; it lands in the middle of the move on everything in front within reach
@@ -129,6 +171,13 @@ function swordTick(dt, on) {
   if (!K) { if (on) swordSwing(); return; }
   K.t += dt;
   camera.getWorldDirection(_sd); const o = camera.position;
+  if (K.spin) {
+    // all around: sparks draw the circle, everything within reach is cut once
+    const u = clamp(K.t / SWORD_T, 0, 1), yaw = Math.atan2(_sd.x, _sd.z); for (let i = 0; i < 9; i++) { const a = yaw + u * 6.2832 + Math.random() * 0.7, r = 1.5 + Math.random() * 0.9; emit(PART.add, o.x + Math.sin(a) * r, o.y - 0.5, o.z + Math.cos(a) * r, Math.cos(a) * 2, R_(0.3), -Math.sin(a) * 2, 0.3, 0.12, DRG.wins ? 1 : 0.5, 0.75, DRG.wins ? 0.3 : 1, 0, 1); }
+    for (let i = 0; i < 6; i++) { _sd.set(Math.sin(yaw + i * 1.047), 0, Math.cos(yaw + i * 1.047)); if (K.t < SWORD_T * 0.8) drgParry(o, _sd); }
+    if (!K.hit && K.t > SWORD_T * 0.35) { K.hit = true; for (let i = 0; i < 6; i++) { _sd.set(Math.sin(yaw + i * 1.047), 0, Math.cos(yaw + i * 1.047)); if (drgSword(o, _sd)) break; } weaponHit(o.x, o.y - 0.5, o.z, 2.8, DRG.wins ? 5 : 3.4); VM.kick = 0.06; }
+    if (K.t >= SWORD_T) WPN.sw = null; return;
+  }
   if (K.t > SWORD_T * 0.2 && K.t < SWORD_T * 0.8) drgParry(o, _sd);
   if (!K.hit && K.t > SWORD_T * 0.35) {
     K.hit = true;
@@ -138,13 +187,14 @@ function swordTick(dt, on) {
 }
 function wpnRelease() { WPN.held = false; }
 // one small fast snowball of the snow gun
-function gunShot() {
-  const d = new THREE.Vector3(); camera.getWorldDirection(d);
-  d.x += R_(0.04); d.y += R_(0.04); d.z += R_(0.04); d.normalize();
-  const p = camera.position.clone().addScaledVector(d, 0.25);
-  const P = spawnProp({ id: 'ball' + Math.random(), type: 'snow', r: 0.07, x: p.x, y: p.y - 0.15, z: p.z, awake: true, thrown: true, life: 2.5, dmg: 0.5 });
+function gunShot(spread = 0.04, quiet) {
+  const { p, d } = wpnMuzzle();
+  d.x += R_(spread); d.y += R_(spread); d.z += R_(spread); d.normalize();
+  const P = spawnProp({ id: 'ball' + Math.random(), type: 'snow', r: 0.07, x: p.x, y: p.y, z: p.z, awake: true, thrown: true, life: 2.5, dmg: 0.5 });
   if (!P) return;
   P.b.velocity.set(d.x * 30, d.y * 30 + 1.2, d.z * 30);
+  if (quiet) return;
+  for (let i = 0; i < 3; i++) emit(PART.soft, p.x, p.y, p.z, d.x * 2 + R_(0.5), d.y * 2 + R_(0.5), d.z * 2 + R_(0.5), 0.25, 0.03, 0.93, 0.96, 1, 0, 2, 0.15);
   noiseBurst(0.06, 1800, 1, 0.06, 'bandpass', 900);
 }
 let _rkRes = null;
@@ -184,11 +234,12 @@ function weaponHit(x, y, z, r, dmg) {
 }
 const _wd = new THREE.Vector3();
 function wpnTick(dt) {
-  WPN.cd -= dt;
+  WPN.cd -= dt; WPN.altT -= dt;
+  if (WPN.charge) { WPN.charge += dt; if (WPN.list[WPN.i] !== 'snow' || DRIVE.car || LOC.inSec) WPN.charge = 0; else if (WPN.charge < 1.1 && Math.random() < 0.4) { const M = wpnMuzzle(); emit(PART.soft, M.p.x + R_(0.12), M.p.y + R_(0.12), M.p.z + R_(0.12), 0, 0, 0, 0.3, 0.02, 0.93, 0.96, 1, 0, 1); } }
   wpnHud(); vmTick(dt);
   if (!WPN.hint && !DRIVE.car && !LOC.inSec && !MAD.mode) {
     WPN.hint = true;
-    let seen = false; try { seen = !!localStorage.getItem('brezh.wpnHint'); localStorage.setItem('brezh.wpnHint', '1'); } catch (e) { /* ignore */ }
+    let seen = false; try { seen = !!localStorage.getItem('brezh.wpnHint2'); localStorage.setItem('brezh.wpnHint2', '1'); } catch (e) { /* ignore */ }
     if (!seen) toast(t(isTouch ? 'wpn.hint_touch' : 'wpn.hint'), 6);
   }
   const w = WPN.list[WPN.i], on = WPN.held && !DRIVE.car && !MV.cur && !LOC.inSec && !paused;
@@ -199,7 +250,8 @@ function wpnTick(dt) {
   if (on && w === 'ice') {
     camera.getWorldDirection(_wd);
     const o = camera.position, wall = segHit(o.x, o.y, o.z, o.x + _wd.x * 26, o.y + _wd.y * 26, o.z + _wd.z * 26, 0, true), len = wall ? Math.max(1.5, wall.t * 26) : 26;
-    for (let i = 0; i < 10; i++) { const s = 1 + Math.random() * len; emit(PART.add, o.x + _wd.x * s + R_(0.15), o.y - 0.25 + _wd.y * s + R_(0.15), o.z + _wd.z * s + R_(0.15), R_(0.5), R_(0.5), R_(0.5), 0.35, 0.16, 0.55, 0.85, 1, 0, 1); }
+    const M = wpnMuzzle(26), far = Math.max(1, _muz.copy(o).addScaledVector(_wd, len).distanceTo(M.p));
+    for (let i = 0; i < 11; i++) { const s = 0.05 + Math.random() * far, j = Math.min(0.15, 0.015 + s * 0.03); emit(PART.add, M.p.x + M.d.x * s + R_(j), M.p.y + M.d.y * s + R_(j), M.p.z + M.d.z * s + R_(j), R_(0.5) * Math.min(1, s / 4), R_(0.5) * Math.min(1, s / 4), R_(0.5) * Math.min(1, s / 4), 0.35, 0.03 + Math.min(0.13, s * 0.025), 0.55, 0.85, 1, 0, 1); }
     monFreezeRay(o.x, o.y, o.z, _wd.x, _wd.y, _wd.z, len, dt);
     bigFreezeRay(o.x, o.y, o.z, _wd.x, _wd.y, _wd.z, len, dt);
     mvFreezeRay(o.x, o.y, o.z, _wd.x, _wd.y, _wd.z, len, dt);
@@ -232,4 +284,4 @@ function wpnTick(dt) {
     if (boom || R.t > R.fuse) { R.sky = !boom && R.k < 1.5; WPN.rockets.splice(i, 1); rocketBoom(R); }
   }
 }
-function wpnClear() { for (const R of WPN.rockets) scene.remove(R.m); WPN.rockets.length = 0; WPN.held = false; }
+function wpnClear() { for (const R of WPN.rockets) scene.remove(R.m); WPN.rockets.length = 0; WPN.held = false; WPN.charge = 0; }
