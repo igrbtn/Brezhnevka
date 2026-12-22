@@ -605,3 +605,45 @@ def test_pirate_ship_holds_you_on_deck_while_it_turns(game):
     assert r["out"] <= 1 and r["slip"] < 0.05 and r["moved"] > 10, r
     assert r["back"] == "anchor" and r["crew"] == 5 and r["up"] and r["again"] == "sail" and r["end"] == "far" and r["left"] == 0 and r["y"] < 1, r
     assert not game.errors
+
+
+METRO = """const g = __game, M = g.MTR; g.BIG.t = g.MON.t = 1e9; const N = g.metNear(50, 50); g.tp(N.x, 0, N.z - 14, 0, 0); g.sim(80);
+      const at = (x, z) => { const o = g.camera.position; g.PL.yaw = Math.atan2(-(x - o.x), -(z - o.z)); }, L = () => [g.PL.x - M.F.x, g.PL.y - M.F.y, g.PL.z - M.F.z];
+      const aim = (x, y, z) => { const o = g.camera.position; at(x, z); g.PL.pitch = Math.atan2(y - o.y, Math.hypot(x - o.x, z - o.z)); };
+      const go = (x, z, sec = 30, r = 0.7) => { let i = 0; for (; i < sec * 60; i++) { const l = L(); if (Math.hypot(x - l[0], z - l[2]) < r) return true; at(M.F.x + x, M.F.z + z); g.sim(1, ['KeyW']); } return false; };
+      const fight = (sec = 30) => { let i = 0; g.WPN.i = 1; for (; i < sec * 60; i++) { const Q = M.list.filter(m => m.st !== 'dead').sort((a, b) => Math.hypot(a.F.x + a.x - g.PL.x, a.F.z + a.z - g.PL.z) - Math.hypot(b.F.x + b.x - g.PL.x, b.F.z + b.z - g.PL.z))[0]; if (!Q) break; aim(Q.F.x + Q.x, Q.F.y + Q.y + 0.7, Q.F.z + Q.z); g.wpnPress(); g.sim(1); } g.wpnRelease(); return i / 60; };
+      const down = () => { g.tp(M.at.x + 0.4, 0, M.at.z + 6, 0, 0); g.sim(260); g.tp(M.at.x, 0, M.at.z + 1.4, 0, 0); g.sim(4); const it = g.metItem(); if (it) it.act(); g.sim(4); return !!it; }; """
+
+
+def test_secret_metro_breakers_train_and_mole(game):
+    """A bot goes down on foot, switches the power on, rides the train, lures the mole into the columns and beats it."""
+    r = ev(game, "() => { " + METRO + """ const inn = [M.up, down(), M.up, g.PL.y]; const path = [go(-54, 2), go(-52.6, 2), go(-27, 2), Math.abs(L()[1]) < 0.1]; const moles = []; let lost = 0; const heal = () => { if (M.me < 5) { lost += 5 - M.me; M.me = 5; } };
+      // the breakers one after another; the third hangs over the track
+      const br = []; for (const [i, pts] of [[0, [[-26.4, 0], [-26.4, -3.6]]], [2, [[-20, 0], [6, 1], [8, 7.6]]], [1, [[8, 3.6], [12, 1.4], [41, 1.4], [42.6, -0.6]]]]) { for (const [x, z] of pts) { if (Math.abs(L()[1]) > 0.2) g.jump(); path.push(go(x, z, 20, 0.8)); } moles.push(fight()); heal(); const P = M.br[i]; at(M.F.x + P.x, M.F.z + P.z); g.sim(2); const it = g.metItem(); if (it) it.act(); br.push(M.off[i]); }
+      const st1 = M.st; path.push(go(30, 1.4)); g.sim(60 * 14); const st2 = [M.st, M.tx]; path.push(go(M.tx, 1.4), go(M.tx, 3.2), go(M.tx, 6.2, 8, 1.2)); const ab = g.metAboard(); let ride = 0, onb = true; for (; M.st !== 'cave' && ride < 60 * 90; ride++) { if (M.list.length) { fight(20); heal(); } g.sim(1); if (M.st === 'ride' && !g.metAboard()) onb = false; }
+      const st3 = [M.st, L()[0]]; path.push(go(M.tx, 1.5, 8), go(470, -8)); g.sim(10); const st4 = M.st; const seen = new Set(); let f = 0, stuns = 0, was = '';
+      for (; M.st === 'boss' && f < 60 * 240; f++) { heal(); const B = M.boss; if (!B) break; seen.add(B.st); if (B.st === 'stun' && was !== 'stun') stuns++; was = B.st; const l = L(), bx = M.F.x + B.x, bz = M.F.z + B.z;
+        if (B.st === 'stun') { aim(bx - Math.sin(B.a) * 1.5, M.F.y + 2.7, bz - Math.cos(B.a) * 1.5); g.wpnPress(); g.sim(1); continue; } g.wpnRelease();
+        // stand so that a column is between us
+        const P = M.pil.filter(p => p.on && p.v === 1).sort((a, b) => Math.hypot(a.x - l[0], a.z - l[2]) - Math.hypot(b.x - l[0], b.z - l[2]))[0]; if (P && B.st !== 'run') { const e = Math.hypot(P.x - B.x, P.z - B.z) || 1, X = P.x + (P.x - B.x) / e * 3.2, Z = P.z + (P.z - B.z) / e * 3.2; if (Math.hypot(X - l[0], Z - l[2]) > 0.7) { at(M.F.x + X, M.F.z + Z); g.sim(1, ['KeyW', 'ShiftLeft']); continue; } } g.sim(1); }
+      g.wpnRelease(); g.sim(90); const won = [M.st, M.wins, localStorage.getItem('brezh.metro.v1'), M.lift.visible];
+      // back into the train: it takes you to the fortress
+      go(M.tx, 1.5, 20); go(M.tx, 5.6, 8); while (g.metPlaces()[M.dest].k !== 'castle') M.dest++; g.metGo(); const trip = M.st; g.sim(60 * 7); const c = g.castleNear(0, 0);
+      return { inn, path, moles, lost, br, st1, st2, ab, ride: ride / 60, onb, st3, st4, seen: [...seen], stuns, boss: f / 60, won, trip, out: g.MAD.mode, to: Math.hypot(g.PL.x - c.x, g.PL.z - c.z), y: g.PL.y, done: g.QST.done.has('metro') }; }""")
+    print(r)
+    assert r["inn"][0] < 1 and r["inn"][1:3] == [True, 1] and r["inn"][3] > 1000 and all(r["path"]) and r["br"] == [True] * 3 and r["st1"] == "power" and r["st2"] == ["wait", 8], r
+    assert r["ab"] and r["onb"] and r["st3"][0] == "cave" and abs(r["st3"][1] - 470) < 10 and r["st4"] == "boss" and {"aim", "run", "stun", "under"} <= set(r["seen"]), r
+    assert r["won"] == ["won", 1, "1", True] and r["done"] and r["trip"] == "trip" and not r["out"] and r["to"] < 60 and r["y"] < 1, r
+    assert not game.errors
+
+
+def test_secret_metro_losing_and_stations(game):
+    """Standing still loses and brings you up into the yard with the city back; every station of the train lets you out on open ground."""
+    r = ev(game, "() => { " + METRO + """ const hemi = g.scene.children.find(o => o.isHemisphereLight).intensity; down(); go(-54, 2); go(-52.6, 2); go(-26, 0); [0, 1, 2].forEach(g.metBreaker); for (let i = 0; i < 3; i++) g.metMole(M.F, -20 + i, 0); let f = 0; for (; g.MAD.mode && f < 60 * 60; f++) g.sim(1); g.sim(60);
+      const lost = [f / 60, g.MAD.mode, g.PL.y, Math.hypot(g.PL.x - M.at.x, g.PL.z - M.at.z), g.scene.children.find(o => o.isHemisphereLight).intensity / hemi, g.blocks.get('0,1').g.visible]; M.wins = 1; const st = [];
+      for (const P of g.metPlaces()) { if (P.k === 'cave') continue; g.metEnter(); g.sim(3); g.metLeave(P); g.sim(5); const x = g.PL.x, z = g.PL.z; let free = 0; for (let a = 0; a < 4; a++) { g.tp(x, 0, z, a * 1.57, 0); g.sim(40, ['KeyW']); if (Math.hypot(g.PL.x - x, g.PL.z - z) > 1.2) free++; } st.push([P.k, Math.hypot(x - P.x, z - P.z) < 9, free, g.PL.y < 12]); }
+      return { lost, st }; }""")
+    print(r)
+    assert r["lost"][0] < 50 and not r["lost"][1] and r["lost"][2] < 0.5 and r["lost"][3] < 9 and abs(r["lost"][4] - 1) < 0.4 and r["lost"][5], r
+    assert len(r["st"]) >= 5 and all(s[1] and s[2] >= 2 and s[3] for s in r["st"]), r
+    assert not game.errors

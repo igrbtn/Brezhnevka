@@ -519,6 +519,7 @@ function madUpdate(dt) {
   wpnTick(dt);
   if (MAD.mode === 'moon') { moonTick(dt); return; }
   if (MAD.mode === 'fall') { fallTick(dt); return; }
+  if (MAD.mode === 'metro') return;
   if (MAD.mode === 'rocket') { rkTick(dt); return; }
   // a saved game from the Moon or mid-fall comes back as a fall
   if (PL.y > 600 && !LOC.inSec) { fallStart(PL.x, PL.z); return; }

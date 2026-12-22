@@ -90,7 +90,7 @@ function saveGame() {
     if (DRIVE.car) { const p = DRIVE.car.b.position; PL.x = p.x; PL.z = p.z; PL.y = 0; }
     let sec = null;
     if (ACT.sec) for (const B of blocks.values()) { const i = B.sections.indexOf(ACT.sec); if (i >= 0) { sec = [B.key, i]; break; } }
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ x: PL.x, y: PL.y, z: PL.z, yaw: PL.yaw, sec, k: ACT.k, s: ACT.s, inside: LOC.inSec }));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ x: inMetro() ? MTR.exit.x : PL.x, y: inMetro() ? 0 : PL.y, z: inMetro() ? MTR.exit.z : PL.z, yaw: PL.yaw, sec, k: ACT.k, s: ACT.s, inside: LOC.inSec }));
   } catch (e) { /* private mode or full storage: just play without saving */ }
 }
 function loadGame() {
@@ -169,6 +169,7 @@ function updateWhere(dt) {
   else if (LOC.inStair) { const k = clamp(Math.round((LOC.lp.y - F1) / FH) + 1, 1, secFloors()); txt = t('where.stair', { street: sec.street, house: sec.house, p: sec.p, at: LOC.lp.y < F1 - 0.3 ? t('where.entrance') : LOC.lp.y > floorY(secFloors() + 1) - 0.5 ? t('where.attic') : t('where.floor', { k }) }) + (inCabin(LOC.lp) ? t('where.lift') : ''); }
   else if (CST.cur && !MAD.mode) txt = t('castle.name');
   else if (SQ.cur) txt = t('square.name');
+  else if (inMetro()) txt = t(PL.x - MTR.F.x > 300 ? 'metro.place_cave' : 'metro.place');
   else if (PIR.ride || PIR.g && pirFeet() !== null) txt = t('pirates.place');
   else if (GNT.g && (GNT.ride || giantHere(PL.x, PL.z, 25))) txt = t('giant.place');
   else if (LOC.onRoof) txt = t('where.roof', { street: sec.street, house: sec.house });
@@ -192,8 +193,8 @@ function step(dt) {
   for (const f of devices) f(dt, TT);
   updateElevator(dt, LOC.inSec ? LOC.lp : null);
   weirdUpdate(dt);
-  if (!DRIVE.car && !WEIRD.ride && !MAD.mode && !GNT.ride && !pirBusy()) updatePlayer(dt, indoor);
-  if (updateBlocks(PL.x, PL.z) || frameN % 30 === 0) syncDynamic(); else if (pendingBlocks.length && (frameN % 3 === 0 || nearPending())) buildPending();
+  if (!DRIVE.car && !WEIRD.ride && (!MAD.mode || inMetro()) && !GNT.ride && !pirBusy()) updatePlayer(dt, indoor);
+  if (inMetro()) { /* the city above sleeps */ } else if (updateBlocks(PL.x, PL.z) || frameN % 30 === 0) syncDynamic(); else if (pendingBlocks.length && (frameN % 3 === 0 || nearPending())) buildPending();
   lodTick(dt);
   netUpdate(dt);
   stepPhysics(dt);
@@ -211,7 +212,7 @@ function step(dt) {
   updateSky(TT, camera, dt);
   gfxTick();
   fwTick(dt);
-  castleTick(dt); drgTick(dt); squareTick(dt); giantTick(dt); pirTick(dt);
+  castleTick(dt); drgTick(dt); squareTick(dt); giantTick(dt); pirTick(dt); metTick(dt);
   questTick(dt);
   loopSound('street', !indoor, { f: 260, type: 'lowpass', gain: 0.05 });
   hoverTargets.length = 0;
@@ -236,6 +237,7 @@ frame();
 
 // test hooks
 window.__game = {
+  MTR, isMetro, metNear, metEnter, metLeave, metBreaker, metItem, metGo, metGoal, metHit, metAboard, metBossDo, metBossHit, metPlaces, metDo, metMole, metPlace, metBossBuild,
   PIR, pirDo, pirItem, pirFeet, pirRide, pirAttack, pirAnchor, pirHit, pirW, pirL, pirGoal, pirClimb, pirReset, pirCapDo, pirCapHurt, pirCapCome, pirBroadside,
   GNT, isGiant, giantNear, giantHit, giantValve, giantRide, giantDo, giantFeet, giantHere, giantGoal, giantTop, giantItem, useHover,
   SQ, isSquare, squareNear, squareMem, squareBell, squareParty, squareGoal, queenStart, queenHit, queenDo,

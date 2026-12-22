@@ -2,7 +2,7 @@
 // one quest is current, T (or a tap on the panel) takes another; after the last one errands and races go on forever
 const QST = { done: new Set(), stars: 0, id: null, p: 0, base: 0, st: 0, d: null, ev: {}, el: null, txt: '', mk: null, beam: null, obj: null, ring: null, t: 0, clock: 0, wait: 1.5, rep: 0 };
 const QUEST_KEY = 'brezh.quest.v1';
-const inCity = () => !MAD.mode && !WEIRD.ride;
+const inCity = () => (!MAD.mode || inMetro()) && !WEIRD.ride;
 const homeSec = (i) => ({ key: '0,0', i });
 // where the entrance of a section is, known without building the block
 function secSpot(key, i, out = 0.9) {
@@ -26,6 +26,7 @@ const QUESTS = [
   { id: 'newyear', stars: 5, n: 1, cnt: () => SQ.wins, at: () => squareGoal() },
   { id: 'giant', stars: 5, n: 1, cnt: () => GNT.wins, at: () => giantGoal() },
   { id: 'pirates', stars: 5, n: 1, cnt: () => PIR.wins, at: () => pirGoal() },
+  { id: 'metro', stars: 5, n: 1, cnt: () => MTR.wins, at: () => metGoal() },
   { id: 'portal', stars: 1, n: 1, cnt: () => QST.ev.portal || 0, at: () => (WEIRD.w > 0.05 ? null : { x: 0, y: 2, z: 70 }) },
   { id: 'castle', stars: 3, n: 1, cnt: () => CST.wins + (QST.ev.castleAgain || 0), at: () => { const C = CST.cur; if (C) return null; const c = castleNear(PL.x, PL.z); return c; } },
   { id: 'dragon', stars: 5, n: 1, cnt: () => DRG.wins, at: () => (DRG.d ? null : CST.cur ? null : castleNear(PL.x, PL.z)) },
