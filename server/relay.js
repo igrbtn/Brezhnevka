@@ -6,15 +6,15 @@ const { WebSocketServer } = require('ws');
 
 const MAX_PLAYERS = 4;
 const MAX_BYTES = 2048;
-const RATE = 30;             // messages per second per client
+const RATE = 60;             // messages per second per client
 const EMPTY_TTL = 120000;    // an empty room lives this long, so a reload can rejoin
 const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const NICKS = ['ezhik', 'los', 'filin', 'barsuk', 'lis', 'enot', 'zayats', 'bober'];
 const COLORS = ['#e8503a', '#3a8ee8', '#46c46a', '#f0c030', '#b060e0', '#30c8c8', '#ff8ab0', '#e0e0e0'];
-const FORWARD = new Set(['st', 'car', 'prop', 'ball', 'emo', 'ping', 'horn', 'hit']);
+const FORWARD = new Set(['st', 'car', 'prop', 'ball', 'emo', 'ping', 'horn', 'hit', 'ev']);
 const MAX_STORED = 400;
 
-function createRelay({ port = 8980, host = '0.0.0.0', origins = null, log = () => {} } = {}) {
+function createRelay({ port = 8980, host = '0.0.0.0', origins = null, rate = RATE, log = () => {} } = {}) {
   const rooms = new Map();
   let nextId = 1;
   const wss = new WebSocketServer({
@@ -64,10 +64,10 @@ function createRelay({ port = 8980, host = '0.0.0.0', origins = null, log = () =
   }
 
   wss.on('connection', (ws) => {
-    const me = { id: nextId++, ws, room: null, tokens: RATE, last: Date.now() };
+    const me = { id: nextId++, ws, room: null, tokens: rate, last: Date.now() };
     ws.on('message', (data) => {
       const now = Date.now();
-      me.tokens = Math.min(RATE, me.tokens + (now - me.last) * RATE / 1000); me.last = now;
+      me.tokens = Math.min(rate, me.tokens + (now - me.last) * rate / 1000); me.last = now;
       if (me.tokens < 1) return;
       me.tokens -= 1;
       let m; try { m = JSON.parse(data); } catch (e) { return; }
@@ -110,6 +110,6 @@ module.exports = { createRelay, MAX_PLAYERS };
 
 if (require.main === module) {
   const origins = (process.env.ORIGINS || 'https://games.batin.uz,http://localhost:8790,http://127.0.0.1:8790,null').split(',');
-  createRelay({ port: +(process.env.PORT || 8980), origins, log: (...a) => console.log(new Date().toISOString(), ...a) });
+  createRelay({ port: +(process.env.PORT || 8980), origins, rate: +(process.env.RATE || RATE), log: (...a) => console.log(new Date().toISOString(), ...a) });
   console.log('brezhnevka relay on', process.env.PORT || 8980);
 }

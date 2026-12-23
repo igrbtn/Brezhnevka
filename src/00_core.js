@@ -466,4 +466,6 @@ function bakeStatic(root) {
 // ---------- UI helpers ----------
 const $ = (id) => document.getElementById(id);
 let toastT = 0;
-function toast(text, sec = 2.2) { const t = $('toast'); t.textContent = text; t.style.opacity = 1; toastT = sec; }
+// shared events (57_netev.js); quiet: old progress is being replayed, no messages
+const EV = { f: {}, out: [], rk: [], t: 0, n: 0, now: 0, nid: 0, monN: 0, force: false, remote: false, quiet: false, quietOut: false, from: 0 };
+function toast(text, sec = 2.2) { if (EV.quiet) return; const t = $('toast'); t.textContent = text; t.style.opacity = 1; toastT = sec; }

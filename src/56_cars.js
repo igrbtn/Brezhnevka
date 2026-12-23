@@ -321,7 +321,7 @@ function tankFire() {
   const tur = C.V.parts.turret; tur.updateWorldMatrix(true, false);
   const p = tur.localToWorld(new THREE.Vector3(3.5, 0.35, 0)), o = tur.localToWorld(new THREE.Vector3(0, 0.35, 0));
   _tf.copy(p).sub(o).normalize(); _tf.y += 0.03;
-  rocketFire(p, _tf, 75, 2);
+  EV.rk.push(rocketFire(p, _tf, 75, 2));
   for (let i = 0; i < 30; i++) emit(PART.soft, p.x, p.y, p.z, _tf.x * 6 + R_(2), _tf.y * 6 + R_(2), _tf.z * 6 + R_(2), 1.2, 0.6, 0.6, 0.6, 0.62, -0.3, 1.5, 1.2);
   for (let i = 0; i < 20; i++) emit(PART.add, p.x, p.y, p.z, _tf.x * 14 + R_(3), _tf.y * 14 + R_(3), _tf.z * 14 + R_(3), 0.2, 0.4, 1, 0.7, 0.3, 0, 2);
   C.b.velocity.x -= _tf.x * 1.5; C.b.velocity.z -= _tf.z * 1.5;

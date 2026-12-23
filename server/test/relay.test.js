@@ -86,8 +86,18 @@ test('flooding is cut at the rate limit, unknown types are dropped', async () =>
   a.send({ t: 'chat', text: 'x' });
   await new Promise(r => setTimeout(r, 200));
   const st = b.inbox.filter(m => m.t === 'st').length;
-  assert.ok(st >= 25 && st <= 32, 'got ' + st);
+  assert.ok(st >= 55 && st <= 62, 'got ' + st);
   assert.ok(!b.inbox.some(m => m.t === 'chat'));
+  a.ws.close(); b.ws.close();
+});
+
+test('shared events go to the others with the sender id', async () => {
+  const a = client(), b = client(); await Promise.all([a.open, b.open]);
+  a.send({ t: 'create' }); const j = await a.next(m => m.t === 'joined');
+  b.send({ t: 'join', room: j.room }); await b.next(m => m.t === 'joined');
+  a.send({ t: 'ev', l: [['a', 'egg', 0, 2]] });
+  const e = await b.next(m => m.t === 'ev');
+  assert.deepEqual(e.l, [['a', 'egg', 0, 2]]); assert.equal(e.f, j.you.id);
   a.ws.close(); b.ws.close();
 });
 

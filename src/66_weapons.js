@@ -149,6 +149,7 @@ function wpnRocket(side = 0) {
   const M = wpnMuzzle(), look = camera.getWorldDirection(_muz).y, d = M.d; if (side) d.applyAxisAngle(_ma.set(0, 1, 0), side);
   const R = rocketFire(M.p, d, 42, 1); R.from.copy(camera.position);
   if (look > 0.4 && !MAD.mode && !BIG.b && !BOSS.on) R.fuse = 1.45 + Math.abs(side) * 2;
+  EV.rk.push(R);
   for (let i = 0; i < 8; i++) emit(PART.add, M.p.x, M.p.y, M.p.z, d.x * 3 + R_(1.2), d.y * 3 + R_(1.2), d.z * 3 + R_(1.2), 0.2, 0.05, 1, 0.6, 0.2, 0, 2);
 }
 function wpnPress() {
@@ -215,8 +216,8 @@ function rocketBoom(R) {
   const { x, y, z } = R.p, k = R.k;
   scene.remove(R.m);
   // up in the open sky it is a firework, against something solid it is a bang with sparks
-  if (R.sky) { fwBurst(x, y, z, fwPick(), R.hue); weaponHit(x, y, z, 9, 4.5 * k); questEvent('firework', { x, y, z }); return; }
-  explode(x, Math.max(0, y - 0.5), z, 0.55 * k);
+  if (R.sky) { fwBurst(x, y, z, fwPick(), R.hue); if (R.ghost) return; weaponHit(x, y, z, 9, 4.5 * k); questEvent('firework', { x, y, z }); return; }
+  explode(x, Math.max(0, y - 0.5), z, 0.55 * k, !!R.ghost);
   const c = new THREE.Color().setHSL(R.hue, 0.9, 0.6);
   PART.fl = MAD.mode === 'moon' ? 0.02 : groundAt(x, z, y + 0.3) + 0.02;
   for (let i = 0; i < 70 * k; i++) {
@@ -224,6 +225,7 @@ function rocketBoom(R) {
     emit(PART.add, x, y, z, Math.cos(a) * q * s, u * s + 2, Math.sin(a) * q * s, 0.8 + Math.random() * 0.6, 0.12 * k, c.r, c.g, c.b, 3, 1.2, 0);
   }
   PART.fl = 0.02;
+  if (R.ghost) return;
   const L = R.hitC && R.hitC.lamp;
   if (L && !L.dead) { L.dead = true; L.p.dead = true; L.col.on = () => false; L.v = [R.v.x * 0.2, R.v.z * 0.2]; L.mine = false; BREAKQ.push(L); }
   weaponHit(x, y, z, 5 * k, 4.5 * k);

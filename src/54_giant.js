@@ -110,7 +110,7 @@ function giantCarry(dx, dy, dz, h) {
 // ---------- hits, hearts, valves ----------
 function giantHit(x, y, z, r, dmg) {
   if (!GNT.g || GNT.st !== 'walk') return 0;
-  for (const L of GNT.legs) { if (L.hp <= 0 || L.k.distanceTo(_ga.set(x, y, z)) > r + 1.5) continue;
+  for (const L of GNT.legs) { if (L.hp <= 0 || L.k.distanceTo(_ga.set(x, y, z)) > r + 1.5) continue; if (evHit('giant', x, y, z, r, dmg)) return 1;
     L.hp -= dmg; burst(x, y, z, 16, 'spark', 1.2); tone(300, 0.15, 0.12, 'square');
     if (L.hp <= 0) { burst(L.k.x, L.k.y, L.k.z, 60, 'spark', 2); for (let i = 0; i < 20; i++) emit(PART.soft, L.k.x, L.k.y, L.k.z, R_(5), 2 + R_(3), R_(5), 1.6, 0.6, 0.9, 0.92, 0.95, -0.5, 1, 1.2); const n = GNT.legs.filter(q => q.hp <= 0).length; if (n < 2) toast(t('giant.knee'), 2); else { toast(t('giant.kneel'), 4); giantRoar(0.7); giantDo('kneel', 15); } }
     return 1; }
@@ -120,11 +120,11 @@ const giantNearPoint = (x, y, z, r) => !!GNT.g && GNT.st === 'walk' && GNT.legs.
 function giantHurt(x, z, power = 6) {
   if (GNT.safeT > 0 || !giantAwake()) return;
   GNT.safeT = 1.8; GNT.me--; knock(x, z, power); giantHud(); if (GNT.me > 0) { toast(t('giant.hurt', { n: GNT.me }), 2); return; }
-  toast(t('giant.lost'), 6); GNT.rest = 10; giantDo('sit', 3); giantHud();
+  toast(t('giant.lost'), 6); if (evGuest('giant') || evYield('giant')) { GNT.me = 5; GNT.safeT = 8; giantHud(); return; } GNT.rest = 10; giantDo('sit', 3); giantHud();
 }
 function giantValve(i) {
   if (GNT.off[i] || !giantAwake()) return;
-  GNT.off[i] = true; const P = GNT.boilers[i]; P.spin = 1.4; const n = GNT.off.filter(Boolean).length, x = GNT.x + P.x, y = GNT.y + P.y + 2, z = GNT.z + P.z;
+  evAct('valve', 0, i); GNT.off[i] = true; const P = GNT.boilers[i]; P.spin = 1.4; const n = GNT.off.filter(Boolean).length, x = GNT.x + P.x, y = GNT.y + P.y + 2, z = GNT.z + P.z;
   for (let k = 0; k < 40; k++) emit(PART.soft, x, y, z, R_(2), 3 + Math.random() * 4, R_(2), 2, 0.5, 0.92, 0.94, 0.97, -0.6, 1, 1.4); noiseBurst(1.6, 2600, 0.8, 0.35, 'bandpass', 500); for (let k = 0; k < 4; k++) tone(500 - k * 60, 0.12, 0.08, 'square', k * 0.13);
   if (n < 3) { toast(t('giant.valve_off', { n }), 3.5); giantRoar(0.6); GNT.shakeT = 3.2; giantHud(); return; }
   GNT.wins++; try { localStorage.setItem('brezh.giant.v1', GNT.wins); } catch (e) { /* private mode */ }
@@ -138,7 +138,7 @@ function giantHud() {
 }
 function giantRide(on) {
   if (on === GNT.ride || on && GNT.st !== 'friend') return;
-  GNT.ride = on; WPN.held = false; WPN.charge = 0; if (on) { GNT.yaw0 = PL.yaw; PL.pitch = -0.25; toast(t(isTouch ? 'giant.ride_touch' : 'giant.ride'), 6); giantRoar(0.4); } else { GNT.vx = GNT.vz = 0; tp(GNT.x + 9, GNT.y + GH, GNT.z + 0.6, PL.yaw, 0); }
+  if (on) evClaim('giant'); GNT.ride = on; WPN.held = false; WPN.charge = 0; if (on) { GNT.yaw0 = PL.yaw; PL.pitch = -0.25; toast(t(isTouch ? 'giant.ride_touch' : 'giant.ride'), 6); giantRoar(0.4); } else { GNT.vx = GNT.vz = 0; tp(GNT.x + 9, GNT.y + GH, GNT.z + 0.6, PL.yaw, 0); }
 }
 // a stamp with both front boots: shakes everything around
 function giantStamp() {
@@ -180,12 +180,13 @@ function giantJunk(dt, me) {
   for (let i = GNT.junk.length - 1; i >= 0; i--) { const J = GNT.junk[i]; J.t += dt; J.v.y -= 9.8 * dt; J.p.addScaledVector(J.v, dt); J.m.position.copy(J.p); J.m.rotation.set(J.t * 4, J.t * 3, 0); J.w.scale.setScalar(1.5 - 0.5 * Math.min(1, J.t / J.T)); if (J.t < J.T) continue;
     burst(J.x, 0.5, J.z, 40, 'dust', 2); burst(J.x, 0.6, J.z, 20, 'glass', 1.4); noiseBurst(0.4, 700, 0.8, 0.35, 'lowpass', 120); if (Math.hypot(me.x - J.x, me.z - J.z) < 2 && me.y < 2) giantHurt(J.x + R_(0.2), J.z + R_(0.2), 5); scene.remove(J.m); scene.remove(J.w); GNT.junk.splice(i, 1); }
 }
+const dGiant = (p) => GNT.home ? Math.hypot(p.x - GNT.x, p.z - GNT.z) : 1e9;
 function giantTick(dt) {
   GNT.tm -= dt; const me = DRIVE.car ? DRIVE.car.b.position : PL;
   if (GNT.tm <= 0) {
     GNT.tm = 1; const N = MAD.mode ? null : giantNear(me.x, me.z, 5);
-    if (N) { if (!GNT.g) { giantBuild(); GNT.near = null; } const dG = GNT.home ? Math.hypot(me.x - GNT.x, me.z - GNT.z) : 1e9; if (!GNT.home || dG > 170 && (GNT.home.x !== N.x || GNT.home.z !== N.z || GNT.st !== 'sleep' && GNT.st !== 'friend' || Math.hypot(GNT.x - N.x, GNT.z - N.z) > 1)) giantReset(N); }
-    const vis0 = GNT.vis; GNT.vis = !!N || GNT.ride; if (vis0 !== GNT.vis) refreshCols(); if (GNT.g && !GNT.vis) giantClear();
+    if (N) { if (!GNT.g) { giantBuild(); GNT.near = null; } const dG = GNT.home ? Math.hypot(me.x - GNT.x, me.z - GNT.z) : 1e9; if (!GNT.home || dG > 170 && !evFollow('giant') && (GNT.home.x !== N.x || GNT.home.z !== N.z || GNT.st !== 'sleep' && GNT.st !== 'friend' || Math.hypot(GNT.x - N.x, GNT.z - N.z) > 1)) giantReset(N); }
+    const vis0 = GNT.vis; GNT.vis = !!N || GNT.ride || evFollow('giant') && dGiant(me) < 330; if (vis0 !== GNT.vis) refreshCols(); if (GNT.g && !GNT.vis) giantClear();
     if (GNT.g) { const s = GNT.vis && Math.hypot(me.x - GNT.x, me.z - GNT.z) < 150; if (GNT.sh !== s) { GNT.sh = s; GNT.g.traverse(o => { if (o.isMesh) o.castShadow = s; }); } }
   }
   if (!GNT.g) return;
@@ -234,7 +235,7 @@ function giantTick(dt) {
   GNT.boilers.forEach((P, i) => { P.o.visible = dist < 130; P.tank.material = GNT.off[i] ? R.cold : R.boiler; if (P.spin > 0) { P.spin -= dt; P.w.rotation.z += dt * 9; } if (giantAwake() && !GNT.off[i] && dist < 70 && Math.random() < 0.5) emit(PART.soft, GNT.x + P.x + 0.3 * Math.cos(P.a), GNT.y + P.y + 3, GNT.z + P.z, R_(0.5), 2 + Math.random() * 1.5, R_(0.5), 1.4, 0.25, 0.95, 0.75, 0.6, -0.4, 0.7, 0.8); });
   if (awake && Math.random() < (GNT.ride ? 0.06 : 0.3)) emit(PART.soft, GNT.x - 8.6, GNT.y + GH + 3.8, GNT.z - 1.6, R_(0.4) - GNT.vx * 0.3, 2.2, R_(0.4), 3, 0.7, 0.3, 0.3, 0.33, -0.3, 0.4, 1);
   if (GNT.party > 0) { const a = Math.floor(GNT.party / 0.6); GNT.party -= dt; if (Math.floor(GNT.party / 0.6) !== a) fwBurst(GNT.x + R_(30), GNT.y + 40 + R_(8), GNT.z + R_(30), pick2(FW_KINDS)[0]); }
-  if (giantAwake() && dist > 85 && GNT.st !== 'sit') { toast(t('giant.fled'), 3); giantReset(GNT.home); GNT.rest = 3; }
+  if (giantAwake() && dist > 85 && GNT.st !== 'sit' && !evGuest('giant') && !evYield('giant')) { toast(t('giant.fled'), 3); giantReset(GNT.home); GNT.rest = 3; }
   if (GNT.ride) giantCam();
   if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) > 1e-4 && dist < 90 && POST.n % 2 === 0) SKY.dl.shadow.needsUpdate = true; giantHud();
 }
@@ -250,7 +251,7 @@ function giantCam() {
 // what the hand reaches: the valve or the lever in front of you, found by distance (a ray through the whole house is dear)
 function giantItem() {
   if (!GNT.g || LOC.inSec || GNT.ride || giantFeet() === null) return null;
-  const L = [...GNT.boilers.map(P => [P.it, P.x, P.y, P.z]), ...(GNT.st === 'friend' ? [[GNT_LEVER, 9, GH, 2]] : [])], fx = -Math.sin(PL.yaw), fz = -Math.cos(PL.yaw);
+  const L = [...GNT.boilers.map(P => [P.it, P.x, P.y, P.z]), ...(GNT.st === 'friend' && !evTag('g') ? [[GNT_LEVER, 9, GH, 2]] : [])], fx = -Math.sin(PL.yaw), fz = -Math.cos(PL.yaw);
   for (const [o, x, y, z] of L) { const dx = GNT.x + x - PL.x, dz = GNT.z + z - PL.z, d = Math.hypot(dx, dz); if (d < 2.4 && Math.abs(GNT.y + y - PL.y) < 1.5 && (dx * fx + dz * fz) * mir() / d > 0.45) return o; }
   return null;
 }

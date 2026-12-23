@@ -8,7 +8,7 @@ const EMOS = ['hi', 'lol', 'love', 'wow', 'cool'];
 
 function netUrl() {
   const h = location.hostname;
-  if (location.protocol === 'file:' || h === 'localhost' || h === '127.0.0.1') return 'ws://' + (h || 'localhost') + ':8980';
+  if (location.protocol === 'file:' || h === 'localhost' || h === '127.0.0.1') return 'ws://' + (h || 'localhost') + ':' + (+new URLSearchParams(location.search).get('relay') || 8980);
   return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/brezhnevka/ws';
 }
 const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
@@ -80,15 +80,16 @@ function netMsg(m) {
       }
       if (first && NET.creator) netCopy().then(ok => toast(t(ok ? 'net.created' : 'net.created_nocopy', { code: m.room }), 5));
       else if (first) { toast(t('net.joined', { code: m.room, nick: nickOf(m.you) }), 4); sfx('ding'); }
-      netUI(); break;
+      evHello(); netUI(); break;
     }
     case 'err': NET.want = null; toast(t(m.e === 'full' ? 'net.full' : 'net.nope'), 3); if (NET.ws) { const o = NET.ws; NET.ws = null; o.close(); } netDrop(); netUI(); break;
-    case 'pj': netAddPlayer(m.p); toast(t('net.came', { nick: nickOf(m.p) }), 2.5); sfx('ding'); netUI(); break;
+    case 'pj': netAddPlayer(m.p); evHello(); toast(t('net.came', { nick: nickOf(m.p) }), 2.5); sfx('ding'); netUI(); break;
     case 'pl': { const P = NET.players.get(m.id); if (P) { toast(t('net.left_p', { nick: nickOf(P) }), 2.5); netRemovePlayer(P); NET.players.delete(m.id); } netUI(); break; }
     case 'host': NET.host = m.id; break;
     default: {
       const P = NET.players.get(m.f);
       if (m.t === 'st' && P) netSt(P, m);
+      else if (m.t === 'ev') evMsg(m);
       else if (m.t === 'car') netCarMsg(m);
       else if (m.t === 'prop' && Array.isArray(m.l)) for (const e of m.l) netPropMsg(e);
       else if (m.t === 'ball') netRemoteBall(m);
@@ -145,12 +146,14 @@ function netAddPlayer(p) {
 function netRemovePlayer(P) {
   if (P.mk) P.mk.remove();
   if (P.car) netReleaseCar(P.car);
-  scene.remove(P.A.g);
+  scene.remove(P.A.g); if (P.bun) scene.remove(P.bun);
   P.A.g.traverse(o => { if (o.isMesh || o.isSprite) { if (o.geometry) o.geometry.dispose(); if (o.material.map && o.isSprite) o.material.map.dispose(); } });
 }
 function netSt(P, m) {
   if (!Array.isArray(m.p) || m.p.length < 4) return;
   P.tgt.set(+m.p[0], +m.p[1], +m.p[2]); P.tyaw = +m.p[3]; P.sec = m.s || 0;
+  const mode = m.m || 0; if (P.mode !== mode) { P.mode = mode; P.init = false; }
+  P.ride = Array.isArray(m.r) ? m.r : null; P.w = m.w; P.pitch = +m.u || 0; P.held = !!m.h; P.sw = m.k || 0;
   if (!P.init || P.pos.distanceTo(P.tgt) > 12) { P.pos.copy(P.tgt); P.yaw = P.tyaw; P.init = true; }
   const car = typeof m.c === 'string' ? m.c : null;
   if (P.car && P.car !== car) netReleaseCar(P.car, m.v);
@@ -409,6 +412,8 @@ function netMark(P, mySec) {
   const el = P.mk;
   if (!el) return;
   if (!P.init || paused) { el.style.display = 'none'; return; }
+  // a friend in another world: his line stays under the top edge
+  if (!evWith(P)) { const i = [...NET.players.values()].indexOf(P); el.style.display = ''; el.style.transform = `translate(${innerWidth / 2}px,${innerHeight * 0.16 + i * 30}px)`; el.firstChild.style.transform = 'rotate(-1.5708rad)'; const s = t('net.other_place', { nick: nickOf(P), d: t({ moon: 'net.w_moon', metro: 'net.w_metro', sea: 'net.w_sea', 0: 'net.w_city' }[P.mode || 0] || 'net.w_other') }); if (el.lastChild.textContent !== s) el.lastChild.textContent = s; return; }
   const at = netAt(P), d = Math.hypot(at.x - PL.x, at.z - PL.z);
   const inHouse = !!P.sec && P.sec !== mySec;
   if (d < 14 && !inHouse) { el.style.display = 'none'; return; }
@@ -427,10 +432,22 @@ function netMark(P, mySec) {
   const txt = t('net.mark', { nick: nickOf(P), d: d < 1000 ? Math.round(d) + ' ' + t('net.m') : (d / 1000).toFixed(1) + ' ' + t('net.km') }) + (inHouse ? ' - ' + t('net.in_house') : '');
   if (el.lastChild.textContent !== txt) el.lastChild.textContent = txt;
 }
+// go down (or up) into the world where the friend is; true: go on with the usual jump next to him
+function netWorld(P) {
+  const m = P.mode || 0; if (m === evMode() && !m) return true;
+  if (GNT.ride || pirBusy() || parkBusy()) { toast(t('net.tp_car'), 2.5); return false; }
+  if (m !== 'metro' && m !== 'sea' && m) { toast(t('net.far_moon', { nick: nickOf(P) }), 3.5); return false; }
+  if (MAD.mode && MAD.mode !== m) { if (MAD.mode === 'metro') metLeave(); else if (MAD.mode === 'sea') seaLeave(); else { toast(t('net.tp_out'), 2.5); return false; } }
+  if (!m) return true;
+  const go = P.tgt, wet = P.ride && (P.ride[0] === 's' || P.ride[0] === 'd');
+  if (!MAD.mode) { if (m === 'metro') metEnter(); else { seaEnter(); SEA.ride = null; } }
+  if (m === 'sea') SEA.wet = !!wet; tp(go.x + 0.7, go.y, go.z + 0.7, P.yaw, 0); PL.ground = !wet; toast(t('net.tp_to', { nick: nickOf(P) }), 2.5); return false;
+}
 function netGoTo(P) {
   if (DRIVE.car) { toast(t('net.tp_car'), 2.5); return; }
   if (LOC.inSec) { toast(t('net.tp_out'), 2.5); return; }
   if (P.sec) { toast(t('net.tp_house', { nick: nickOf(P) }), 2.5); return; }
+  if (!netWorld(P)) return;
   const at = netAt(P), a = Math.random() * 6.28;
   const x = at.x + Math.cos(a) * 2, z = at.z + Math.sin(a) * 2;
   updateBlocks(x, z, true);
@@ -456,7 +473,7 @@ function netUpdate(dt) {
   for (const P of NET.players.values()) {
     const g = P.A.g;
     netMark(P, mySec);
-    g.visible = P.init && !P.car && (!P.sec || P.sec === mySec);
+    g.visible = evWith(P) && !P.car && (!P.sec || P.sec === mySec);
     const prev = P.pos.clone();
     P.pos.lerp(P.tgt, k);
     let dy = P.tyaw - P.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); P.yaw += dy * k;
@@ -479,7 +496,7 @@ function netUpdate(dt) {
     NET.sendT += 0.1; if (NET.sendT < 0) NET.sendT = 0.1;
     const m = { t: 'st', p: [r2(PL.x), r2(PL.y), r2(PL.z), r2(PL.yaw)], s: LOC.inSec ? secId(ACT.sec) : 0 };
     if (DRIVE.car) { const b = DRIVE.car.b; m.c = DRIVE.car.spec.id; m.cp = bodyPose(b); m.v = [r2(b.velocity.x), r2(b.velocity.y), r2(b.velocity.z)]; }
-    netSend(m);
+    evState(m); netSend(m);
   }
   NET.propT -= dt;
   if (NET.propT <= 0) { NET.propT += 0.1; if (NET.propT < 0) NET.propT = 0.1; netSendProps(); }
@@ -507,7 +524,7 @@ function netAfterPlay() {
   const bar = $('emoBar'), list = $('emoList');
   EMOS.forEach((k, i) => {
     const b = document.createElement('button'); b.style.backgroundImage = 'url(' + emoCanvas(k).toDataURL() + ')';
-    const kb = document.createElement('kbd'); kb.textContent = String(i + 1); b.appendChild(kb);
+    const kb = document.createElement('kbd'); kb.textContent = String((i + 6) % 10); b.appendChild(kb);
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); audio(); netEmo(k); });
     list.appendChild(b);
   });
@@ -518,8 +535,8 @@ function netAfterPlay() {
   $('room').addEventListener('click', () => netCopy().then(ok => toast(ok ? t('net.copied') : t('net.created_nocopy', { code: NET.room }), 2)));
   addEventListener('keydown', (e) => {
     if (!NET.room || e.target.tagName === 'INPUT') return;
-    const n = e.code.startsWith('Digit') ? +e.code.slice(5) : 0;
-    if (n >= 1 && n <= EMOS.length) netEmo(EMOS[n - 1]);
+    const n = e.code.startsWith('Digit') ? (+e.code.slice(5) + 4) % 10 : -1; // 6 7 8 9 0: the digits 1-5 are the weapons
+    if (n >= 0 && n < EMOS.length && !e.repeat) netEmo(EMOS[n]);
     if (e.code === 'KeyG') netPingHere();
   });
   $('mFriend').addEventListener('click', () => {

@@ -259,7 +259,7 @@ function castleGateCol(C, shut) {
   refreshCols(); syncStatics();
 }
 function castleGate(C, open) {
-  C.mem.gate = open; C.gate.target = open ? 1 : 0; if (C.arm) C.arm.rotation.x = open ? -0.7 : 0.7;
+  C.mem.gate = open; evAct('gate', C.B.key, open ? 1 : 0); C.gate.target = open ? 1 : 0; if (C.arm) C.arm.rotation.x = open ? -0.7 : 0.7;
   if (!open) castleGateCol(C, true);
   noiseBurst(2, 300, 3, 0.25, 'bandpass', 180); for (let i = 0; i < 7; i++) tone(90 + (i % 2) * 25, 0.12, 0.08, 'square', i * 0.26);
   toast(t(open ? 'castle.gate_opens' : 'castle.gate_shuts'), 2);
@@ -283,7 +283,7 @@ function castleFling(C) {
 function castleTreasure(C) {
   if (DRG.d) { toast(t('dragon.first'), 2.5); return; }
   if (C.lid.target) { if (C.showT > 0) return; } else sfx('door');
-  C.lid.target = 1; C.showT = 9; C.foe = 1; C.crown.visible = true;
+  evAct('chest', C.B.key); C.lid.target = 1; C.showT = 9; C.foe = 1; C.crown.visible = true;
   if (!C.mem.won) { C.mem.won = true; CST.won.add(C.B.key); CST.wins++; try { localStorage.setItem(CST.key, JSON.stringify([...CST.won])); } catch (e) { /* private mode */ } } else questEvent('castleAgain');
   for (const [i, f] of [392, 523, 659, 784, 1047, 1319].entries()) tone(f, 0.5, 0.11, 'triangle', i * 0.13);
   toast(t('castle.won'), 5);
@@ -296,6 +296,12 @@ function castleDrop(B) {
   for (const Mo of [...MON.list]) if (Mo.home === C) monDrop(Mo);
 }
 function castleKnight(C, x, z, y) { const [X, Z] = C.toL(x, z), K = monSpawn('knight', X, Z, y); K.home = C; }
+function castleTake(C, K) {
+  C.crystals.splice(C.crystals.indexOf(K), 1); C.g.remove(K.o); K.o.geometry.dispose(); C.mem.got.push(K.i); evAct('crystal', C.B.key, K.i); C.gems[K.i].visible = true;
+  burst(K.x, K.y, K.z, 50, 'spark', 1.4); for (const [i, f] of [660, 880, 1320].entries()) tone(f, 0.4, 0.09, 'triangle', i * 0.1);
+  const n = C.mem.got.length; toast(t(n < 3 ? 'castle.crystal' : 'castle.all', { n }), 4);
+  if (n > 2) { C.throne.target = 1; C.chest.visible = true; sfx('slide'); }
+}
 function castleTick(dt) {
   let cur = null;
   for (const B of blocks.values()) {
@@ -319,16 +325,14 @@ function castleTick(dt) {
     C.cat.t += dt; C.cat.a.rotation.x = C.cat.t < 0.18 ? -1.5 * C.cat.t / 0.18 : -1.5 * clamp(1 - (C.cat.t - 0.6) / 0.9, 0, 1);
     // the garrison wakes up when someone walks in
     if (!DRIVE.car || d < 30) {
-      if (!C.guards && Math.abs(lx) < 30 && Math.abs(lz) < 30 && P.y < 7) { C.guards = 1; for (const [x, z] of [[-9, 2], [4, 4], [-20, 8], [2, 20]]) castleKnight(C, x, z, 0.5); toast(t('castle.guards'), 3); }
-      if (!C.hall && Math.abs(lx) < 10.5 && lz < -10 && lz > -24 && PL.y < 5) { C.hall = true; for (const [x, z] of [[-3, -19], [3, -19], [3.2, -14]]) castleKnight(C, x, z, 0.8); }
+      const lead = evLead(45); if (!C.guards && Math.abs(lx) < 30 && Math.abs(lz) < 30 && P.y < 7) { C.guards = 1; for (const [x, z] of [[-9, 2], [4, 4], [-20, 8], [2, 20]]) if (lead) castleKnight(C, x, z, 0.5); toast(t('castle.guards'), 3); }
+      if (!C.hall && Math.abs(lx) < 10.5 && lz < -10 && lz > -24 && PL.y < 5) { C.hall = true; for (const [x, z] of [[-3, -19], [3, -19], [3.2, -14]]) if (lead) castleKnight(C, x, z, 0.8); }
     }
+    if (C.secret && C.secret.target !== (C.secT || 0)) { C.secT = C.secret.target; evAct('secret', C.B.key, C.secT); }
     for (const K of [...C.crystals]) {
       K.o.rotation.y += dt * 1.6; K.o.position.y = K.y + Math.sin(TT * 2 + K.i) * 0.1;
       if (DRIVE.car || Math.hypot(PL.x - K.x, PL.z - K.z) > 1.35 || Math.abs(PL.y + 1 - K.y) > 1.7) continue;
-      C.crystals.splice(C.crystals.indexOf(K), 1); C.g.remove(K.o); K.o.geometry.dispose(); C.mem.got.push(K.i); C.gems[K.i].visible = true;
-      burst(K.x, K.y, K.z, 50, 'spark', 1.4); for (const [i, f] of [660, 880, 1320].entries()) tone(f, 0.4, 0.09, 'triangle', i * 0.1);
-      const n = C.mem.got.length; toast(t(n < 3 ? 'castle.crystal' : 'castle.all', { n }), 4);
-      if (n > 2) { C.throne.target = 1; C.chest.visible = true; sfx('slide'); }
+      castleTake(C, K);
     }
     if (C.showT > 0) {
       const a = Math.floor(C.showT / 0.7); C.showT -= dt;

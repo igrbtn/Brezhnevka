@@ -187,9 +187,10 @@ const queenOn = (D) => D && D.st !== 'melt' && D.st !== 'gone' && D.st !== 'come
 // every weapon: snowballs, rockets, the sword. n: how many things were hit
 function queenHit(x, y, z, r, dmg) {
   const D = SQ.q; if (!queenOn(D)) return 0;
-  for (const O of [...D.mirrors]) if (Math.hypot(x - O.x, z - O.z) < r + 1.3 && y < 4.6 + r) { O.hp -= dmg; O.hit = 0.2; burst(x, y, z, 26, 'glass', 1.2); tone(1500 + Math.random() * 600, 0.2, 0.09, 'triangle'); if (O.hp <= 0) mirrorBreak(D, O); return 1; }
+  for (const O of [...D.mirrors]) if (Math.hypot(x - O.x, z - O.z) < r + 1.3 && y < 4.6 + r) { if (evHit('queen', x, y, z, r, dmg)) return 1; O.hp -= dmg; O.hit = 0.2; burst(x, y, z, 26, 'glass', 1.2); tone(1500 + Math.random() * 600, 0.2, 0.09, 'triangle'); if (O.hp <= 0) mirrorBreak(D, O); return 1; }
   if (Math.hypot(x - D.x, (y - D.y - 1.7) * 0.55, z - D.z) > r + 1.05) return 0;
   if (D.mirrors.length || D.st === 'shield') { burst(x, y, z, 14, 'spark', 0.7); queenTip('mirrors', 3, 6); return 1; }
+  if (evHit('queen', x, y, z, r, dmg)) return 1;
   queenHurt(Math.min(0.07, dmg * 0.0065) * (D.st === 'stun' ? 1.4 : 1), x, y, z); return 1;
 }
 function queenNear(x, y, z, r) { const D = SQ.q; return queenOn(D) && (Math.hypot(x - D.x, (y - D.y - 1.7) * 0.55, z - D.z) < r + 1.05 || D.mirrors.some(O => Math.hypot(x - O.x, z - O.z) < r + 1 && y < 4.6)); }
@@ -209,7 +210,7 @@ function queenBite(x, z, power = 4.5) {
   toast(t('square.lost'), 6); D.S.mem.rest = 8; queenDo('gone', 4); queenHud(); for (const f of [660, 554, 440, 330]) tone(f, 0.5, 0.09, 'sine', (660 - f) / 500);
 }
 function queenWin() {
-  const D = SQ.q, S = D.S; D.hp = 0; queenDo('melt', 6); queenHud(); for (const o of [...D.shards, ...D.spikes, ...D.rings]) scene.remove(o.m); for (const s of D.spikes) scene.remove(s.w); D.shards.length = D.spikes.length = D.rings.length = 0;
+  evWon('queen'); const D = SQ.q, S = D.S; D.hp = 0; queenDo('melt', 6); queenHud(); for (const o of [...D.shards, ...D.spikes, ...D.rings]) scene.remove(o.m); for (const s of D.spikes) scene.remove(s.w); D.shards.length = D.spikes.length = D.rings.length = 0;
   for (const M of [...MON.list]) if (M.home === S) { burst(M.x, M.y + 1, M.z, 40, 'snow', 1.4); monDrop(M); }
   S.mem.won = true; SQ.wins++; try { localStorage.setItem('brezh.newyear.v1', SQ.wins); } catch (e) { /* private mode */ }
   toast(t('square.win'), 5); for (const [i, f] of [523, 659, 784, 1047, 1319].entries()) tone(f, 0.6, 0.1, 'triangle', i * 0.16);
@@ -270,7 +271,7 @@ function queenTick(dt) {
     case 'cast': lift = u; D.ry = to; glide(clamp(Math.hypot(D.x - S.x, D.z - S.z), 14.5, 24), 0.7, 2); if (u >= 1) { queenShards(D, D.hp <= 0.33 ? 7 : 5, 13 * rage); if (WPN.list[WPN.i] === 'sword') queenTip('parry', 2.2, 2); if (++D.wards % 2 && D.hp <= 0.66) queenDo('cast', 0.55); else queenDo('idle', 1.7 / rage); } break;
     case 'spikes': lift = 0.8; D.ry = to; if (D.t > D.n * 0.55 / rage && D.n < 5) { D.n++; const v = DRIVE.car ? DRIVE.car.b.velocity : { x: PL.vx, z: PL.vz }; queenSpike(D, me.x + v.x * 0.35, me.z + v.z * 0.35); if (D.hp <= 0.33) queenSpike(D, me.x + R_(4), me.z + R_(4)); } if (u >= 1) queenDo('idle', 1.2 / rage); break;
     case 'wave': D.ry = to; D.y += ((u < 0.7 ? 3 : 0.3) - D.y) * Math.min(1, dt * (u < 0.7 ? 5 : 16)); lift = 1; if (u >= 1) { const m = new THREE.Mesh(queenGeo().ring, squareRes().mark); m.position.set(D.x, 0.3, D.z); scene.add(m); D.rings.push({ m, x: D.x, z: D.z, r: 1, did: false }); PHYS.shake = Math.max(PHYS.shake, 0.6); noiseBurst(0.6, 180, 0.9, 0.5, 'lowpass', 60); burst(D.x, 0.4, D.z, 60, 'snow', 1.8); if (D.hp <= 0.5 && (D.wv = (D.wv || 0) + 1) % 2) queenDo('wave', 0.7); else queenDo('idle', 1.8 / rage); } break;
-    case 'snowmen': lift = u; D.ry = to; if (u >= 1) { let n = MON.list.filter(M => M.home === S).length; for (let i = 0; i < 2 && n < 3; i++, n++) { const a = D.a + (i ? 0.35 : -0.35), M = monSpawn('snowman', S.x + Math.cos(a) * 21, S.z + Math.sin(a) * 21, 1); M.home = S; burst(M.x, 1, M.z, 50, 'snow', 1.6); } queenDo('idle', 1.6); } break;
+    case 'snowmen': lift = u; D.ry = to; if (u >= 1) { let n = MON.list.filter(M => M.home === S).length; for (let i = 0; i < 2 && n < 3 && !evGuest('queen'); i++, n++) { const a = D.a + (i ? 0.35 : -0.35), M = monSpawn('snowman', S.x + Math.cos(a) * 21, S.z + Math.sin(a) * 21, 1); M.home = S; burst(M.x, 1, M.z, 50, 'snow', 1.6); } queenDo('idle', 1.6); } break;
     case 'shield': glide(10.5, 7.5, 2.2); D.ry = to; lift = 1; P.ice.visible = true;
       if (u >= 1 && !D.n) { D.n = 1; const R = squareRes(); for (let i = 0; i < 3; i++) { const a = pa + (i - 1) * 1.15, r = 21 + (i % 2) * 3, m = new THREE.Group(), x = S.x + Math.cos(a) * r, z = S.z + Math.sin(a) * r; box(2.3, 4, 0.22, R.crys, 0, 2.4, 0, m); box(1.8, 3.4, 0.26, R.eye, 0, 2.4, 0, m).material = R.bubble; for (let j = 0; j < 7; j++) { const q = (j - 3) * 0.36, c = mesh(new THREE.ConeGeometry(0.2, 1.5 - Math.abs(j - 3) * 0.2, 5), R.crys, q * 1.05, 4.7 - Math.abs(j - 3) * 0.12, 0, m); c.rotation.z = -q * 0.45; } box(2.8, 0.5, 1, R.crys, 0, 0.25, 0, m); bendTree(m); m.position.set(x, -5, z); scene.add(m); D.mirrors.push({ m, x, z, a: Math.atan2(S.x - x, S.z - z), hp: 5, hit: 0, t: 0 }); } D.shotT = 2; }
       if (D.n) { D.shotT -= dt * rage; if (D.shotT <= 0) { D.shotT = 2.4; queenShards(D, 3, 12); } } break;
@@ -310,7 +311,7 @@ function squareTick(dt) {
     const a = TT * 0.22 + K.ph, x = K.x + Math.cos(a) * 9, y = K.y + Math.sin(TT * 0.9 + K.ph) * 1.5, z = K.z + Math.sin(a) * 9; o.position.set(x, y, z); o.rotation.y = TT * 0.8 + K.ph; K.at = [x, y, z];
     const d = Math.hypot(me.x - x, me.y - y, me.z - z); o.visible = d < 240; if (d < 240 && Math.random() < 0.5) emit(PART.add, x + R_(2), y + R_(2), z + R_(2), 0, 0.6, 0, 1.4, 0.3, 0.7, 0.85, 1, 0, 0.5);
     if (d > (DRIVE.car ? 6.5 : 3)) return;
-    K.on = false; mem.got++; burst(x, y, z, 90, 'glass', 2.2); burst(x, y, z, 50, 'spark', 2); for (const [j, f] of [784, 988, 1175, 1568].entries()) tone(f, 0.35, 0.1, 'triangle', j * 0.09);
+    K.on = false; mem.got++; evAct('gift', N.key, i); burst(x, y, z, 90, 'glass', 2.2); burst(x, y, z, 50, 'spark', 2); for (const [j, f] of [784, 988, 1175, 1568].entries()) tone(f, 0.35, 0.1, 'triangle', j * 0.09);
     toast(t(mem.got < SQ.N ? 'square.got' : 'square.all', { n: mem.got, m: SQ.N }), 4);
   });
   for (const B of blocks.values()) {

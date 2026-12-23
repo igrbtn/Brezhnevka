@@ -8,7 +8,7 @@ const MOON = { x: 0, y: 3000, z: 0, R: 290 };
 const BOOM_L = new THREE.PointLight(0xff8a30, 0, 45, 1.4); scene.add(BOOM_L);
 const BOOMS = [];
 let _boomM = null;
-function explode(x, y, z, k = 1) {
+function explode(x, y, z, k = 1, ghost = false) {
   if (!_boomM) _boomM = new THREE.SpriteMaterial({ map: T.glow, color: 0xffa040, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
   const fb = new THREE.Sprite(_boomM.clone()); fb.position.set(x, y + 1, z); scene.add(fb);
   BOOMS.push({ fb, t: 0, k });
@@ -20,6 +20,7 @@ function explode(x, y, z, k = 1) {
   noiseBurst(1.4, 120, 0.8, Math.min(1, 0.6 * k), 'lowpass'); noiseBurst(0.5, 2600, 0.7, 0.3 * k, 'bandpass', 400); tone(42, 1.2, 0.3, 'sine');
   // the blast: props fly, cars jump, the player is thrown
   PART.fl = 0.02;
+  if (ghost) { PHYS.shake = Math.min(1.2, PHYS.shake + clamp(1 - Math.hypot(PL.x - x, PL.z - z) / 30, 0, 1) * k * 0.6); return; }
   const R = 9 * k, y1 = y + 1;
   castleBlast(x, y, z, k);
   for (const P of PHYS.props.values()) {

@@ -68,16 +68,22 @@ function monSpawn(kind, x, z, fy = 2) {
   return M;
 }
 function monDrop(M) { scene.remove(M.g); MON.list.splice(MON.list.indexOf(M), 1); }
-function monDie(M, fly) {
+function monGone(M) {
   const y = M.y + (M.T.cy || 0.3);
   burst(M.x, y, M.z, 50, 'snow', 1.6); burst(M.x, y, M.z, 20, 'spark', 1);
   for (let i = 0; i < 25; i++) emit(PART.add, M.x, y, M.z, R_(5), 2 + Math.random() * 5, R_(5), 0.7, 0.18, 1, 0.4, 0.3, 4, 0.8);
   tone(320, 0.15, 0.08, 'square'); tone(520, 0.2, 0.06, 'square', 0.08);
-  MON.kills++; localStorage.setItem('brezh.kills', MON.kills);
-  toast(t(fly ? 'mon.rammed' : 'mon.kill', { n: MON.kills }), 1.6);
   monDrop(M);
 }
+// a monster that came for a friend dies on his side, he tells who did it
+function monDie(M, fly) {
+  if (M.gh) { evAct('mh', 0, M.id, M.gh, 99, 0); monGone(M); return; }
+  evSend(['a', 'md', 0, M.id, M.by || 0]); monGone(M); if (M.by) return;
+  MON.kills++; localStorage.setItem('brezh.kills', MON.kills);
+  toast(t(fly ? 'mon.rammed' : 'mon.kill', { n: MON.kills }), 1.6);
+}
 function monHurt(M, d) {
+  if (M.gh) { M.pend = (M.pend || 0) + d; if (d >= 0.2 || M.pend >= 0.12) { evAct('mh', 0, M.id, M.gh, r2(M.pend), M.frozen > 2 ? 1 : 0); M.pend = 0; } M.hurtT = 0.18; burst(M.x, M.y + (M.T.cy || 0.3), M.z, d >= 0.2 ? 12 : 1, 'snow', 1); return; }
   M.hp -= d; M.hurtT = 0.18;
   burst(M.x, M.y + (M.T.cy || 0.3), M.z, 12, 'snow', 1);
   if (M.hp <= 0) monDie(M, false); else tone(220, 0.08, 0.05, 'triangle');
@@ -117,12 +123,12 @@ function monTick(dt, fight) {
     for (const M of MON.list) { const [cx, cy, cz] = monCenter(M); if (Math.hypot(p.x - cx, p.y - cy, p.z - cz) < M.T.r + 0.25) { B.dead = true; monHurt(M, B.spec.dmg || 1); break; } }
   }
   for (const M of [...MON.list]) {
-    M.t += dt; M.atkT -= dt; M.hurtT -= dt; M.frozen -= dt;
+    M.t += dt; M.atkT -= dt; M.hurtT -= dt; M.frozen -= dt; if (M.gh && !monGhost(M, dt)) continue;
     const dx = P.x - M.x, dz = P.z - M.z, d = Math.hypot(dx, dz) || 1;
-    if (d > 150 || !outside) { monDrop(M); continue; }
+    if ((d > 150 || !outside) && !M.gh) { monDrop(M); continue; }
     M.parts.ice.visible = M.frozen > 0;
     const froze = M.frozen > 0, k = M.kind;
-    if (!froze) {
+    if (!froze && !M.gh) {
       const step = M.T.sp * dt * (k === 'blob' && M.y > groundAt(M.x, M.z, M.y + 0.5) + 0.1 ? 2.2 : 1);
       let nx = M.x + dx / d * step, nz = M.z + dz / d * step;
       if (k === 'shadow') {

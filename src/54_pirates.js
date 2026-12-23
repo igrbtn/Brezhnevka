@@ -131,7 +131,7 @@ function pirReset(rest = 0) { if (PIR.ride) pirRide(false); if (PIR.climb) { PIR
 function pirHurt(x, z, power = 5) {
   if (PIR.hurtT > 0 || !pirFight()) return;
   PIR.hurtT = 1.4; PIR.me--; knock(x, z, power); pirHud(); if (PIR.me > 0) { toast(t('pirates.hurt', { n: PIR.me }), 1.8); return; }
-  toast(t('pirates.lost'), 5); if (pirFeet() !== null) { const S = pirSpot({ x: PL.x, y: 0, z: PL.z }) || { x: PL.x, y: 0, z: PL.z }; tp(S.x, S.y, S.z, PL.yaw, 0); } pirReset(14);
+  toast(t('pirates.lost'), 5); if (pirFeet() !== null) { const S = pirSpot({ x: PL.x, y: 0, z: PL.z }) || { x: PL.x, y: 0, z: PL.z }; tp(S.x, S.y, S.z, PL.yaw, 0); } if (evGuest('pirates') || evYield('pirates')) { PIR.me = 5; PIR.hurtT = 8; pirHud(); return; } pirReset(14);
 }
 // a free patch of ground near a point where a ladder can come straight down
 function pirSpot(P) {
@@ -178,11 +178,12 @@ function pirBalls(dt, me) {
 // ---------- hits by the player's weapons; points come in world coordinates ----------
 function pirHit(x, y, z, r, dmg) {
   if (!PIR.g || !PIR.col.on) return 0; const [lx, lz] = pirL(x, z), ly = y - PIR.y; if (lx < -16 - r || lx > 17 + r || Math.abs(lz) > 6 + r || ly < -6 - r || ly > 20 + r) return 0;
-  if (PIR.st === 'sail') { for (const m of PIR.crew) { if (m.hp <= 0 || Math.hypot(m.x - lx, m.y + 1 - ly, m.z - lz) > r + 0.75) continue; m.hp -= dmg; m.hit = 0.25; const [px, pz] = pirL(PL.x, PL.z), l = Math.hypot(m.x - px, m.z - pz) || 1; pirWalk(m, (m.x - px) / l * 0.5, (m.z - pz) / l * 0.5); if (m.st === 'wind') { m.st = 'idle'; m.wait = 0.5; } burst(x, y, z, 12, 'spark', 0.8); tone(420, 0.1, 0.09, 'square'); if (m.hp <= 0) { m.st = 'over'; m.t = 0; m.vy = 6; m.side = Math.sign(m.z) || 1; tone(300, 0.5, 0.1, 'sawtooth'); questEvent('pirate'); pirHud(); } return 1; } return 0; }
+  if (PIR.st === 'sail') { for (const m of PIR.crew) { if (m.hp <= 0 || Math.hypot(m.x - lx, m.y + 1 - ly, m.z - lz) > r + 0.75) continue; if (evHit('pirates', x, y, z, r, dmg)) return 1; m.hp -= dmg; m.hit = 0.25; const [px, pz] = pirL(PL.x, PL.z), l = Math.hypot(m.x - px, m.z - pz) || 1; pirWalk(m, (m.x - px) / l * 0.5, (m.z - pz) / l * 0.5); if (m.st === 'wind') { m.st = 'idle'; m.wait = 0.5; } burst(x, y, z, 12, 'spark', 0.8); tone(420, 0.1, 0.09, 'square'); if (m.hp <= 0) { m.st = 'over'; m.t = 0; m.vy = 6; m.side = Math.sign(m.z) || 1; tone(300, 0.5, 0.1, 'sawtooth'); questEvent('pirate'); pirHud(); } return 1; } return 0; }
   if (PIR.st === 'duel') { const D = PIR.cap; if (!D || D.st === 'over' || D.st === 'come' || Math.hypot(D.x - lx, clamp(ly, D.y + 0.3, D.y + 2.2) - ly, D.z - lz) > r + 0.7) return 0; pirCapHurt(Math.min(dmg, 5) * 0.0095 * (D.st === 'stun' ? 2 : 1), x, y, z); return 1; }
   if (PIR.st === 'attack' || PIR.st === 'far') {
     if (!(Math.abs(lz) < 4.4 + r && ly < 3.5 + r || Math.abs(lz) < 5 + r && Math.abs(lx - 3.3) < 1.8 + r || Math.abs(lz) < 4 + r && Math.abs(lx + 7.5) < 1.6 + r)) return 0;
     if (PIR.st === 'far') { PIR.seen = false; if (PIR.rest <= 0) pirAttack(); return 1; }
+    if (evHit('pirates', x, y, z, r, dmg)) return 1;
     PIR.hits += Math.max(1, Math.min(3, dmg)); burst(x, y, z, 26, 'dust', 1.5); burst(x, y, z, 10, 'spark', 1); noiseBurst(0.3, 300, 1, 0.4, 'lowpass', 80); pirHud(); if (PIR.hits >= 6) pirAnchor(); return 1;
   }
   return 0;
@@ -194,14 +195,15 @@ function pirNear(x, y, z, r) {
   return ly < 1 && ly > -4 && Math.abs(lz) < 4.3 || ly > 4 && (Math.abs(lx - 4) < 1.4 || Math.abs(lx + 7) < 1.2) && Math.abs(lz) < 4.6;
 }
 function pirCapHurt(d, x, y, z) {
+  if (!PIR.cap || PIR.cap.st === 'over' || evHit('pirates', x, y, z, -1, d)) return;
   const D = PIR.cap; D.hp -= d; D.hit = 0.2; burst(x, y, z, 14, 'spark', 1); tone(D.st === 'stun' ? 700 : 480, 0.1, 0.09, 'square'); pirHud(); if (D.hp > 0) return;
-  D.st = 'over'; D.t = 0; D.vy = 7; PIR.bul.on = PIR.bul.m.visible = PIR.ring.visible = PIR.spot.visible = false; PIR.wins++; try { localStorage.setItem('brezh.pirates.v1', PIR.wins); } catch (e) { /* private mode */ }
+  evWon('pirates'); D.st = 'over'; D.t = 0; D.vy = 7; PIR.bul.on = PIR.bul.m.visible = PIR.ring.visible = PIR.spot.visible = false; PIR.wins++; try { localStorage.setItem('brezh.pirates.v1', PIR.wins); } catch (e) { /* private mode */ }
   toast(t('pirates.win'), 7); PIR.party = 7; pirDo('mine'); PIR.me = 5; PIR.moor = { x: PIR.x, z: PIR.z }; for (const [k, f] of [392, 523, 659, 784, 1047].entries()) tone(f, 0.5, 0.12, 'triangle', 0.4 + k * 0.15);
 }
 // the sword stops his sabre in the last moment of the swing and sends the bullet back
 function pirParry(o, d) {
   if (PIR.st !== 'duel' || !PIR.cap) return; const D = PIR.cap, [X, Z] = pirW(D.x, D.z), dx = X - o.x, dz = Z - o.z, L = Math.hypot(dx, dz) || 1;
-  if (D.st === 'wind' && D.t > D.T * 0.35 && L < 3.4 && (dx * d.x + dz * d.z) / L > 0.3) { D.st = 'stun'; D.t = 0; D.combo = 0; tone(1900, 0.35, 0.14, 'triangle'); tone(2500, 0.25, 0.08, 'triangle', 0.04); burst(o.x + dx / L * 1.2, o.y - 0.1, o.z + dz / L * 1.2, 40, 'spark', 1.4); toast(t('pirates.parry'), 1.8); VM.kick = 0.12; PHYS.shake = Math.max(PHYS.shake, 0.4); return; }
+  if (D.st === 'wind' && D.t > D.T * 0.35 && L < 3.4 && (dx * d.x + dz * d.z) / L > 0.3) { evHit('pirates', X, PIR.y + D.y + 1.4, Z, -2, 0); D.st = 'stun'; D.t = 0; D.combo = 0; tone(1900, 0.35, 0.14, 'triangle'); tone(2500, 0.25, 0.08, 'triangle', 0.04); burst(o.x + dx / L * 1.2, o.y - 0.1, o.z + dz / L * 1.2, 40, 'spark', 1.4); toast(t('pirates.parry'), 1.8); VM.kick = 0.12; PHYS.shake = Math.max(PHYS.shake, 0.4); return; }
   const B = PIR.bul; if (B.on && !B.back) { const [bx, bz] = pirW(B.x, B.z), ex = bx - o.x, ey = PIR.y + B.y - o.y, ez = bz - o.z, l = Math.hypot(ex, ey, ez); if (l < 3.6 && (ex * d.x + ez * d.z) > l * 0.2) { B.back = true; tone(2100, 0.2, 0.12, 'triangle'); burst(bx, PIR.y + B.y, bz, 24, 'spark', 1); } }
 }
 // ---------- the fight ----------
@@ -212,6 +214,12 @@ function pirAttack() {
 function pirAnchor() { const n = PIR.crew.length; pirDo('anchor'); PIR.foot = null; PIR.spotT = 0; if (!n) toast(t('pirates.anchor'), 5); }
 function pirAboard() {
   PIR.climb = 0; const [x, z] = pirW(PL_X, 2.9); tp(x, PIR.y, z, PIR.yaw, 0); if (PIR.st !== 'anchor') return;
+  if (pirWaiting()) { PIR.wt = 0; toast(t('pirates.wait'), 4); return; } pirBegin();
+}
+// friends below get some time to climb up before the ship sails away
+const pirHas = (P) => { const [x, z] = pirL(P.pos.x, P.pos.z); return Math.abs(x) < 14 && Math.abs(z) < 4.6 && P.pos.y > PIR.y - 0.6; };
+const pirWaiting = () => evFriends(45).some(P => !P.car && !pirHas(P));
+function pirBegin() {
   if (PIR.cap) { pirDo('duel'); return; } if (!PIR.crew.length) pirCrew(); if (!WPN.list.includes('sword')) { swordGive(); toast(t(isTouch ? 'pirates.sabre_touch' : 'pirates.sabre'), 4); } else pirTip('crew', 4, 1); WPN.i = WPN.list.indexOf('sword'); pirDo('sail'); PIR.a = Math.atan2(PIR.z - PIR.home.z, PIR.x - PIR.home.x);
 }
 function pirClimb(d) { if (PIR.climb) return; if (d < 0 && !PIR.foot) return; PIR.climb = d; PIR.cy = d > 0 ? 0 : 1; WPN.held = false; PL.vx = PL.vz = PL.vy = 0; }
@@ -259,7 +267,7 @@ function pirBullet(dt, lp, aboard) {
 }
 // ---------- yours: the wheel ----------
 function pirRide(on) {
-  if (on === PIR.ride || on && PIR.st !== 'mine') return; PIR.ride = on; WPN.held = false; WPN.charge = 0; document.body.classList.toggle('fly', on);
+  if (on === PIR.ride || on && PIR.st !== 'mine') return; if (on) evClaim('pirates'); PIR.ride = on; WPN.held = false; WPN.charge = 0; document.body.classList.toggle('fly', on);
   if (on) { PL.yaw = PIR.yaw - Math.PI / 2; PL.pitch = -0.2; PIR.foot = null; PIR.dyaw = 0; toast(t(isTouch ? 'pirates.ride_touch' : 'pirates.ride'), 6); } else { const [x, z] = pirW(-8.9, 0.9); tp(x, PIR.y + 2.5, z, PIR.yaw - Math.PI / 2, 0); PIR.moor = { x: PIR.x, z: PIR.z }; PIR.vx = PIR.vz = PIR.wy = 0; }
 }
 function pirSteer(dt) {
@@ -272,17 +280,17 @@ function pirCam(da) {
   const p = clamp(PL.pitch, -1.2, 0.5), r = 36, cx = PIR.x + Math.sin(PL.yaw) * Math.cos(p) * r, cz = PIR.z + Math.cos(PL.yaw) * Math.cos(p) * r, cy = PIR.y + 7 - Math.sin(p) * r, sh = PHYS.shake * 0.25; camera.position.set(cx + R_(sh), Math.max(cy, giantTop(cx, cz) + 1.5) + R_(sh), cz + R_(sh)); camera.lookAt(PIR.x, PIR.y + 6, PIR.z);
 }
 // what the hand reaches: the ladder from below and above, the wheel, the bell
-const PIR_IT = { up: { label: () => t('pirates.up'), act: () => pirClimb(1) }, down: { label: () => t('pirates.down'), act: () => pirClimb(-1) }, helm: { label: () => t('pirates.helm'), act: () => pirRide(true) }, bell: { label: () => t('pirates.bell'), act: () => { PIR.me = 5; PIR.hint = {}; pirCrew(); PIR.foot = null; pirDo('sail'); PIR.a = Math.atan2(PIR.z - PIR.home.z, PIR.x - PIR.home.x); sfx('bell'); toast(t('pirates.again'), 4); } } };
+const PIR_IT = { up: { label: () => t('pirates.up'), act: () => pirClimb(1) }, down: { label: () => t('pirates.down'), act: () => pirClimb(-1) }, helm: { label: () => t('pirates.helm'), act: () => pirRide(true) }, bell: { label: () => t('pirates.bell'), act: () => { evClaim('pirates'); PIR.me = 5; PIR.hint = {}; pirCrew(); PIR.foot = null; pirDo('sail'); PIR.a = Math.atan2(PIR.z - PIR.home.z, PIR.x - PIR.home.x); sfx('bell'); toast(t('pirates.again'), 4); } } };
 function pirItem() {
   if (!PIR.g || !PIR.col.on || LOC.inSec || MAD.mode || pirBusy()) return null; const S = PIR.foot;
   if (S && S.on && Math.hypot(PL.x - S.x, PL.z - S.z) < 2.6 && Math.abs(PL.y - S.y) < 2) return PIR_IT.up; if (pirFeet() === null) return null;
-  const [x, z] = pirL(PL.x, PL.z), y = PL.y - PIR.y; if (S && S.on && y < 1 && Math.hypot(x - PL_X, z - 4) < 1.7 && PIR.st === 'mine') return PIR_IT.down; if (PIR.st !== 'mine' || PIR.cap && PIR.cap.st !== 'over') return null; if (y > 2 && Math.hypot(x + 10, z) < 1.9) return PIR_IT.helm; if (y < 1 && Math.hypot(x - 3.2, z - 0.5) < 1.7) return PIR_IT.bell; return null;
+  const [x, z] = pirL(PL.x, PL.z), y = PL.y - PIR.y; if (S && S.on && y < 1 && Math.hypot(x - PL_X, z - 4) < 1.7 && PIR.st === 'mine') return PIR_IT.down; if (PIR.st !== 'mine' || PIR.cap && PIR.cap.st !== 'over') return null; if (y > 2 && Math.hypot(x + 10, z) < 1.9) return evTag('p') ? null : PIR_IT.helm; if (y < 1 && Math.hypot(x - 3.2, z - 0.5) < 1.7) return PIR_IT.bell; return null;
 }
 function pirGoal() { if (MAD.mode) return null; if (PIR.st === 'anchor') return PIR.foot && PIR.foot.on ? { x: PIR.foot.x, y: PIR.foot.y, z: PIR.foot.z } : null; if (PIR.st === 'far') return PIR.g ? { x: PIR.x, y: PIR.y, z: PIR.z } : { x: 130, y: 38, z: 0 }; return null; }
 function pirTick(dt) {
   const me = DRIVE.car ? DRIVE.car.b.position : PL; PIR.t += dt; PIR.rest -= dt; PIR.hurtT -= dt; PIR.gun = (PIR.gun || 0) - dt;
   if (MAD.mode) { if (PIR.g && PIR.g.visible) { if (pirFight()) pirReset(10); if (PIR.ride) { PIR.ride = false; document.body.classList.remove('fly'); } PIR.climb = 0; PIR.g.visible = PIR.lad.visible = PIR.col.on = false; pirHud(); } return; }
-  if (!PIR.home || Math.hypot(me.x - PIR.home.x, me.z - PIR.home.z) > 420 && !pirFight() && !pirBusy() && pirFeet() === null) { PIR.home = PIR.home ? { x: me.x, z: me.z } : { x: 0, z: 0 }; PIR.a = PIR.home.x || PIR.home.z ? 2 : -0.4; PIR.moor = null; PIR.x = PIR.home.x + Math.cos(PIR.a) * 130; PIR.z = PIR.home.z + Math.sin(PIR.a) * 130; PIR.y = 40; if (PIR.wins) PIR.st = 'mine'; }
+  if (!PIR.home || Math.hypot(me.x - PIR.home.x, me.z - PIR.home.z) > 420 && !evFollow('pirates') && !pirFight() && !pirBusy() && pirFeet() === null) { PIR.home = PIR.home ? { x: me.x, z: me.z } : { x: 0, z: 0 }; PIR.a = PIR.home.x || PIR.home.z ? 2 : -0.4; PIR.moor = null; PIR.x = PIR.home.x + Math.cos(PIR.a) * 130; PIR.z = PIR.home.z + Math.sin(PIR.a) * 130; PIR.y = 40; if (PIR.wins) PIR.st = 'mine'; }
   const dist = Math.hypot(me.x - PIR.x, me.z - PIR.z); if (!PIR.g) { if (PIR.t < 1.5) return; pirBuild(); PIR.t = 0; }
   const vis = PIR.g.visible = dist < 330 || pirFight(); PIR.col.on = vis && dist < 80;
   const feet = pirFeet(), aboard = feet !== null && PL.y - feet < 3, lp = pirL(PL.x, PL.z); lp.push(PL.y - PIR.y); let lad = 0; const yaw0 = PIR.yaw;
@@ -290,17 +298,17 @@ function pirTick(dt) {
     case 'far': PIR.a += dt * 7 / 130; pirSail(PIR.home.x + Math.cos(PIR.a + 0.12) * 130, PIR.home.z + Math.sin(PIR.a + 0.12) * 130, Math.max(38, pirClearY(PIR.x, PIR.z, PIR.vx * 2, PIR.vz * 2) + 7), 9, dt);
       if (PIR.rest <= 0 && !LOC.inSec && !WEIRD.ride && !GNT.ride && (!PIR.seen && dist < 62 || QST.id === 'pirates' && dist < 95) && !(SQ.q || DRG.d || BOSS.on || BIG.b || giantAwake() || CST.cur || parkBusy() || parkFight() || LUN.F.on || DIN.F.on || SEA.P.on) && !(QST.st && QST.id !== 'pirates')) pirAttack(); break;
     case 'attack': { PIR.a = Math.atan2(PIR.z - me.z, PIR.x - me.x) + 0.35; const r = 30; pirSail(me.x + Math.cos(PIR.a) * r, me.z + Math.sin(PIR.a) * r, Math.max(me.y + 12, pirClearY(PIR.x, PIR.z, PIR.vx, PIR.vz) + 7), 14, dt, 0.9, Math.atan2(-(PIR.z - me.z), PIR.x - me.x) - Math.PI / 2);
-      if (PIR.t > 3) pirTip('fight', 5, 1); PIR.shot -= dt; if (PIR.shot <= 0 && dist < 65 && !LOC.inSec) { pirSalvo(me); PIR.shot = 4.4; } if (PIR.t > 42 || aboard) { if (aboard) { PIR.st = 'anchor'; pirAboard(); } else pirAnchor(); } if (dist > 160 || LOC.inSec && PIR.t > 12) { toast(t('pirates.gone'), 3); pirReset(20); } break; }
+      if (PIR.t > 3) pirTip('fight', 5, 1); PIR.shot -= dt; if (PIR.shot <= 0 && dist < 65 && !LOC.inSec) { pirSalvo(me); PIR.shot = 4.4; } if (PIR.t > 42 || aboard) { if (aboard) { PIR.st = 'anchor'; pirAboard(); } else pirAnchor(); } if ((dist > 160 || LOC.inSec && PIR.t > 12) && !evGuest('pirates') && !evYield('pirates')) { toast(t('pirates.gone'), 3); pirReset(20); } break; }
     case 'anchor': case 'mine': {
       if (PIR.ride) { pirSteer(dt); break; }
-      if (PIR.st === 'anchor' && aboard && !PIR.climb) { pirAboard(); break; }
+      if (PIR.st === 'anchor' && aboard && !PIR.climb) { PIR.wt = (PIR.wt || 0) + dt; if (!pirWaiting() || PIR.wt > 14) { PIR.wt = 0; pirBegin(); break; } }
       // the ladder comes down beside you, or beside the mooring place once the ship is yours
       const S = PIR.foot, P = PIR.st === 'anchor' ? PL : PIR.moor ? { x: PIR.moor.x, y: 0, z: PIR.moor.z } : { x: -8, y: 0, z: 50 }; PIR.spotT = (PIR.spotT || 0) - dt; if ((!S || PIR.st === 'anchor' && !PIR.climb && !LOC.inSec && !DRIVE.car && Math.hypot(S.x - PL.x, S.z - PL.z) > 26) && PIR.spotT <= 0 && (PIR.st === 'anchor' || dist < 150)) { PIR.spotT = 1; const Q = pirSpot(P); if (Q) { PIR.foot = Q; Q.on = false; Q.yaw = PIR.yaw; } }
       if (!PIR.foot) { pirSail(P.x, P.z, Math.max(PIR.y, 14), 5, dt); if (PIR.st === 'anchor' && PIR.t > 25) pirReset(10); break; }
       const Q = PIR.foot, F = PIR.col, ox = PL_X * F.c + 4.45 * F.s, oz = -PL_X * F.s + 4.45 * F.c; pirSail(Q.x - ox, Q.z - oz, Math.max(Q.y + 9, pirClearY(Q.x - ox, Q.z - oz) + 6.5), 16, dt, 0.4, Q.yaw); const e = Math.hypot(Q.x - ox - PIR.x, Q.z - oz - PIR.z); if (!Q.on && e < 0.6 && Math.abs(PIR.vy) < 0.8) { Q.on = true; if (PIR.st === 'anchor') { noiseBurst(0.4, 900, 1, 0.3, 'bandpass', 300); pirTip('ladder', 5, 3); } } lad = Q.on ? 1 : 0;
       if (PIR.st === 'anchor' && (PIR.t > 90 || dist > 160)) { toast(t('pirates.gone'), 3); pirReset(20); } break; }
     case 'sail': case 'duel': PIR.a += dt * 5 / 130; pirSail(PIR.home.x + Math.cos(PIR.a + 0.1) * 130, PIR.home.z + Math.sin(PIR.a + 0.1) * 130, Math.max(42, pirClearY(PIR.x, PIR.z, PIR.vx * 2, PIR.vz * 2) + 8), 7, dt, 0.25);
-      if (aboard) PIR.off = 0; else { PIR.off += dt; if (PIR.off > 2.5 && (PL.ground || DRIVE.car)) { PIR.off = 0; toast(t('pirates.over'), 4); pirAnchor(); } } break;
+      if (aboard) PIR.off = 0; else { PIR.off += dt; if (evFriends(80).some(pirHas)) { if (PIR.off > 2.5) evYield('pirates'); } else if (PIR.off > 2.5 && (PL.ground || DRIVE.car)) { PIR.off = 0; toast(t('pirates.over'), 4); pirAnchor(); } } break;
   }
   if (PIR.st === 'sail') pirCrewTick(dt, lp, aboard); if (PIR.st === 'duel') { pirCapTick(dt, lp, aboard); pirBullet(dt, lp, aboard); }
   if (PIR.cap && PIR.cap.st === 'over') { const D = PIR.cap; D.t += dt; if (D.t < 0.9) { D.vy -= 14 * dt; D.y += D.vy * dt; D.z += 7 * dt; D.m.g.rotation.x += dt * 5; } else { D.y -= 1.6 * dt; D.z += 1.2 * dt; D.m.g.rotation.x = 0; D.m.g.rotation.z = Math.sin(D.t * 2) * 0.2; if (!D.chute) { D.chute = mesh(new THREE.SphereGeometry(1.5, 18, 9, 0, 6.3, 0, 1.4), PIR.res.sail, 0, 3, 0, D.m.g); } D.m.al.rotation.x = D.m.ar.rotation.x = -2.8; } D.m.g.position.set(D.x, D.y, D.z); if (D.t > 14) { PIR.g.remove(D.m.g); PIR.cap = null; } }

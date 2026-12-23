@@ -228,10 +228,12 @@ def test_portal_there_and_back(game):
 def test_moon_houses_fall_and_can_be_climbed(game):
     r = ev(game, """() => { const g = __game; g.tp(10, 0, 40, 0, 0); g.sim(20); g.moonEnter(10, 40); g.MV.t = 1e9; g.AL.t = 1e9; g.AL.bossT = 1e9; g.sim(30);
       const n0 = g.MH.list.length; g.MH.t = 0; g.sim(420); const n1 = g.MH.list.length;
-      const H = g.MH.list.find(h => h.type === 'ramp'); g.MH.list.length = 0; g.MH.list.push(H); g.MH.t = 1e9; g.MH.falls.length = 0; const ax = new g.THREE.Vector3(1, 0, 0).applyQuaternion(H.q), up = ax.y > 0 ? 1 : -1;
+      g.MH.t = 1e9; g.MH.falls.length = 0; let top = 0;
+      // houses fall at random, one of the ramps may start behind a crater rim: any of them will do
+      for (const H of g.MH.list.filter(h => h.type === 'ramp')) { if (top > 4) break; g.MH.list.length = 0; g.MH.list.push(H); const ax = new g.THREE.Vector3(1, 0, 0).applyQuaternion(H.q), up = ax.y > 0 ? 1 : -1;
       const dx = ax.x * up, dz = ax.z * up, l = Math.hypot(dx, dz), x = H.p.x - dx / l * (H.h.x + 3), z = H.p.z - dz / l * (H.h.x + 3);
       g.PL.x = x; g.PL.z = z; g.PL.y = 3000 + g.moonG(x, z, 50); g.PL.ground = true; g.PL.vy = 0; g.PL.yaw = Math.atan2(-dx, -dz);
-      let top = 0; for (let i = 0; i < 30; i++) { g.sim(15, ['KeyW']); top = Math.max(top, g.PL.y - 3000); } return [n0, n1, top, g.MAD.mode]; }""")
+      for (let i = 0; i < 30; i++) { g.sim(15, ['KeyW']); top = Math.max(top, g.PL.y - 3000); } } return [n0, n1, top, g.MAD.mode]; }""")
     n0, n1, top, mode = r
     assert n0 >= 6 and n1 > n0 and top > 4 and mode == 'moon', r
     assert not game.errors

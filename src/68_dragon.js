@@ -151,6 +151,7 @@ function drgParry(o, d) {
 }
 function drgHurt(d, x, y, z, crit) {
   const D = DRG.d; if (!D || D.st === 'die' || D.st === 'gone') return;
+  if (evHit('dragon', x, y, z, d, crit ? 1 : 0, 0)) return;
   const was = D.hp; D.hp -= d; D.took += d; D.hurtT = 0.22;
   burst(x, y, z, crit ? 22 : 12, 'spark', crit ? 1.4 : 1); for (let i = 0; i < (crit ? 14 : 7); i++) emit(PART.add, x, y, z, R_(4), 1 + Math.random() * 4, R_(4), 0.45, 0.07, 1, 0.35, 0.08, 6, 0.8);
   tone(crit ? 240 : 170, 0.16, 0.14, 'square'); noiseBurst(0.16, crit ? 2400 : 1500, 1, 0.3, 'bandpass', 500); VM.kick = 0.07; drgHud();
@@ -164,7 +165,7 @@ function drgBite(x, z, power = 5.5) {
   toast(t('dragon.lost'), 6); drgRoar(1); drgDo('gone', 5); drgHud();
 }
 function drgWin() {
-  const D = DRG.d; D.hp = 0; D.T0 = D.y; drgDo('die', 6); for (const B of D.balls) scene.remove(B.m); D.balls.length = 0;
+  evWon('dragon'); const D = DRG.d; D.hp = 0; D.T0 = D.y; drgDo('die', 6); for (const B of D.balls) scene.remove(B.m); D.balls.length = 0;
   DRG.wins++; try { localStorage.setItem('brezh.dragon.v1', DRG.wins); } catch (e) { /* private mode */ }
   drgHud(); drgRoar(1); toast(t('dragon.win'), 6);
   for (const [i, f] of [523, 659, 784, 1047, 1319, 1568].entries()) tone(f, 0.55, 0.11, 'triangle', 0.9 + i * 0.14);
@@ -191,8 +192,8 @@ function drgBalls(D, dt) {
     let gone = B.t > 6;
     if (B.back) {
       if (B.p.distanceTo(drgHead(D, _dw)) < 1.8) {
-        gone = true; const air = !drgLow(D); drgHurt(0.05, B.p.x, B.p.y, B.p.z, true);
-        if (DRG.d && D.st === 'fly' && air) { drgTip('fall', 2.5, 5); drgRoar(0.7); drgLand(true); }
+        gone = true; const air = !drgLow(D); if (!evHit('dragon', B.p.x, B.p.y, B.p.z, 0.05, 1, 1)) drgHurt(0.05, B.p.x, B.p.y, B.p.z, true);
+        if (DRG.d && D.st === 'fly' && air && !evGuest('dragon')) { drgTip('fall', 2.5, 5); drgRoar(0.7); drgLand(true); }
       }
     } else if (Math.hypot(B.p.x - me.x, B.p.y - me.y - 1, B.p.z - me.z) < 1.15) { gone = true; drgBite(B.p.x - B.v.x, B.p.z - B.v.z, 4.5); }
     else if (segHit(a.x, a.y, a.z, B.p.x, B.p.y, B.p.z, 0.2, true) || B.p.y < 0.3) gone = true;
