@@ -153,9 +153,13 @@ def shared_fight(duo, key, boss, hit, wins, steps=150):
     assert all(abs(x - y) < 6 for x, y in zip(own[0][2][:3], own[1][2][:3])), own
     guest = duo.a if own[0][0] != own[0][1] else duo.b
     before = duo.both(f"return ({boss}).hp;")
-    guest.evaluate("() => { const g = __game; " + hit(3) + " }")
-    duo.step(24)
-    after = duo.both(f"return ({boss}) ? ({boss}).hp : 0;")
+    # a shark or a bomb may take the first shots
+    for _ in range(6):
+        guest.evaluate("() => { const g = __game; " + hit(3) + " }")
+        duo.step(24)
+        after = duo.both(f"return ({boss}) ? ({boss}).hp : 0;")
+        if after[0] < before[0]:
+            break
     assert after[0] < before[0] and abs(after[0] - after[1]) < 0.03, (key, before, after)
     for _ in range(30):
         guest.evaluate("() => { const g = __game; if (g.FIGHTS." + key + ".on()) { " + hit(12) + " } }")

@@ -14,7 +14,7 @@ ssh "$DEPLOY_HOST" "cd '$RELAY_DIR' && docker compose up -d --build"
 # a websocket handshake through the public URL must be answered by the relay
 WS_URL="${PUBLIC_URL%/}/ws"
 for i in 1 2 3 4 5 6; do
-  CODE=$(curl -s -o /dev/null -w '%{http_code}' -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' -H "Origin: ${PUBLIC_URL%%/brezhnevka*}" --max-time 3 "$WS_URL" || true)
+  CODE=$(curl -s --http1.1 -o /dev/null -w '%{http_code}' -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' -H "Origin: ${PUBLIC_URL%%/brezhnevka*}" --max-time 3 "$WS_URL" || true)
   if [ "$CODE" = "101" ]; then echo "relay live: $WS_URL"; exit 0; fi
   sleep 3
 done
