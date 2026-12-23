@@ -175,7 +175,7 @@ function updateWhere(dt) {
   else if (inSea()) txt = t(SEA.wet || SEA.ride ? 'sea.place' : 'sea.place_in');
   else if (DIN.F.on && Math.hypot(PL.x - DIN.F.x, PL.z - DIN.F.z) < 46) txt = t('dino.place');
   else if (LUN.F.on && Math.hypot(PL.x - LUN.F.x, PL.z - LUN.F.z) < 48) txt = t('luna.place');
-  else if (inMetro()) txt = t(PL.x - MTR.F.x > 300 ? 'metro.place_cave' : 'metro.place');
+  else if (inMetro()) txt = lineWhere();
   else if (PIR.ride || PIR.g && pirFeet() !== null) txt = t('pirates.place');
   else if (GNT.g && (GNT.ride || giantHere(PL.x, PL.z, 25))) txt = t('giant.place');
   else if (LOC.onRoof) txt = t('where.roof', { street: sec.street, house: sec.house });
@@ -243,6 +243,7 @@ frame();
 
 // test hooks
 window.__game = {
+  LINE, LKEYS, lineX, lineOf, lineTrain, lineGo, lineItem, lineSpot, lineNext,
   OPT, setOpt, isDay, DAYS, SKY, W_M, PARK, CARB, carModelOf, carVisual,
   HAT, monBuild, netAvatar, alModel, alUfoModel, alBossModel, mvModel, pirMan, queenBuild, SEA, isSea, seaNear, seaEnter, seaLeave, seaLock, seaItem, seaStart, seaDo, seaHit, seaRide, seaPearl, seaGoal, seaTp, seaH, KRK, WRK, SEA_IT,
   DIN, isDino, dinNear, dinStart, dinRide, dinRam, dinItem, dinHit, dinDo, dinEgg, dinGoal, dinHome,

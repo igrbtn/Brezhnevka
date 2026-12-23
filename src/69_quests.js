@@ -30,6 +30,7 @@ const QUESTS = [
   { id: 'dino', stars: 5, n: 1, cnt: () => DIN.wins, at: () => dinGoal() },
   { id: 'luna', stars: 5, n: 1, cnt: () => LUN.wins, at: () => lunGoal() },
   { id: 'metro', stars: 5, n: 1, cnt: () => MTR.wins, at: () => metGoal() },
+  { id: 'line', stars: 5, n: 1, now: () => LINE.seen.size >= LKEYS.length, at: () => metGoal() },
   { id: 'portal', stars: 1, n: 1, cnt: () => QST.ev.portal || 0, at: () => (WEIRD.w > 0.05 ? null : { x: 0, y: 2, z: 70 }) },
   { id: 'castle', stars: 3, n: 1, cnt: () => CST.wins + (QST.ev.castleAgain || 0), at: () => { const C = CST.cur; if (C) return null; const c = castleNear(PL.x, PL.z); return c; } },
   { id: 'dragon', stars: 5, n: 1, cnt: () => DRG.wins, at: () => (DRG.d ? null : CST.cur ? null : castleNear(PL.x, PL.z)) },

@@ -626,13 +626,13 @@ def test_secret_metro_breakers_train_and_mole(game):
         // stand so that a column is between us
         const P = M.pil.filter(p => p.on && p.v === 1).sort((a, b) => Math.hypot(a.x - l[0], a.z - l[2]) - Math.hypot(b.x - l[0], b.z - l[2]))[0]; if (P && B.st !== 'run') { const e = Math.hypot(P.x - B.x, P.z - B.z) || 1, X = P.x + (P.x - B.x) / e * 3.2, Z = P.z + (P.z - B.z) / e * 3.2; if (Math.hypot(X - l[0], Z - l[2]) > 0.7) { at(M.F.x + X, M.F.z + Z); g.sim(1, ['KeyW', 'ShiftLeft']); continue; } } g.sim(1); }
       g.wpnRelease(); g.sim(90); const won = [M.st, M.wins, localStorage.getItem('brezh.metro.v1'), M.lift.visible];
-      // back into the train: it takes you to the fortress
-      go(M.tx, 1.5, 20); go(M.tx, 5.6, 8); while (g.metPlaces()[M.dest].k !== 'castle') M.dest++; g.metGo(); const trip = M.st; g.sim(60 * 7); const c = g.castleNear(0, 0);
-      return { inn, path, moles, lost, br, st1, st2, ab, ride: ride / 60, onb, st3, st4, seen: [...seen], stuns, boss: f / 60, won, trip, out: g.MAD.mode, to: Math.hypot(g.PL.x - c.x, g.PL.z - c.z), y: g.PL.y, done: g.QST.done.has('metro') }; }""")
+      // back into the train: it takes you to the station of the fortress, and its exit to the fortress itself
+      go(M.tx, 1.5, 20); go(M.tx, 5.6, 8); while (g.metPlaces()[M.dest].k !== 'castle') M.dest++; g.metGo(); const trip = M.st; let tr = 0; for (; M.st === 'trip' && tr < 60 * 40; tr++) g.sim(1); const st5 = [M.st, g.lineTrain(), g.metAboard()]; g.tp(M.F.x + g.lineX('castle') - 21, M.F.y, M.F.z - 3, 1.57, 0); g.sim(3); g.metItem().act(); g.sim(30); const c = g.castleNear(0, 0);
+      return { inn, path, moles, lost, br, st1, st2, ab, ride: ride / 60, onb, st3, st4, seen: [...seen], stuns, boss: f / 60, won, trip, st5, out: g.MAD.mode, to: Math.hypot(g.PL.x - c.x, g.PL.z - c.z), y: g.PL.y, done: g.QST.done.has('metro') }; }""")
     print(r)
     assert r["inn"][0] < 1 and r["inn"][1:3] == [True, 1] and r["inn"][3] > 1000 and all(r["path"]) and r["br"] == [True] * 3 and r["st1"] == "power" and r["st2"] == ["wait", 8], r
     assert r["ab"] and r["onb"] and r["st3"][0] == "cave" and abs(r["st3"][1] - 470) < 10 and r["st4"] == "boss" and {"aim", "run", "stun", "under"} <= set(r["seen"]), r
-    assert r["won"] == ["won", 1, "1", True] and r["done"] and r["trip"] == "trip" and not r["out"] and r["to"] < 60 and r["y"] < 1, r
+    assert r["won"] == ["won", 1, "1", True] and r["done"] and r["trip"] == "trip" and r["st5"] == ["won", "castle", True] and not r["out"] and r["to"] < 60 and r["y"] < 1, r
     assert not game.errors
 
 
@@ -746,3 +746,24 @@ def test_parked_cars_come_in_several_models(game):
       g.enterCar(near); g.sim(10); out.own = near.V.g.visible && !near.parked; out.lit = near.V.heads[0].material.emissiveIntensity; return out; }""")
     assert r["n"] >= 6 and r["models"] == 3 and r["same"] and r["wheels"] == 4, r
     assert r["own"] and r["lit"] > 1, r
+
+
+def test_metro_line_rides_through_every_station(game):
+    """After the mole is beaten: every station by train, walking on its platform, calling the train, out to the city and back down by the kiosk."""
+    r = ev(game, """() => { const g = __game, M = g.MTR, L = g.LINE, tx = () => document.getElementById('where').textContent; g.BIG.t = g.MON.t = 1e9; M.wins = 1; M.off = [true, true, true]; M.lit = 1;
+      g.goHome(); g.tp(50, 0, 42, 0, 0); g.sim(20); g.metEnter(); g.sim(20); const inside = () => { g.tp(M.T.x - 1, M.T.y, M.T.z, Math.PI, 0); g.sim(2); };
+      inside(); const first = g.metPlaces()[M.dest].k, st = [], names = new Set();
+      for (const k of g.LKEYS) { if (g.metPlaces()[M.dest].k !== k) { st.push([k, 'order', g.metPlaces()[M.dest].k]); break; } const it = g.metItem(); if (it) it.act(); let f = 0, ab = true; for (; M.st === 'trip' && f < 60 * 40; f++) { g.sim(1); ab = ab && g.metAboard(); } names.add(tx());
+        // out through the doors and along the platform on foot
+        g.tp(M.T.x, M.T.y, M.T.z, 0, 0); g.sim(120, ['KeyW']); const z = g.PL.z - M.F.z, y = g.PL.y - M.F.y; st.push([k, f / 60 < 30, ab, z < 3.5, Math.abs(y) < 0.1, it ? it.label().includes('поехать') : false]); inside(); }
+      const seen = L.seen.size, saved = JSON.parse(localStorage.getItem('brezh.line.v1')).length;
+      // the train leaves without the player and comes back when called
+      M.dest = g.metPlaces().findIndex(p => p.k === 'sea'); g.metGo(); g.sim(5); const X = M.F.x + g.lineX('weird'); g.tp(X + 2.6, M.F.y, M.F.z + 1.7, Math.PI, 0); for (let f = 0; M.st === 'trip' && f < 3000; f++) g.sim(1); const left = g.lineTrain(); g.sim(3); const call = g.metItem(); if (call) call.act(); for (let f = 0; M.st === 'trip' && f < 3000; f++) g.sim(1); const back = g.lineTrain();
+      // every exit leads to its place, with a kiosk that takes you down to the same station
+      const ex = []; for (const k of g.LKEYS) { if (!g.MAD.mode) { g.tp(50, 0, 42, 0, 0); g.sim(5); g.metEnter(); g.sim(2); } g.tp(M.F.x + g.lineX(k) - 21, M.F.y, M.F.z - 3, 1.57, 0); g.sim(2); g.metItem().act(); g.sim(70); const P = g.metPlaces().find(p => p.k === k), K = L.K, up = [g.MAD.mode, Math.hypot(g.PL.x - P.x, g.PL.z - P.z) < 24, K.k]; g.tp(K.F.x, 0, K.F.z + 3.6, 0, 0); g.sim(60, ['KeyW']); const it = g.metItem(); if (it) it.act(); g.sim(5); ex.push([k, ...up, !!it, g.MAD.mode, g.lineTrain(), g.lineOf(g.PL.x - M.F.x)]); }
+      g.metLeave(); return { first, st, names: names.size, seen, saved, left, call: !!call, back, ex, w: g.WEIRD ? g.WEIRD.w : 0 }; }""")
+    print(r)
+    assert r["first"] == "luna" and len(r["st"]) == 8 and all(all(s[1:]) for s in r["st"]) and r["names"] == 8 and r["seen"] == r["saved"] == 8, r
+    assert r["left"] == "sea" and r["call"] and r["back"] == "weird", r
+    assert all(e[1:] == [None, True, e[0], True, "metro", e[0], e[0]] for e in r["ex"]), r
+    assert not game.errors

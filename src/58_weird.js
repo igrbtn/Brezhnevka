@@ -378,7 +378,7 @@ function updateSilhouette(w, tt) {
 // fog takes the colour of the sky at the horizon (50_world.js buildSky), so the far city fades into the sky
 const _wv = new THREE.Vector3(), _base = new THREE.Color().setRGB(0.25, 0.19, 0.25, THREE.SRGBColorSpace), _odd = new THREE.Color().setRGB(0.34, 0.09, 0.36, THREE.SRGBColorSpace);
 function weirdUpdate(dt) {
-  const w = WEIRD.w = weirdAt(PL.x, PL.z), tt = TT;
+  const w = WEIRD.w = underWorld() ? 0 : weirdAt(PL.x, PL.z), tt = TT;
   if (WEIRD.ride) rideTick(dt);
   if (WEIRD.drift) { const D = WEIRD.drift; D.t -= dt; const nx = PL.x + D.x * dt, nz = PL.z + D.z * dt; if (!DRIVE.car && !blockedAt(nx, nz, PL.y, PL.x, PL.z)) { PL.x = nx; PL.z = nz; } if (D.t <= 0 || PL.ground) WEIRD.drift = null; }
   if (WEIRD.invT > 0) { WEIRD.invT -= dt; if (WEIRD.invT <= 0) renderer.domElement.classList.remove('inv'); }
