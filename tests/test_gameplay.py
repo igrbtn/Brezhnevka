@@ -794,3 +794,10 @@ def test_football_ball_stays_in_the_yard(game):
       // free kicks without a match: walk up to the ball and shoot at the keeper
       F.st = 'idle'; F.h = 0; b.x = 20; b.z = 0; b.y = 0.2; b.vx = b.vy = b.vz = 0; g.tp(F.F.x + 18.6, 0, F.F.z, -Math.PI / 2, 0); F.cool = 0; g.sim(20, ['KeyW']); const has = F.h >= 10; g.wpnPress(); g.sim(30); g.wpnRelease(); g.sim(3); return { bad, goals, has, v: Math.hypot(b.vx, b.vz), props: g.WPN.held }; }""")
     assert r["bad"] == 0 and r["has"] and r["v"] > 15, r
+
+
+def test_dino_park_fence_closes_at_the_corners(game):
+    r = ev(game, """() => { const g = __game, N = g.dinNear(0, 0); g.tp(N.x, 0, N.z + 44, 0, 0); g.sim(30); const L = g.DIN.F.cols.filter(c => c.y0 === 0 && c.y1 === 5 && Math.min(c.x1 - c.x0, c.z1 - c.z0) < 0.4);
+      const gap = [0, 1, 2, 3].map(i => { const a = i < 2, w = i % 2 ? 39.5 : -39.5, S = L.filter(c => a ? Math.abs((c.z0 + c.z1) / 2 - w) < 0.01 : Math.abs((c.x0 + c.x1) / 2 - w) < 0.01).map(c => a ? [c.x0, c.x1] : [c.z0, c.z1]).sort((p, q) => p[0] - q[0]); let m = 0; for (let k = 1; k < S.length; k++) m = Math.max(m, S[k][0] - S[k - 1][1]); return [S[0][0], S[S.length - 1][1], m]; }); return gap; }""")
+    for i, (lo, hi, gap) in enumerate(r):
+        assert abs(lo + 39.65) < 0.05 and abs(hi - 39.65) < 0.05 and (gap < 0 or i == 1 and gap < 9), r
