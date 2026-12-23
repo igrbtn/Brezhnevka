@@ -181,7 +181,7 @@ function enterCar(C) {
   $('speed').style.display = 'block'; $('jumpBtn').textContent = t((KINDS[C.spec.kind] || {}).fly ? 'cars.up' : 'cars.tormoz'); $('useBtn').textContent = t('cars.vyyti'); $('ballBtn').textContent = t(C.spec.kind === 'tank' ? 'cars.fire' : 'cars.nitro');
   sfx('door'); setTimeout(() => sfx('thud'), 350);
   noiseBurst(0.8, 120, 1, 0.3, 'lowpass', 60);
-  toast(t(C.spec.kind ? 'cars.kind_' + C.spec.kind : 'cars.w_s_gaz'), 4);
+  toast(t(C.spec.kind ? 'cars.kind_' + C.spec.kind : isTouch ? 'cars.help_touch' : 'cars.w_s_gaz'), 4);
 }
 function exitCar() {
   const C = DRIVE.car; if (!C) return;

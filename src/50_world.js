@@ -114,6 +114,7 @@ function initWorldMaterials() {
   W_M.path = std({ map: canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#9aa0aa'; g.fillRect(0, 0, w, h); noise(g, w, h, 30); g.fillStyle = 'rgba(235,240,248,.55)'; for (let i = 0; i < 40; i++) g.fillRect(rr(0, w), rr(0, h), rr(3, 18), rr(2, 8)); }, [1 / 4, 1 / 4]), roughness: 0.9 });
   W_M.ground = std({ map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#d8e0ec'; g.fillRect(0, 0, w, h); noise(g, w, h, 22); g.fillStyle = 'rgba(160,175,200,.18)'; for (let i = 0; i < 60; i++) { g.beginPath(); g.ellipse(rr(0, w), rr(0, h), rr(6, 30), rr(3, 10), rnd() * 3, 0, 7); g.fill(); } }, [1 / 8, 1 / 8]), roughness: 0.92 });
   W_M.ground.userData.sparkle = true;
+  W_M.asphalt.userData.road = W_M.path.userData.road = true;
   W_M.pole = std({ color: 0x4a4c50, roughness: 0.6, metalness: 0.5 });
   W_M.lampHead = std({ color: 0xffe0a0, emissive: 0xffc070, emissiveIntensity: 5 });
   W_M.pool = new THREE.MeshBasicMaterial({ map: T.glow, color: 0xffb060, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
@@ -159,7 +160,7 @@ function firTex() {
     const lump = (x, y, r) => { for (let i = 0; i < 7; i++) { g.fillStyle = pick(['#eef4fc', '#dde7f5', '#cbd8ec']); g.beginPath(); g.ellipse(x + rr(-r, r), y + rr(-r, r) * 0.7, rr(2, r * 0.75), rr(1.6, r * 0.5), rnd() * 3, 0, 7); g.fill(); } };
     for (const [x, y, a, L] of side) for (let d = L * 0.12; d < L * 0.9; d += rr(7, 15)) if (rnd() < 0.66) lump(x + Math.cos(a) * d, y + Math.sin(a) * d, rr(4, 9) * (1 - 0.35 * d / L));
     for (let x = 8; x < w - 40; x += 11) if (rnd() < 0.7) lump(x, my, rr(4, 8));
-    g.fillStyle = '#4a382a'; g.fillRect(0, h - 20, w, 20); for (let i = 0; i < 260; i++) { g.fillStyle = pick(['#2c2018', '#5e4a38', '#3a2c20']); g.fillRect(rnd() * w, h - 20 + rnd() * 20, rr(2, 9), rr(1, 3)); }
+    { const im = PHOTO.bark.image; g.save(); g.translate(0, h); g.rotate(-Math.PI / 2); for (let i = 0; i < 4; i++) g.drawImage(im, 0, 0, im.width / 3, im.height, 0, i * w / 4, 20, w / 4); g.restore(); }
   }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; });
 }
 // a spruce: whorls of drooping branches, each a folded card of needles; lit as one soft volume, darker towards the trunk

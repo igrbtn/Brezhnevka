@@ -35,9 +35,10 @@ const gXZ = () => TSL.positionWorld.xz;
 function relSnow(m) {
   const { Fn, vec2, vec3, vec4, float, mix, dot, smoothstep, fract, floor, max, pow, sin, step, output, positionWorld, cameraPosition, materialNormal, materialColor } = TSL, w = gXZ();
   const r1 = rel(w.mul(0.62)).toVar(), r2 = rel(w.yx.mul(vec2(0.113, -0.113)).add(0.37)).toVar(), r3 = rel(w.mul(0.023).add(0.71)).toVar(), up = smoothstep(0.35, 0.85, dot(materialNormal, viewUp())).toVar();
-  const sl = r1.xy.sub(0.502).mul(0.34).add(vec2(r2.y.sub(0.502).negate(), r2.x.sub(0.502)).mul(0.62)).add(r3.xy.sub(0.502).mul(0.5));
+  const ph = photoMix('snow', w, 2.6, r2.z).toVar();
+  const sl = r1.xy.sub(0.502).mul(0.16).sub(ph.xy.sub(0.5).mul(1.7)).add(vec2(r2.y.sub(0.502).negate(), r2.x.sub(0.502)).mul(0.62)).add(r3.xy.sub(0.502).mul(0.5));
   m.normalNode = materialNormal.sub(toView(vec3(sl.x, 0, sl.y)).mul(up)).normalize();
-  m.colorNode = materialColor.mul(vec4(mix(vec3(1), mix(vec3(0.70, 0.78, 0.92), vec3(1.08, 1.07, 1.05), smoothstep(0.25, 0.7, r1.z.mul(0.3).add(r2.z.mul(0.45)).add(r3.z.mul(0.25)))), up), 1));
+  m.colorNode = materialColor.mul(vec4(mix(vec3(1), mix(vec3(0.70, 0.78, 0.92), vec3(1.08, 1.07, 1.05), smoothstep(0.25, 0.7, r1.z.mul(0.3).add(r2.z.mul(0.45)).add(r3.z.mul(0.25)))).mul(ph.z.mul(1.1).add(0.45)), up), 1));
   // single crystals flash near the eye
   const gh = Fn(([p0]) => { const p = fract(p0.mul(0.3183).add(vec3(0.1, 0.17, 0.13))).mul(17).toVar(); return fract(p.x.mul(p.y).mul(p.z).mul(p.x.add(p.y).add(p.z))); });
   m.outputNode = Fn(() => {
@@ -49,8 +50,16 @@ function relWall(m) {
   const { vec2, vec3, vec4, mix, smoothstep, abs, select, step, cameraWorldMatrix, positionWorld, materialNormal, materialColor, materialRoughness } = TSL;
   const wn = abs(cameraWorldMatrix.mul(vec4(materialNormal, 0)).xyz).toVar(), side = wn.x.greaterThan(wn.z), wp = select(side, positionWorld.zy, positionWorld.xy).toVar(), k = step(0.5, materialRoughness);   // glass stays smooth
   const r1 = rel(wp.mul(0.9)).toVar(), dr = rel(wp.mul(vec2(0.31, 0.024)).add(0.2)).z, bl = rel(wp.mul(0.055).add(0.6)).z, tx = select(side, vec3(0, 0, 1), vec3(1, 0, 0));
-  m.normalNode = materialNormal.sub(toView(tx).mul(r1.x.sub(0.502)).add(viewUp().mul(r1.y.sub(0.502))).mul(0.22).mul(k)).normalize();
-  m.colorNode = materialColor.mul(vec4(mix(vec3(1), mix(vec3(0.68, 0.66, 0.64), vec3(1.06), smoothstep(0.22, 0.6, dr)).mul(r1.z.mul(0.2).add(0.88)).mul(mix(vec3(0.86, 0.88, 0.92), vec3(1.05, 1.03, 1.0), bl)), k), 1));
+  const ph = photo('wall', wp.div(4.2)).toVar();
+  m.normalNode = materialNormal.sub(toView(tx).mul(r1.x.sub(0.502)).add(viewUp().mul(r1.y.sub(0.502))).mul(0.16).mul(k)).add(toView(tx).mul(ph.x.sub(0.5)).add(viewUp().mul(ph.y.sub(0.5))).mul(2.4).mul(k)).normalize();
+  m.colorNode = materialColor.mul(vec4(mix(vec3(1), mix(vec3(0.68, 0.66, 0.64), vec3(1.06), smoothstep(0.22, 0.6, dr)).mul(r1.z.mul(0.2).add(0.88)).mul(mix(vec3(0.86, 0.88, 0.92), vec3(1.05, 1.03, 1.0), bl)).mul(ph.z.mul(2.4).sub(0.2)), k), 1));
+}
+// grit and packed snow of a winter road; the ice patches (smooth in the roughness map) stay mirrors
+function relRoad(m) {
+  const { vec3, vec4, mix, smoothstep, materialNormal, materialColor, materialRoughness } = TSL, w = gXZ(), k = smoothstep(0.25, 0.6, materialRoughness).toVar();
+  const ph = photoMix('road', w, 3.1, rel(w.mul(0.07)).z).toVar();
+  m.normalNode = materialNormal.add(toView(vec3(ph.x.sub(0.5), 0, ph.y.sub(0.5))).mul(1.3).mul(k)).normalize();
+  m.colorNode = materialColor.mul(vec4(vec3(mix(1, ph.z.mul(1.7).add(0.15), k.mul(0.8).add(0.2))), 1));
 }
 function relFrost(m) {
   const { vec3, mix, dot, smoothstep, materialNormal, materialRoughness, materialMetalness } = TSL;
@@ -67,7 +76,7 @@ function bendMat(m) {
   _bent.add(m); const U = m.userData;
   m.setupPositionView = bentView;
   if (U.beam) m.opacityNode = TSL.materialOpacity.mul(TSL.pow(TSL.abs(TSL.dot(TSL.normalView, TSL.positionViewDirection)).min(1), 4));
-  else if (U.sparkle) relSnow(m); else if (U.wall) relWall(m); else if (U.frost) relFrost(m);
+  else if (U.sparkle) relSnow(m); else if (U.wall) relWall(m); else if (U.road) relRoad(m); else if (U.frost) relFrost(m);
   m.needsUpdate = true;
 }
 function bendTree(root) { root.traverse(o => { if (o.material) for (const m of [].concat(o.material)) bendMat(m); }); }

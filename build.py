@@ -4,6 +4,7 @@
 Output dist/index.html is a single self-contained file: it opens from file://, from Telegram and offline.
 Needs `npm install` once (pinned versions in package.json).
 """
+import base64
 import json
 import pathlib
 import re
@@ -25,6 +26,10 @@ def build(minify: bool = True) -> pathlib.Path:
     if "/*__L10N__*/{}" not in code:
         sys.exit("core has no /*__L10N__*/{} placeholder")
     code = code.replace("/*__L10N__*/{}", json.dumps(strings, ensure_ascii=False))
+    if "/*__TEX__*/{}" not in code:
+        sys.exit("photos have no /*__TEX__*/{} placeholder")
+    pics = {p.stem: "data:image/jpeg;base64," + base64.b64encode(p.read_bytes()).decode() for p in sorted((SRC / "tex").glob("*.jpg"))}
+    code = code.replace("/*__TEX__*/{}", json.dumps(pics))
     entry = ROOT / "dist" / ".entry.js"
     entry.parent.mkdir(exist_ok=True)
     entry.write_text(code)

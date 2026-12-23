@@ -79,7 +79,7 @@ function watchFps(dt) {
   FPS.low = fps < 26 ? FPS.low + 1 : 0;
   if (FPS.low >= 4) { FPS.low = 0; Q--; applyQuality(); updateBlocks(PL.x, PL.z, true); toast(t('ui.q_down', { q: t(QK[Q]) }), 3); }
 }
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); postSize(); });
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); postSize(); turnTick(); });
 
 // save: where the player is, and which entrance and apartment were active
 const SAVE_KEY = 'brezh.save.v1';
@@ -119,10 +119,20 @@ function showMenu(on) {
   $('mNew').classList.toggle('hide', !started && !localStorage.getItem(SAVE_KEY));
   $('mQuality').value = QMODE; $('mDay').value = OPT.day ? '1' : '0'; $('mSnow').value = OPT.snow ? '1' : '0';
   if (on) { saveGame(); for (const k in keys) keys[k] = false; if (locked) document.exitPointerLock(); }
-  netUI();
+  turnTick(); netUI();
 }
+// phones and tablets play sideways. Android turns the picture itself (only in full screen), an iPhone and an iPad do not let
+// a page do that: there a card asks to turn the device, the game waits behind it, and one may still go on upright
+const TURN = { ok: false };
+function turnWait() { return isTouch && !paused && !TURN.ok && innerHeight > innerWidth; }
+function turnTick() { document.body.classList.toggle('turn', turnWait()); }
+async function goWide() {
+  if (!isTouch || !screen.orientation || !screen.orientation.lock) return;
+  try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('landscape'); } catch (e) { /* not allowed here: the card asks instead */ }
+}
+$('turnOk').addEventListener('click', () => { TURN.ok = true; turnTick(); });
 function startPlay(fresh) {
-  audio();
+  audio(); goWide();
   if (!started) {
     started = true;
     if (fresh || !loadGame()) goHome(); else toast(t('ui.welcome_back'), 2);
@@ -237,7 +247,7 @@ function step(dt) {
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, clock.getDelta());
-  if (!paused) { step(dt); watchFps(dt); }
+  if (!paused && !turnWait()) { step(dt); watchFps(dt); }
   draw();
   if (frameN === 20 || (paused && ++SHD.f === 20)) prewarm();
 }

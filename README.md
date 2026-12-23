@@ -54,3 +54,5 @@ python3 -m pytest -q tests
 ## Лицензия
 
 MIT
+
+Photo textures in `src/tex` are from [Poly Haven](https://polyhaven.com) (CC0): snow_02, concrete_wall_008, asphalt_snow, pine_bark.
