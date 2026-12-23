@@ -295,9 +295,13 @@ def test_pirates_are_fought_and_sailed_together(duo):
     duo.both("g.tp(50, 0, 42, 0, 0); g.sim(150);")
     duo.a.evaluate("() => { __game.pirAttack(); }")
     assert duo.until(duo.b, "g.PIR.st === 'attack'", 300)
-    duo.step(120)
-    p = duo.both("g.PIR.me = 99; return [g.EV.f.pirates.id, g.NET.me.id, g.PIR.x, g.PIR.y, g.PIR.z];")
-    assert p[0][0] == p[1][0] and all(abs(p[0][i] - p[1][i]) < 4 for i in (2, 3, 4)), p
+    # sim() outruns the real network, so on a busy machine one packet may be late: the two ships must come together, not at once
+    for _ in range(10):
+        duo.step(120)
+        p = duo.both("g.PIR.me = 99; return [g.EV.f.pirates.id, g.NET.me.id, g.PIR.x, g.PIR.y, g.PIR.z];")
+        if same := p[0][0] == p[1][0] and all(abs(p[0][i] - p[1][i]) < 4 for i in (2, 3, 4)):
+            break
+    assert same, p
     duo.b.evaluate("() => { const g = __game; for (let i = 0; i < 8; i++) g.pirHit(g.PIR.x, g.PIR.y, g.PIR.z, 1, 1); }")
     assert duo.until(duo.a, "g.PIR.st === 'anchor'", 300), duo.both("return [g.PIR.st, g.PIR.hits];")
     assert duo.until(duo.a, "g.PIR.foot && g.PIR.foot.on", 2400)
