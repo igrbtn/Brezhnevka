@@ -33,6 +33,10 @@ if (isTouch) document.body.classList.add('touch');
 const renderer = new THREE.WebGPURenderer({ antialias: true, powerPreference: 'high-performance', forceWebGL: /[?&]gl\b/.test(location.search) });
 // lamps live in arrays, so one more or one less does not rebuild every shader; those with shadows and the window light
 // are still built in one by one and must never leave the scene (lightsKeep)
+// the sun and the sky never leave, so as classes of their own they stay out of the arrays: a phone allows 12 buffers per shader
+class SunLight extends THREE.DirectionalLight {}
+class SkyLight extends THREE.HemisphereLight {}
+SunLight.registerNode(THREE.DirectionalLightNode); SkyLight.registerNode(THREE.HemisphereLightNode);
 renderer.lighting = new DynamicLighting({ maxPointLights: 24, maxSpotLights: 8 });
 await renderer.init();
 renderer.setSize(innerWidth, innerHeight);

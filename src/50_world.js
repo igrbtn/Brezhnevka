@@ -645,8 +645,8 @@ function buildSky() {
   const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(128, 128, (g) => { const gr = g.createRadialGradient(64, 64, 10, 64, 64, 64); gr.addColorStop(0, 'rgba(255,250,235,1)'); gr.addColorStop(0.32, 'rgba(240,240,230,1)'); gr.addColorStop(0.36, 'rgba(200,210,240,.25)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); g.fillStyle = 'rgba(160,160,150,.35)'; for (const [x, y, r] of [[54, 52, 8], [74, 70, 6], [60, 78, 4]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } }), fog: false, depthWrite: false }));
   moon.scale.set(30, 30, 1); scene.add(moon); SKY.moon = moon;
   SKY.moonDir = new THREE.Vector3(-0.5, 0.55, -0.67).normalize();
-  const hemi = new THREE.HemisphereLight(0x5f74b0, 0x33313c, 0.85); scene.add(hemi); SKY.hemi = hemi;
-  const dl = new THREE.DirectionalLight(0xa4bcf0, 1.5); dl.position.copy(SKY.moonDir).multiplyScalar(50); scene.add(dl); scene.add(dl.target); SKY.dl = dl;
+  const hemi = new SkyLight(0x5f74b0, 0x33313c, 0.85); scene.add(hemi); SKY.hemi = hemi;
+  const dl = new SunLight(0xa4bcf0, 1.5); dl.position.copy(SKY.moonDir).multiplyScalar(50); scene.add(dl); scene.add(dl.target); SKY.dl = dl;
   const ground = mesh(quadsGeo([[-240, 240, -240, 240]], (u, v) => [u, 0, v], [0, 1, 0]), W_M.ground, 0, 0, 0, scene, { cast: false });
   SKY.ground = ground;
   // street lights near the player
