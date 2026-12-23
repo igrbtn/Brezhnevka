@@ -118,7 +118,7 @@ function showMenu(on) {
   $('menu').classList.toggle('off', !on);
   $('mPlay').textContent = t(started || localStorage.getItem(SAVE_KEY) ? 'ui.continue' : 'ui.play');
   $('mNew').classList.toggle('hide', !started && !localStorage.getItem(SAVE_KEY));
-  $('mQuality').value = QMODE;
+  $('mQuality').value = QMODE; $('mDay').value = OPT.day ? '1' : '0'; $('mSnow').value = OPT.snow ? '1' : '0';
   if (on) { saveGame(); for (const k in keys) keys[k] = false; if (locked) document.exitPointerLock(); }
   netUI();
 }
@@ -133,6 +133,9 @@ function startPlay(fresh) {
 $('mPlay').addEventListener('click', () => { startPlay(false); netAfterPlay(); });
 $('mNew').addEventListener('click', () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ } startPlay(true); netAfterPlay(); });
 $('mQuality').addEventListener('change', (e) => { setQualityMode(e.target.value); toast(t('ui.q_toast', { q: e.target.selectedOptions[0].textContent }), 2); });
+
+$('mDay').addEventListener('change', (e) => setOpt('day', e.target.value === '1'));
+$('mSnow').addEventListener('change', (e) => setOpt('snow', e.target.value === '1'));
 
 applyQuality();
 goHome();
@@ -240,6 +243,7 @@ frame();
 
 // test hooks
 window.__game = {
+  OPT, setOpt, isDay, DAYS, SKY, W_M, PARK, CARB, carModelOf, carVisual,
   HAT, monBuild, netAvatar, alModel, alUfoModel, alBossModel, mvModel, pirMan, queenBuild, SEA, isSea, seaNear, seaEnter, seaLeave, seaLock, seaItem, seaStart, seaDo, seaHit, seaRide, seaPearl, seaGoal, seaTp, seaH, KRK, WRK, SEA_IT,
   DIN, isDino, dinNear, dinStart, dinRide, dinRam, dinItem, dinHit, dinDo, dinEgg, dinGoal, dinHome,
   LUN, solidAt, isLuna, lunNear, lunRide, lunExit, lunItem, lunStart, lunHit, lunDo, lunTrack, lunGoal, lunBalP, lunAtS, PARKS, POST_SIGN,

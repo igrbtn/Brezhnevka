@@ -62,10 +62,9 @@ class Browsers:
 
     def close(self):
         if self.b:
-            # after heavy WebGL pages Chrome does not quit by itself and playwright waits 30 s for it
+            # after heavy WebGL pages Chrome does not quit by itself; no b.close() after the kill, it may wait forever
             info = self.b.new_browser_cdp_session().send("SystemInfo.getProcessInfo")["processInfo"]
             os.kill(next(i["id"] for i in info if i["type"] == "browser"), signal.SIGKILL)
-            self.b.close()
             self.b = None
 
 
@@ -724,3 +723,26 @@ def test_everybody_wears_a_new_year_hat(game):
     r = ev(game, """() => { const g = __game, o = {}, has = (r) => { let n = 0; r.traverse(m => { if (m.material === g.HAT.res.m) n++; }); return n; }; g.BIG.t = g.MON.t = g.PIR.rest = 1e9; g.goHome(); g.tp(-47, 0, 55, 0, 0); g.sim(100); if (!g.SEA.ride) g.seaEnter(); g.sim(60);
       o.sea = has(g.SEA.g); o.kraken = has(g.SEA.K.g); g.seaLeave(); g.tp(253, 0, 212, 0, 0); g.sim(120); o.dino = g.DIN.all.every(D => has(D.P.g) > 0) && g.DIN.all.length; g.goHome(); return o; }""")
     assert r["sea"] > 9 and r["kraken"] == 1 and r["dino"] >= 6, r
+
+
+def test_day_and_snow_are_switched_from_the_menu(game):
+    r = ev(game, """() => { const g = __game, o = {}, S = g.SKY, sel = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('change')); };
+      const snap = () => ({ snow: S.snow.visible, dl: S.dl.intensity, lamps: S.spots.reduce((a, s) => a + s.intensity, 0), win: g.W_M.front.emissiveIntensity, sky: S.dome.material.uniforms.uD.value });
+      g.tp(50, 0, 20, 0, 0); g.sim(30); o.eve = snap();
+      sel('mDay', '1'); sel('mSnow', '0'); g.sim(30); o.day = snap(); o.saved = [localStorage.getItem('brezh.day'), localStorage.getItem('brezh.snow')];
+      g.metEnter(); g.sim(5); o.metro = S.dl.intensity; g.metLeave(); g.sim(5); o.back = snap();
+      sel('mDay', '0'); sel('mSnow', '1'); g.sim(30); o.again = snap(); return o; }""")
+    assert r["eve"]["snow"] and r["eve"]["lamps"] > 100 and r["eve"]["sky"] == 0, r
+    d = r["day"]
+    assert not d["snow"] and d["lamps"] == 0 and d["sky"] == 1 and d["dl"] > r["eve"]["dl"] and d["win"] < 0.3, r
+    assert r["saved"] == ["1", "0"] and r["metro"] < 0.5, r
+    assert r["back"] == d and r["again"] == r["eve"], r
+
+
+def test_parked_cars_come_in_several_models(game):
+    r = ev(game, """() => { const g = __game; g.tp(50, 0, 20, 0, 0); g.sim(60); const C = [...g.CARS.values()].filter(c => !c.spec.kind);
+      const near = C.sort((a, b) => Math.hypot(a.b.position.x - 50, a.b.position.z - 20) - Math.hypot(b.b.position.x - 50, b.b.position.z - 20))[0];
+      const out = { n: C.length, models: [...new Set(C.map(c => c.V.model))].length, same: C.every(c => c.V.model === g.carModelOf(c.spec.id)), wheels: near.V.wheels.length };
+      g.enterCar(near); g.sim(10); out.own = near.V.g.visible && !near.parked; out.lit = near.V.heads[0].material.emissiveIntensity; return out; }""")
+    assert r["n"] >= 6 and r["models"] == 3 and r["same"] and r["wheels"] == 4, r
+    assert r["own"] and r["lit"] > 1, r

@@ -115,7 +115,7 @@ function initWorldMaterials() {
   W_M.cone = new THREE.MeshBasicMaterial({ map: canvasTex(8, 128, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#c8c8c8'); gr.addColorStop(0.25, '#484848'); gr.addColorStop(1, '#000'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }), color: 0xffb060, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   W_M.glowPts = new THREE.PointsMaterial({ map: T.glow, color: 0xffc070, size: 3.2, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
   W_M.porchGlow = new THREE.PointsMaterial({ map: T.glow, color: 0xffe0a0, size: 1.4, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
-  W_M.car = [0xc8c0a8, 0x8a2a24, 0x2a4a7a, 0x3a6a3a, 0xd8b040, 0x6a6a72, 0xe8e8e0].map(c => std({ color: c, roughness: 0.35, metalness: 0.3 }));
+  W_M.car = [0xc8c0a8, 0x8a2a24, 0x2a4a7a, 0x3a6a3a, 0xd8b040, 0x6a6a72, 0xe8e8e0].map(c => std({ color: c, roughness: 0.27, metalness: 0.32 }));
   W_M.carGlass = std({ color: 0x1a2028, roughness: 0.1, metalness: 0.5 });
   W_M.trunkB = std({ map: canvasTex(64, 256, (g, w, h) => { g.fillStyle = '#d6d2c6'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(30,26,24,.85)'; for (let i = 0; i < 46; i++) g.fillRect(rnd() * w, rnd() * h, rr(4, 26), rr(1, 5)); noise(g, w, h, 16); }), roughness: 0.9 });
   W_M.trunk = std({ color: 0x3a2a1e, roughness: 1 });
@@ -513,7 +513,6 @@ function snowman(B, x, z) {
 function disposeBlock(B) {
   castleDrop(B); squareDrop(B);
   scene.remove(B.g);
-  if (B.twin) { scene.remove(B.twin); B.twin.geometry.dispose(); }
   B.g.traverse(o => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); });
   blocks.delete(B.key);
 }
@@ -579,9 +578,9 @@ const SKY = {};
 function buildSky() {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(380, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { uW: { value: 0 }, uT: { value: 0 }, uHi: { value: 1 }, uMoon: { value: new THREE.Vector3(-0.5, 0.55, -0.67).normalize() } },
+    uniforms: { uD: { value: 0 }, uHor: { value: new THREE.Vector3(0.25, 0.19, 0.25) }, uW: { value: 0 }, uT: { value: 0 }, uHi: { value: 1 }, uMoon: { value: new THREE.Vector3(-0.5, 0.55, -0.67).normalize() } },
     vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `uniform float uW, uT, uHi; uniform vec3 uMoon; varying vec3 vP;
+    fragmentShader: `uniform float uD; uniform vec3 uHor; uniform float uW, uT, uHi; uniform vec3 uMoon; varying vec3 vP;
       float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
       float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * n2(p); p = p * 2.03 + 17.0; a *= 0.5; } return s; }
@@ -599,6 +598,19 @@ function buildSky() {
           vec3 cl = mix(vec3(0.13, 0.13, 0.19), vec3(0.27, 0.32, 0.46), lit * smoothstep(0.05, 0.5, y));
           cl = mix(cl, vec3(0.27, 0.20, 0.23), smoothstep(0.4, 0.05, y));
           c = mix(c, mix(cl, cl * vec3(1.1, 0.5, 1.2), uW), cov * 0.75);
+        }
+        if (uD > 0.5) {
+          c = mix(uHor, vec3(0.20, 0.42, 0.78), smoothstep(-0.02, 0.6, y)); c = mix(c, vec3(0.74, 0.60, 0.92), uW * 0.45);
+          if (uHi > 0.5 && y > 0.015) {
+            vec2 q = d.xz / (y + 0.16); vec2 mv = vec2(uT * 0.006, uT * 0.003);
+            float f = fbm(q * 1.1 + mv), g = fbm(q * 1.1 + uMoon.xz * 0.2 + mv), k = smoothstep(0.48, 0.74, f) * smoothstep(0.015, 0.2, y);
+            c = mix(c, mix(vec3(0.74, 0.79, 0.88), vec3(1.05), clamp((f - g) * 3.0 + 0.6, 0.0, 1.0)), k * 0.9);
+          }
+          float s = max(dot(d, uMoon), 0.0); c += vec3(1.0, 0.93, 0.75) * (smoothstep(0.9994, 0.9997, s) * 2.0 + pow(s, 700.0) * 0.6 + pow(s, 90.0) * 0.22 + pow(s, 14.0) * 0.14);
+          gl_FragColor = vec4(pow(c, vec3(2.2)) * 1.25, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+          return;
         }
         // stars: round, of different size, twinkling
         vec3 a = abs(d); vec2 uv = a.y > a.x && a.y > a.z ? d.xz / a.y : a.x > a.z ? d.zy / a.x : d.xy / a.z;
@@ -664,6 +676,6 @@ function updateSky(t, cam, dt) {
     const e = _lampTmp[i];
     if (!e) { s.intensity = 0; return; }
     s.position.copy(e[1]); s.target.position.set(e[1].x, 0, e[1].z);
-    s.intensity = 135;
+    s.intensity = isDay() ? 0 : 135;
   });
 }

@@ -96,17 +96,3 @@ function lodTick(dt) {
   }
   for (const [k, m] of LOD.lite) m.visible = !blocks.has(k) && !(MAD.bh && MAD.bh.keys.has(k));
 }
-
-// the upside-down city in the far sky (58_weird.js): houses only, no fog so the windows stay lit
-let _skyM = null;
-function skyTwin(bx, bz) {
-  if (!_skyM) {
-    _skyM = [W_M.front.clone(), W_M.gable.clone()];
-    for (const m of _skyM) { m.fog = false; m.color.multiplyScalar(0.55); }
-    _skyM[0].emissiveIntensity = 1.6;
-    for (const m of _skyM) bendMat(m);
-  }
-  const m = new THREE.Mesh(liteGeo(bx, bz, true), _skyM);
-  m.position.set(bx * BLOCK, 0, bz * BLOCK);
-  return m;
-}

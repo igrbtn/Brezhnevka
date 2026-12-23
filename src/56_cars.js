@@ -18,30 +18,18 @@ function initCars() {
   carMats = { headOff: std({ color: 0xf0f0e0, emissive: 0xfff2c0, emissiveIntensity: 0 }), headOn: std({ color: 0xffffff, emissive: 0xfff2c0, emissiveIntensity: 4 }), tailOff: std({ color: 0x6a1010, emissive: 0xff2010, emissiveIntensity: 0.15 }), tailOn: std({ color: 0xff3020, emissive: 0xff2010, emissiveIntensity: 3 }) };
   const s = new THREE.SpotLight(0xfff0d0, 0, 45, 0.55, 0.45, 1.2); scene.add(s); scene.add(s.target); DRIVE.spot = s;
 }
-function carVisual(color, kind) {
+function carVisual(color, kind, model = 0) {
   if (kind) return kindVisual(color, kind);
-  const g = new THREE.Group(), m = W_M.car[color];
-  rbox(4.1, 0.7, 1.62, 0.15, m, 0, 0.6, 0, g);
-  rbox(2.2, 0.55, 1.5, 0.12, m, -0.15, 1.2, 0, g);
-  for (const s of [-1, 1]) box(1.8, 0.4, 0.02, W_M.carGlass, -0.15, 1.22, s * 0.755, g, { cast: false });
-  for (const s of [-1, 1]) { const w = box(0.02, 0.42, 1.3, W_M.carGlass, s * 1.12 - 0.15, 1.2, 0, g, { cast: false }); w.rotation.z = -s * 0.35; }
-  box(2.1, 0.12, 1.4, M.snow, -0.15, 1.53, 0, g, { cast: false });
-  box(1.1, 0.06, 1.5, M.snow, 1.45, 0.98, 0, g, { cast: false });
-  box(0.06, 0.16, 1.5, M.chrome, 2.07, 0.42, 0, g, { cast: false }); box(0.06, 0.16, 1.5, M.chrome, -2.07, 0.42, 0, g, { cast: false });
-  bakeStatic(g);
-  const heads = [], tails = [];
-  for (const s of [-1, 1]) {
-    const h = sph(0.09, carMats.headOff, 2.05, 0.65, s * 0.55, g, { cast: false }); h.userData.keep = true; heads.push(h);
-    const t = box(0.04, 0.1, 0.22, carMats.tailOff, -2.06, 0.68, s * 0.6, g, { cast: false }); t.userData.keep = true; tails.push(t);
-  }
+  const g = new THREE.Group(), T = carTemplate(model), W = carWheel();
+  carShellInto(g, model, W_M.car[color]);
+  const heads = [mesh(T.head, carMats.headOff, 0, 0, 0, g, { cast: false })], tails = [mesh(T.tail, carMats.tailOff, 0, 0, 0, g, { cast: false })];
   const wheels = WHEELS.map(([x, z]) => {
-    const piv = dyn(group(x, 0.32, z, 0, g)), spin = dyn(group(0, 0, 0, 0, piv));
-    cyl(0.32, 0.32, 0.2, M.rubber, 0, 0, 0, spin, 14).rotation.x = Math.PI / 2;
-    box(0.36, 0.06, 0.21, M.chrome, 0, 0, 0, spin, { cast: false });
+    const piv = dyn(group(x, 0.32, z, 0, g)), spin = dyn(group(0, 0, 0, 0, piv)), dz = -Math.sign(z) * 0.03;
+    mesh(W.tyre, M.rubber, 0, 0, dz, spin); mesh(W.rim, M.chrome, 0, 0, dz, spin, { cast: false }); mesh(W.dark, M.dark, 0, 0, dz, spin, { cast: false });
     return { piv, spin };
   });
   const proxy = mesh(new THREE.BoxGeometry(4.1, 1.5, 1.7), M.dark, 0, 0.75, 0, g); proxy.visible = false;
-  return { g, heads, tails, wheels, proxy };
+  return { g, heads, tails, wheels, proxy, model };
 }
 let _kindM = null;
 function kindVisual(color, kind) {
@@ -68,10 +56,7 @@ function kindVisual(color, kind) {
     const sk = squareSack(R); sk.scale.setScalar(0.62); sk.position.set(-1.38, 0.62, 0); sk.rotation.y = 1.57; g.add(sk);
     for (const s of [-1, 1]) { const b = sph(0.12, R.gold, 1.5, 1.15, s * 0.72, g); b.scale.y = 1.15; }
   } else {
-    rbox(3.9, 0.6, 1.85, 0.12, m, 0, 1.4, 0, g);
-    rbox(1.9, 0.6, 1.6, 0.12, m, -0.3, 1.98, 0, g);
-    for (const s of [-1, 1]) box(1.6, 0.4, 0.02, W_M.carGlass, -0.3, 2.0, s * 0.805, g, { cast: false });
-    box(0.02, 0.42, 1.4, W_M.carGlass, 0.66, 2.0, 0, g, { cast: false });
+    const up = group(0, 0.78, 0, 0, g); up.scale.set(1, 1, 1.12); carShellInto(up, 2, m);
     for (const s of [-1, 1]) box(2.2, 0.16, 0.02, _kindM.flame, 0.6, 1.42, s * 0.935, g, { cast: false });
     box(0.1, 0.2, 2.0, M.chrome, 2.0, 1.2, 0, g, { cast: false });
   }
@@ -92,55 +77,65 @@ function kindVisual(color, kind) {
 }
 // parked cars are drawn all together: one instanced body tinted per car and one instanced rest (glass, snow, chrome,
 // wheels, lamps) - about 8 draw calls for every parked car instead of 16 each. A car that moves gets its own model back.
-const PARK = { body: null, rest: null, s: slots(96), N: 96 };
+// each model has its own pair; PARK.lite is a light saloon for the tornado and the flying traffic
+const PARK = { body: null, lite: null, m: [], N: 96 };
 function parkInit() {
-  const V = carVisual(0), g = V.g; g.updateMatrixWorld(true);
-  const body = [], rest = new Map();
-  g.traverse(o => {
-    if (!o.isMesh || o === V.proxy) return;
-    const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-    for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(k)) geo.deleteAttribute(k);
-    if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
-    geo.applyMatrix4(o.matrixWorld);
-    if (o.material === W_M.car[0]) body.push(geo);
-    else { if (!rest.has(o.material)) rest.set(o.material, []); rest.get(o.material).push(geo); }
-  });
-  g.traverse(o => { if (o.geometry) o.geometry.dispose(); });
-  const bm = W_M.car[0].clone(); bm.color.set(0xffffff); bendMat(bm); bendMat(carMats.headOff); bendMat(carMats.tailOff);
-  PARK.body = new THREE.InstancedMesh(mergeGeometries(body), bm, PARK.N);
-  const mats = [...rest.keys()];
-  PARK.rest = new THREE.InstancedMesh(mergeGeometries(mats.map(m => mergeGeometries(rest.get(m))), true), mats, PARK.N);
-  for (const im of [PARK.body, PARK.rest]) {
-    im.frustumCulled = false; im.castShadow = false;
-    for (let i = 0; i < PARK.N; i++) im.setMatrixAt(i, _zeroM);
-    scene.add(im);
+  const bm = W_M.car[0].clone(); bm.color.set(0xffffff); bendMat(bm);
+  for (let k = 0; k < CARB.length; k++) {
+    const V = carVisual(0, null, k), g = V.g; g.updateMatrixWorld(true); bendMat(CAR_W.plate);
+    // everything matt goes into swatches of the plate texture: one material instead of six
+    const body = [], rest = new Map(), SW = new Map([[M.rubber, 0], [M.dark, 0], [M.snow, 1], [carMats.tailOff, 2], [carMats.headOff, 3]]);
+    g.traverse(o => {
+      if (!o.isMesh || o === V.proxy) return;
+      const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(k)) geo.deleteAttribute(k);
+      if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
+      geo.applyMatrix4(o.matrixWorld);
+      if (o.material === W_M.car[0]) body.push(geo);
+      else {
+        let m = o.material; if (SW.has(m)) { const u = geo.attributes.uv, k = (SW.get(m) + 0.5) / 4; for (let i = 0; i < u.count; i++) u.setXY(i, k, 0.25); m = CAR_W.plate; }
+        if (!rest.has(m)) rest.set(m, []); rest.get(m).push(geo);
+      }
+    });
+    V.proxy.geometry.dispose();
+    const mats = [...rest.keys()], P = { s: slots(PARK.N) };
+    P.body = new THREE.InstancedMesh(mergeGeometries(body), bm, PARK.N);
+    P.rest = new THREE.InstancedMesh(mergeGeometries(mats.map(m => mergeGeometries(rest.get(m))), true), mats, PARK.N);
+    for (const im of [P.body, P.rest]) {
+      im.frustumCulled = false; im.castShadow = im === P.body; im.receiveShadow = true;
+      for (let i = 0; i < PARK.N; i++) im.setMatrixAt(i, _zeroM);
+      scene.add(im);
+    }
+    for (let i = 0; i < PARK.N; i++) P.body.setColorAt(i, W_M.car[0].color);
+    P.body.count = P.rest.count = 0; PARK.m.push(P);
   }
-  for (let i = 0; i < PARK.N; i++) PARK.body.setColorAt(i, W_M.car[0].color);
-  PARK.body.count = PARK.rest.count = 0;
+  PARK.body = PARK.m[0].body; PARK.lite = carLite();
 }
 const _pm = new THREE.Matrix4();
 function parkSet(C, on) {
   if (!PARK.body) parkInit();
+  const P = PARK.m[C.V.model || 0];
   if (on) {
-    const i = slotGet(PARK.s); if (i < 0) return;
+    const i = slotGet(P.s); if (i < 0) return;
     C.slot = i; const g = C.V.g;
     _pm.compose(g.position, g.quaternion, g.scale);
-    PARK.body.setMatrixAt(i, _pm); PARK.rest.setMatrixAt(i, _pm);
-    PARK.body.setColorAt(i, W_M.car[C.spec.color].color);
-    PARK.body.instanceColor.needsUpdate = true;
+    P.body.setMatrixAt(i, _pm); P.rest.setMatrixAt(i, _pm);
+    P.body.setColorAt(i, W_M.car[C.spec.color].color);
+    P.body.instanceColor.needsUpdate = true;
     g.visible = false;
   } else {
     if (C.slot === undefined) return;
-    PARK.body.setMatrixAt(C.slot, _zeroM); PARK.rest.setMatrixAt(C.slot, _zeroM);
-    slotPut(PARK.s, C.slot); C.slot = undefined;
+    P.body.setMatrixAt(C.slot, _zeroM); P.rest.setMatrixAt(C.slot, _zeroM);
+    slotPut(P.s, C.slot); C.slot = undefined;
     C.V.g.visible = true;
   }
   C.parked = on;
-  PARK.body.count = PARK.rest.count = PARK.s.hi;
-  PARK.body.instanceMatrix.needsUpdate = true; PARK.rest.instanceMatrix.needsUpdate = true;
+  P.body.count = P.rest.count = P.s.hi;
+  P.body.visible = P.rest.visible = P.s.hi > 0;
+  P.body.instanceMatrix.needsUpdate = true; P.rest.instanceMatrix.needsUpdate = true;
 }
 function spawnCar(spec, owner) {
-  const V = carVisual(spec.color, spec.kind); scene.add(V.g);
+  const V = carVisual(spec.color, spec.kind, carModelOf(spec.id)); scene.add(V.g);
   const b = new CANNON.Body({ mass: spec.kind ? KINDS[spec.kind].mass : 950, linearDamping: 0.05, angularDamping: 0.3, sleepSpeedLimit: 0.2, sleepTimeLimit: 0.8 });
   b.addShape(new CANNON.Box(V3(HALF[0], HALF[1], HALF[2])), V3(0, OFF_PARK, 0));
   b.position.set(spec.x, VOFF, spec.z); b.quaternion.setFromEuler(0, spec.ry, 0);
@@ -158,7 +153,7 @@ function removeCar(C) {
   parkSet(C, false);
   if (C.veh) C.veh.removeFromWorld(PHYS.world);
   PHYS.world.removeBody(C.b); scene.remove(C.V.g);
-  C.V.g.traverse(o => { if (o.geometry && o.isMesh) o.geometry.dispose(); });
+  C.V.g.traverse(o => { if (o.geometry && o.isMesh && !o.geometry.userData.shared) o.geometry.dispose(); });
   dynCols.splice(dynCols.indexOf(C.col), 1);
   CARS.delete(C.spec.id);
 }

@@ -374,7 +374,7 @@ function moonEnter(fromX, fromZ) {
   toast(t('mad.moon'), 4.5);
 }
 function setWorldShown(on) {
-  for (const B of blocks.values()) { B.g.visible = on; if (B.twin) B.twin.visible = on; }
+  for (const B of blocks.values()) { B.g.visible = on; }
   SKY.ground.visible = on; SKY.snow.visible = on; SKY.moon.visible = on;
   if (WEIRD.sil) WEIRD.sil.g.visible = on && WEIRD.sil.g.visible;
 }

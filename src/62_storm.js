@@ -31,7 +31,7 @@ function tornado() {
   }
   const cloud = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 10), new THREE.MeshBasicMaterial({ color: 0x2a2433, transparent: true, opacity: 0, depthWrite: false }));
   cloud.scale.set(42, 9, 42); cloud.position.y = 92; g.add(cloud);
-  const body = new THREE.InstancedMesh(PARK.body.geometry, PARK.body.material, TOR.N), rest = new THREE.InstancedMesh(PARK.rest.geometry, PARK.rest.material, TOR.N);
+  const body = new THREE.InstancedMesh(PARK.lite.body, PARK.body.material, TOR.N), rest = new THREE.InstancedMesh(PARK.lite.rest, PARK.lite.mats, TOR.N);
   for (const im of [body, rest]) { im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(im); }
   const cars = [];
   for (let i = 0; i < TOR.N; i++) {

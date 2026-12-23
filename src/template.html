@@ -28,13 +28,13 @@ canvas.inv{filter:invert(1) hue-rotate(180deg)}
 #cross.on{background:#ffd89a;transform:scale(1.8)}
 #menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(10,14,24,.55),rgba(4,6,10,.88));z-index:20}
 #menu.off{display:none}
-#menu .card{width:min(420px,88vw);text-align:center;color:#ece4d3;font:14px/1.45 system-ui,sans-serif}
+#menu .card{width:min(440px,88vw);max-height:100%;overflow:auto;touch-action:pan-y;box-sizing:border-box;padding:8px 4px;text-align:center;color:#ece4d3;font:14px/1.45 system-ui,sans-serif}
 #menu h1{font:800 44px/1 Georgia,serif;letter-spacing:.04em;margin:0 0 8px;color:#ffd89a;text-shadow:0 0 24px rgba(255,190,90,.35)}
 #menu .sub{margin:0 0 22px;opacity:.85}
 #menu button{display:block;width:100%;margin:8px 0;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#ece4d3;font:600 15px system-ui,sans-serif;cursor:pointer}
 #menu button.big{background:#ffcf7a;color:#2a1a08;border-color:#ffcf7a;font-size:18px}
 #menu button.hide{display:none}
-#menu .q{display:block;margin:14px 0 6px}
+#menu .q{display:inline-block;margin:10px 8px 4px}
 #menu select{font:14px system-ui;padding:4px 8px;border-radius:8px}
 #menu .help{font-size:12px;opacity:.75;margin-top:14px}
 #menu .help b{color:#ffd89a}
@@ -98,6 +98,7 @@ body.touch #emoBar kbd{display:none}
 @keyframes warp{0%{opacity:1;transform:scale(1.4)}100%{opacity:0;transform:scale(1)}}
 #ver{position:fixed;right:8px;bottom:5px;font:10px system-ui;color:rgba(255,255,255,.3);z-index:5;pointer-events:none}
 #err{position:fixed;inset:0;display:none;align-items:center;justify-content:center;color:#ddd;font:14px system-ui;text-align:center;padding:20px}
+@media (max-height:480px){#menu h1{font-size:28px;margin:0 0 4px}#menu .sub{margin:0 0 6px}#menu button{margin:4px 0;padding:8px}#menu .row input{padding:6px}#menu .q{margin:4px 6px 2px}#menu .nst{margin:2px 0 0;min-height:0}}
 @media (max-width:700px){#quest{width:min(230px,56vw);padding:7px 10px}#hint{top:120px;max-width:60vw}#where{top:auto;bottom:150px}}
 </style>
 </head>
@@ -117,6 +118,8 @@ body.touch #emoBar kbd{display:none}
 <div id="mCodeRow" class="row"><input id="mCode" maxlength="5" autocomplete="off" spellcheck="false"><button id="mJoin" data-i18n="net.join"></button></div>
 <p id="mNet" class="nst"></p>
 <label class="q"><span data-i18n="ui.quality"></span> <select id="mQuality"><option value="auto" data-i18n="ui.q_auto"></option><option value="0" data-i18n="ui.q_low"></option><option value="1" data-i18n="ui.q_mid"></option><option value="2" data-i18n="ui.q_high"></option></select></label>
+<label class="q"><span data-i18n="ui.time"></span> <select id="mDay"><option value="0" data-i18n="ui.evening"></option><option value="1" data-i18n="ui.day"></option></select></label>
+<label class="q"><span data-i18n="ui.snow"></span> <select id="mSnow"><option value="1" data-i18n="ui.snow_on"></option><option value="0" data-i18n="ui.snow_off"></option></select></label>
 <p class="help dh" data-i18n="ui.help_desktop"></p><p class="help dh" data-i18n="net.help"></p><p class="help th" data-i18n="ui.help_touch"></p>
 </div></div>
 <div id="joy"><div id="knob"></div></div>

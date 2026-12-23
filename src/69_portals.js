@@ -130,8 +130,8 @@ const FLYS = { cars: [], body: null, rest: null, pts: null, N: 24 };
 const _flySM = new THREE.Matrix4(), _flySQ = new THREE.Quaternion(), _flySP = new THREE.Vector3(), _flySS = new THREE.Vector3(1, 1, 1), _flySE = new THREE.Euler(0, 0, 0, 'YXZ');
 function skyInit() {
   if (!PARK.body) parkInit();
-  FLYS.body = new THREE.InstancedMesh(PARK.body.geometry, PARK.body.material, FLYS.N);
-  FLYS.rest = new THREE.InstancedMesh(PARK.rest.geometry, PARK.rest.material, FLYS.N);
+  FLYS.body = new THREE.InstancedMesh(PARK.lite.body, PARK.body.material, FLYS.N);
+  FLYS.rest = new THREE.InstancedMesh(PARK.lite.rest, PARK.lite.mats, FLYS.N);
   for (const im of [FLYS.body, FLYS.rest]) { im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (const m of [].concat(im.material)) bendMat(m); scene.add(im); }
   const pm = new THREE.PointsMaterial({ map: T.glow, color: 0x60d8ff, size: 6, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
   bendMat(pm);

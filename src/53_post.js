@@ -3,7 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-const POST = { on: false, comp: null, bloom: null, env: null, n: 0, indoor: null };
+const POST = { on: false, comp: null, bloom: null, env: null, envs: [], n: 0, indoor: null };
 renderer.info.autoReset = false;
 function postInit() {
   const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
@@ -21,22 +21,21 @@ function draw() {
   if (POST.on) POST.comp.render(); else renderer.render(scene, camera);
 }
 // what the shiny things reflect: a night sky, a warm band of the city, a few lamps
-function envInit() {
+function envBuild(day) {
   const s = new THREE.Scene(), pm = new THREE.PMREMGenerator(renderer);
   s.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide,
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'varying vec3 vP; void main(){ float y = vP.y; vec3 c = mix(vec3(0.42, 0.26, 0.2), vec3(0.05, 0.08, 0.2), smoothstep(0.0, 0.5, y)); if (y < 0.0) c = mix(vec3(0.3, 0.27, 0.3), vec3(0.16, 0.18, 0.26), smoothstep(0.0, -0.5, y)); gl_FragColor = vec4(c, 1.0); }' })));
-  const lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(14, 8.5, 3.6) }), moon = new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 6, 9) });
-  for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3, m = new THREE.Mesh(new THREE.SphereGeometry(1.1, 8, 6), lamp); m.position.set(Math.cos(a) * 24, 7 + (i % 3) * 3, Math.sin(a) * 24); s.add(m); }
+    fragmentShader: `varying vec3 vP; void main(){ float y = vP.y; vec3 c = mix(vec3(0.42, 0.26, 0.2), vec3(0.05, 0.08, 0.2), smoothstep(0.0, 0.5, y)); ${day ? 'c = mix(vec3(0.62, 0.72, 0.85), vec3(0.16, 0.36, 0.8), smoothstep(0.0, 0.6, y));' : ''} if (y < 0.0) c = ${day ? 'vec3(0.5, 0.52, 0.56);' : ''} ${day ? 'if (y < -9.0) c =' : ''} mix(vec3(0.3, 0.27, 0.3), vec3(0.16, 0.18, 0.26), smoothstep(0.0, -0.5, y)); gl_FragColor = vec4(c, 1.0); }` })));
+  const lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(14, 8.5, 3.6) }), moon = new THREE.MeshBasicMaterial({ color: day ? new THREE.Color(30, 27, 20) : new THREE.Color(5, 6, 9) });
+  if (!day) for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3, m = new THREE.Mesh(new THREE.SphereGeometry(1.1, 8, 6), lamp); m.position.set(Math.cos(a) * 24, 7 + (i % 3) * 3, Math.sin(a) * 24); s.add(m); }
   const mm = new THREE.Mesh(new THREE.SphereGeometry(3, 10, 8), moon); mm.position.set(-22, 24, -29); s.add(mm);
-  POST.env = pm.fromScene(s, 0.02).texture; pm.dispose();
+  const tx = pm.fromScene(s, 0.02).texture; pm.dispose(); return tx;
 }
 const SH = { r: 42 };
 function gfxQuality() {
   POST.on = Q > 0; W_M.cone.visible = Q > 0;
   if (POST.on && !POST.comp) postInit();
-  if (Q > 0 && !POST.env) envInit();
-  scene.environment = Q > 0 ? POST.env : null;
+  scene.environment = Q > 0 ? dayEnv() : null;
   // the moon and the nearest street lamp cast shadows
   const d = SKY.dl, c = d.shadow.camera, sz = Q === 2 ? 2048 : 1536;
   d.castShadow = Q > 0; d.shadow.autoUpdate = false; d.shadow.bias = -0.0006; d.shadow.normalBias = 0.06; d.shadow.radius = 2.5;
@@ -74,7 +73,7 @@ function shadowTick() {
     d.position.copy(d.target.position).addScaledVector(SKY.moonDir, 85);
     d.target.updateMatrixWorld(); d.shadow.needsUpdate = true;
   }
-  if (!ind && n % 2 === 1) SKY.spots[0].shadow.needsUpdate = true;
+  if (!ind && !isDay() && n % 2 === 1) SKY.spots[0].shadow.needsUpdate = true;
 }
 
 // ---------- indoor lights ----------
@@ -109,7 +108,8 @@ function lightPoolTick() {
 function gfxTick() {
   const ind = LOC.inSec;
   if (ind !== POST.indoor) { POST.indoor = ind; SH.warm = 3; POST.n = 0; }
-  if (POST.bloom) POST.bloom.strength = ind ? 0.13 : 0.3;
-  scene.environmentIntensity = MAD.mode === 'moon' ? 0.15 : inMetro() ? 0.22 : inSea() ? 0.4 : ind ? 0.3 : 0.55;
+  dayTick(1 / 60);
+  if (POST.bloom) POST.bloom.strength = ind ? 0.13 : isDay() && !underWorld() ? 0.08 : 0.3;
+  scene.environmentIntensity = MAD.mode === 'moon' ? 0.15 : inMetro() ? 0.22 : inSea() ? 0.4 : ind ? 0.3 : isDay() ? 0.7 : 0.55;
   lightPoolTick(); shadowTick();
 }

@@ -50,7 +50,7 @@ function bendMat(m) {
 }
 function bendTree(root) { root.traverse(o => { if (o.material) for (const m of [].concat(o.material)) bendMat(m); }); }
 
-// ---------- per block: anomaly zones, artifacts, the upside-down twin ----------
+// ---------- per block: anomaly zones, artifacts ----------
 function weirdBlock(B, G) {
   bendTree(G);
   const cx = (B.bx + 0.5) * BLOCK, cz = (B.bz + 0.5) * BLOCK, w = weirdAt(cx, cz);
@@ -84,13 +84,6 @@ function weirdBlock(B, G) {
       B.zones.push(Z);
     }
   });
-  // far out the sky holds the same city upside down
-  let twins = 0; for (const o of blocks.values()) if (o.twin) twins++;
-  if (w > 0.55 && twins < 9 && hash2(B.bx, B.bz * 3) % 3 !== 0) {
-    const tw = skyTwin(B.bx, B.bz);
-    tw.scale.y = -1; tw.position.y = 130 + (hash2(B.bx * 9, B.bz) % 50);
-    scene.add(tw); B.twin = tw;
-  }
 }
 function zoneVisual(Z, G, x, z) {
   const col = ZONE_COL[Z.type];
