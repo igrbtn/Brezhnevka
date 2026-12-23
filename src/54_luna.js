@@ -163,7 +163,7 @@ function lunHorseAt(i) {
   return [LUN.F.x + LUN.cx + x * c + z * s, 1.21 + Math.sin(TT * 2.2 + (i % 2) * Math.PI) * 0.28, LUN.F.z + LUN.cz - x * s + z * c, LUN.ca - a];
 }
 function lunHorseNear() { let b = -1, bd = 2.1; for (let i = 0; i < 10; i++) { const h = lunHorseAt(i), d = Math.hypot(h[0] - PL.x, h[2] - PL.z); if (d < bd && !evTag('h', i)) { bd = d; b = i; } } return b; }
-function lunHorseTick(da) { const h = lunHorseAt(LUN.hi); PL.x = h[0]; PL.y = h[1]; PL.z = h[2]; PL.yaw += da; PL.vx = PL.vy = PL.vz = 0; PL.ground = true; PL.eye = PL.y + EYE; camera.position.set(PL.x, PL.eye, PL.z); camera.rotation.set(PL.pitch, PL.yaw, 0); }
+function lunHorseTick(da) { const h = lunHorseAt(LUN.hi); PL.x = h[0]; PL.y = h[1]; PL.z = h[2]; PL.yaw += da; PL.vx = PL.vy = PL.vz = 0; PL.ground = true; PL.eye = PL.y + EYE; const c = Math.cos(h[3]), q = Math.sin(h[3]); camera.position.set(PL.x + q * 0.6 + c * 0.24, PL.eye, PL.z + c * 0.6 - q * 0.24); camera.rotation.set(PL.pitch, PL.yaw, 0); }   // behind the pole and a little to the side of it
 const lunTrains = () => evFriends().filter(P => P.ride && P.ride[0] === 'c');
 function lunRide(k) {
   if (k === 'horse') { const i = lunHorseNear(); if (i < 0) return; LUN.ride = k; LUN.hi = i; WPN.held = false; WPN.charge = 0; PL.yaw = lunHorseAt(i)[3]; PL.pitch = 0; lunHorseTick(0); toast(t(isTouch ? 'luna.horse_touch' : 'luna.horse'), 4); tone(620, 0.12, 0.08, 'triangle'); tone(830, 0.2, 0.08, 'triangle', 0.1); return; }

@@ -104,6 +104,8 @@ def test_two_ride_the_carousel_and_the_coaster(duo):
     duo.step(30)
     ha, hb = duo.both("return g.LUN.ride === 'horse' ? g.LUN.hi : -1;")
     assert ha >= 0 and hb >= 0 and ha != hb, (ha, hb)
+    # the pole of one's own horse is not in the rider's face
+    assert min(duo.both("const h = g.lunHorseAt(g.LUN.hi); return Math.hypot(g.camera.position.x - h[0], g.camera.position.z - h[2]);")) > 0.5
     gap = duo.b.evaluate("() => { const g = __game, P = [...g.NET.players.values()][0], h = g.lunHorseAt(P.ride[1]); return [P.A.g.visible, P.sit, Math.hypot(P.A.g.position.x - h[0], P.A.g.position.z - h[2])]; }")
     assert gap[0] and gap[1] and gap[2] < 0.3, gap
     duo.both("g.lunExit();")
