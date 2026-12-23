@@ -195,6 +195,7 @@ function step(dt) {
   followDoor();
   APT.on = APT.group.visible = LOC.inSec;
   STAIR.on = !!ACT.sec; STAIR.group.visible = ACT.sec && (LOC.inSec || ACT.sec.ent.distanceTo(_p.set(PL.x, 0, PL.z)) < (PL.y > 8 ? 25 : 40));
+  if (STAIR.group.visible) stairFine();
   updateMovers(dt);
   for (const f of devices) f(dt, TT);
   updateElevator(dt, LOC.inSec ? LOC.lp : null);

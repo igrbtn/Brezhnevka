@@ -53,6 +53,44 @@ function frontOf(cx, cz, lim) {
   if (l < BLOCK * 1.2) return true;
   return (dx * LOD.f.x + dz * LOD.f.z) / l > lim;
 }
+// what is drawn: every visible lite block in one mesh, three calls for the whole far city instead of three per block.
+// The blocks themselves stay as sources and for the black hole, on a layer the camera does not see
+function lodPack() {
+  const src = [...LOD.lite.values()].filter(m => m.visible), A = [[], [], []];
+  let nv = 0, ni = 0;
+  for (const m of src) { nv += m.geometry.attributes.position.count; for (const g of m.geometry.groups) ni += g.count; }
+  const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), I = new Uint32Array(ni);
+  let v = 0;
+  for (const m of src) {
+    const { position: p, normal: n, uv: u } = m.geometry.attributes, x = m.position.x, z = m.position.z;
+    N.set(n.array, v * 3); U.set(u.array, v * 2);
+    for (let i = 0; i < p.count; i++) { const o = (v + i) * 3; P[o] = p.array[i * 3] + x; P[o + 1] = p.array[i * 3 + 1]; P[o + 2] = p.array[i * 3 + 2] + z; }
+    for (const g of m.geometry.groups) A[g.materialIndex].push([g.start, g.count, v]);
+    v += p.count;
+  }
+  const geo = new THREE.BufferGeometry(); let c = 0;
+  A.forEach((L, k) => { const s = c; for (const [st, n, b] of L) for (let i = 0; i < n; i++) I[c++] = b + st + i; geo.addGroup(s, c - s, k); });
+  geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(U, 2)); geo.setIndex(new THREE.BufferAttribute(I, 1));
+  if (!LOD.pack) { LOD.pack = new THREE.Mesh(geo, [W_M.front, W_M.gable, W_M.asphalt]); LOD.pack.frustumCulled = false; LOD.g.add(LOD.pack); }
+  else { LOD.pack.geometry.dispose(); LOD.pack.geometry = geo; }
+}
+// things of a yard no bigger than a bucket are a pixel or two from afar; same layer trick, `visible` stays with its owners
+const _fp = new THREE.Vector3();
+function fineTick() {
+  for (const B of blocks.values()) {
+    if (!B.g) continue;
+    if (!B.fine) { B.fine = []; B.g.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !o.userData.it && radiusOf(o) < 0.45) B.fine.push(o); }); }
+    for (const o of B.fine) { const e = o.matrixWorld.elements, l = Math.hypot(e[12] - camera.position.x, e[13] - camera.position.y, e[14] - camera.position.z) > 55 ? 1 : 0; if (o.userData.far !== l) { o.userData.far = l; o.layers.set(l); } }
+  }
+}
+function radiusOf(o) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); return o.geometry.boundingSphere.radius * o.getWorldScale(_fp).x; }
+// the insides of the stairwell are not to be seen from across the yard, only its walls and windows
+function stairFine() {
+  const far = !LOC.inSec && ACT.sec && ACT.sec.ent.distanceTo(_fp.set(PL.x, 0, PL.z)) > 14 ? 1 : 0;
+  if (STAIR.far === far) return; STAIR.far = far;
+  if (!STAIR.fine) { STAIR.fine = []; STAIR.group.traverse(o => { if (o.isMesh && radiusOf(o) < 1.2) STAIR.fine.push(o); }); }
+  for (const o of STAIR.fine) o.layers.set(far);
+}
 function lodTick(dt) {
   if (!LOD.g) return;
   const on = MAD.mode !== 'moon' && !underWorld();
@@ -91,8 +129,11 @@ function lodTick(dt) {
     const k = LOD.queue.shift(); if (LOD.lite.has(k)) continue;
     const [bx, bz] = k.split(',').map(Number);
     const m = new THREE.Mesh(liteGeo(bx, bz), [W_M.front, W_M.gable, W_M.asphalt]);
-    m.position.set(bx * BLOCK, 0, bz * BLOCK); m.matrixAutoUpdate = false; m.updateMatrix();
+    m.position.set(bx * BLOCK, 0, bz * BLOCK); m.matrixAutoUpdate = false; m.updateMatrix(); m.layers.set(1);
     LOD.g.add(m); LOD.lite.set(k, m);
   }
-  for (const [k, m] of LOD.lite) m.visible = !blocks.has(k) && !(MAD.bh && MAD.bh.keys.has(k));
+  let sig = '';
+  for (const [k, m] of LOD.lite) { m.visible = !blocks.has(k) && !(MAD.bh && MAD.bh.keys.has(k)); if (m.visible) sig += k + ';'; }
+  if (sig !== LOD.sig && (!LOD.queue.length || !LOD.pack)) { LOD.sig = sig; lodPack(); }
+  if (LOD.t === 0.4) fineTick();
 }
