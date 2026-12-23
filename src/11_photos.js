@@ -4,7 +4,7 @@ const PHOTO = {};
 { const src = /*__TEX__*/{};
   await Promise.all(Object.entries(src).map(async ([k, url]) => {
     const im = new Image(); im.src = url; await im.decode();
-    const x = new THREE.Texture(im); x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = maxAniso; x.colorSpace = k === 'bark' ? THREE.SRGBColorSpace : THREE.NoColorSpace; x.needsUpdate = true;
+    const x = new THREE.Texture(im); x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = maxAniso; x.colorSpace = !['snow', 'wall', 'road', 'zh_nor', 'zh_mr'].includes(k) ? THREE.SRGBColorSpace : THREE.NoColorSpace; x.needsUpdate = true;
     PHOTO[k] = x;
   })); }
 const photo = (k, uv) => TSL.texture(PHOTO[k], uv).xyz;

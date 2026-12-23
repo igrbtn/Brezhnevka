@@ -56,3 +56,8 @@ python3 -m pytest -q tests
 MIT
 
 Photo textures in `src/tex` are from [Poly Haven](https://polyhaven.com) (CC0): snow_02, concrete_wall_008, asphalt_snow, pine_bark.
+
+Models, both [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), changed for the game (compressed, wheels separated, snow added):
+
+- [Zhiguli Soviet Cars](https://sketchfab.com/3d-models/zhiguli-soviet-cars-7c3f4bee5d37401d853d2206dc7859fc) by [spacelynxcanfly](https://sketchfab.com/spacelynxcanfly)
+- [Stylized Cedar trees](https://sketchfab.com/3d-models/stylized-cedar-trees-1c7880f8b89c400d86d32f0381e8b345) by [Mandrake](https://sketchfab.com/mandrake_3d)

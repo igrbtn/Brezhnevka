@@ -20,6 +20,7 @@ function initCars() {
 }
 function carVisual(color, kind, model = 0) {
   if (kind) return kindVisual(color, kind);
+  if (model >= ZH0) return zhigVisual(model);
   const g = new THREE.Group(), T = carTemplate(model), W = carWheel();
   carShellInto(g, model, W_M.car[color]);
   const heads = [mesh(T.head, carMats.headOff, 0, 0, 0, g, { cast: false })], tails = [mesh(T.tail, carMats.tailOff, 0, 0, 0, g, { cast: false })];
@@ -109,6 +110,7 @@ function parkInit() {
     for (let i = 0; i < PARK.N; i++) P.body.setColorAt(i, W_M.car[0].color);
     P.body.count = P.rest.count = 0; PARK.m.push(P);
   }
+  for (let k = 0; k < ZHIG.length; k++) PARK.m.push(zhigPark(k));
   PARK.body = PARK.m[0].body; PARK.lite = carLite();
 }
 const _pm = new THREE.Matrix4();
@@ -120,8 +122,7 @@ function parkSet(C, on) {
     C.slot = i; const g = C.V.g;
     _pm.compose(g.position, g.quaternion, g.scale);
     P.body.setMatrixAt(i, _pm); P.rest.setMatrixAt(i, _pm);
-    P.body.setColorAt(i, W_M.car[C.spec.color].color);
-    P.body.instanceColor.needsUpdate = true;
+    if (!P.own) { P.body.setColorAt(i, W_M.car[C.spec.color].color); P.body.instanceColor.needsUpdate = true; }
     g.visible = false;
   } else {
     if (C.slot === undefined) return;

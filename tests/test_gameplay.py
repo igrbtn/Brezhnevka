@@ -741,12 +741,23 @@ def test_day_and_snow_are_switched_from_the_menu(game):
     assert r["back"] == d and r["again"] == r["eve"], r
 
 
+def test_home_yard_has_the_downloaded_cars_and_trees_with_their_authors(game):
+    r = ev(game, """() => { const g = __game; g.tp(30, 0, 60, 0, 0); g.sim(60); const C = [...g.CARS.values()].filter(c => !c.spec.kind), home = C.filter(c => c.spec.id.startsWith('0,0:'));
+      const c = home[0], L = c.V.heads[0], out = { home: home.map(c => c.V.model), far: Math.max(...C.filter(c => !home.includes(c)).map(c => c.V.model)), off: L.material.emissiveIntensity };
+      let trees = 0; g.scene.traverse(o => { if (o.isInstancedMesh && o.material === g.W_M.cedar) trees += o.count; });
+      g.enterCar(c); const x = c.b.position.x, z = c.b.position.z; g.sim(90, ['KeyW']); out.went = Math.hypot(c.b.position.x - x, c.b.position.z - z); out.spun = Math.abs(c.V.wheels[2].spin.rotation.z); out.on = L.material.emissiveIntensity;
+      out.trees = trees; out.credits = document.querySelector('.cred').textContent; return out; }""")
+    assert sorted(set(r["home"])) == [3, 4, 5] and r["far"] < 3 and r["trees"] > 2, r
+    assert r["off"] == 0 and r["on"] > 1 and r["went"] > 1 and r["spun"] > 1, r
+    assert all(w in r["credits"] for w in ("spacelynxcanfly", "Mandrake", "CC BY 4.0", "Poly Haven")), r
+
+
 def test_parked_cars_come_in_several_models(game):
     r = ev(game, """() => { const g = __game; g.tp(50, 0, 20, 0, 0); g.sim(60); const C = [...g.CARS.values()].filter(c => !c.spec.kind);
       const near = C.sort((a, b) => Math.hypot(a.b.position.x - 50, a.b.position.z - 20) - Math.hypot(b.b.position.x - 50, b.b.position.z - 20))[0];
       const out = { n: C.length, models: [...new Set(C.map(c => c.V.model))].length, same: C.every(c => c.V.model === g.carModelOf(c.spec.id)), wheels: near.V.wheels.length };
       g.enterCar(near); g.sim(10); out.own = near.V.g.visible && !near.parked; out.lit = near.V.heads[0].material.emissiveIntensity; return out; }""")
-    assert r["n"] >= 6 and r["models"] == 3 and r["same"] and r["wheels"] == 4, r
+    assert r["n"] >= 6 and r["models"] >= 5 and r["same"] and r["wheels"] == 4, r
     assert r["own"] and r["lit"] > 1, r
 
 

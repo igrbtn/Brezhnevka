@@ -134,6 +134,8 @@ function initWorldMaterials() {
   W_M.entDoor = std({ color: 0x6a3a22, roughness: 0.6 });
   // instanced geometries shared by all blocks
   W_M.firGeo = firGeo();
+  W_M.cedar = std({ map: PHOTO.cedar, vertexColors: true, roughness: 0.9, alphaTest: 0.32, side: THREE.DoubleSide }); W_M.cedar.alphaToCoverage = true;
+  W_M.cedarGeo = [cedarGeo(0), cedarGeo(1)];
   const birch = [new THREE.CylinderGeometry(0.1, 0.16, 7, 7).translate(0, 3.5, 0)];
   for (let i = 0; i < 11; i++) {
     const L = 2.5 - i * 0.12, tilt = 0.55 + (i % 3) * 0.12, put = (b) => { b.rotateZ(tilt); b.rotateY(i * 2.4); b.translate(0, 2.7 + i * 0.4, 0); birch.push(b); };
@@ -467,7 +469,9 @@ function buildYard(B, G, plan) {
     (rnd() < 0.45 ? fir : birch).push([x, z, rr(0.8, 1.3), rr(0, 6)]);
     col(G, x - 0.18, x + 0.18, 0, 6.4, z - 0.18, z + 0.18);
   }
-  for (const [list, geo, mat] of [[fir, W_M.firGeo, W_M.fir], [birch, W_M.birchGeo, W_M.trunkB]]) {
+  // the home yard has the downloaded trees (12_models)
+  const firs = B.bx || B.bz ? [[fir, W_M.firGeo, W_M.fir]] : W_M.cedarGeo.map((geo, k) => [fir.filter((_, i) => i % 2 === k), geo, W_M.cedar]);
+  for (const [list, geo, mat] of [...firs, [birch, W_M.birchGeo, W_M.trunkB]]) {
     if (!list.length) continue;
     const im = new THREE.InstancedMesh(geo, mat, list.length);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();

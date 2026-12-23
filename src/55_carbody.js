@@ -10,7 +10,8 @@ const CARB = [
 const rb1 = (w, h, d, r, mat, x, y, z, p, o) => mesh(new RoundedBoxGeometry(w, h, d, 1, Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001)), mat, x, y, z, p, o);
 const CAR_T = [], CAR_W = {}, CZ = 0.83, CTILT = 0.071;
 const carSideZ = (y) => CZ * (1 - 0.06 * (y - 0.24) / 0.7);
-const carModelOf = (id) => { let h = 7; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return (h >>> 3) % 3; };
+// the home yard has the downloaded Zhiguli (55_zhiguli), each of the three in turn
+const carModelOf = (id) => { if (String(id).startsWith('0,0:c')) return ZH0 + (+String(id).slice(5) || 0) % ZHIG.length; let h = 7; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return (h >>> 3) % 3; };
 function carShell(D, lite) {
   const s = new THREE.Shape(), a = D.arch, th = Math.asin((0.32 - 0.24) / a);
   s.moveTo(D.r + 0.1, 0.27); s.lineTo(D.r + 0.01, 0.36); s.lineTo(D.r, 0.62); s.lineTo(D.r + 0.03, D.deck - 0.07); s.quadraticCurveTo(D.r + 0.05, D.deck, D.r + 0.13, D.deck);

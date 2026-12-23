@@ -28,8 +28,12 @@ def build(minify: bool = True) -> pathlib.Path:
     code = code.replace("/*__L10N__*/{}", json.dumps(strings, ensure_ascii=False))
     if "/*__TEX__*/{}" not in code:
         sys.exit("photos have no /*__TEX__*/{} placeholder")
-    pics = {p.stem: "data:image/jpeg;base64," + base64.b64encode(p.read_bytes()).decode() for p in sorted((SRC / "tex").glob("*.jpg"))}
+    kinds = {".jpg": "jpeg", ".webp": "webp"}
+    pics = {p.stem: f"data:image/{kinds[p.suffix]};base64," + base64.b64encode(p.read_bytes()).decode() for p in sorted((SRC / "tex").iterdir()) if p.suffix in kinds}
     code = code.replace("/*__TEX__*/{}", json.dumps(pics))
+    if "/*__MODELS__*/{}" not in code:
+        sys.exit("models have no /*__MODELS__*/{} placeholder")
+    code = code.replace("/*__MODELS__*/{}", (SRC / "models" / "models.json").read_text())
     entry = ROOT / "dist" / ".entry.js"
     entry.parent.mkdir(exist_ok=True)
     entry.write_text(code)

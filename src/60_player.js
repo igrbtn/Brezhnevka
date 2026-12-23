@@ -140,7 +140,7 @@ function updateHover(targets) {
   const hits = ray.intersectObjects(targets, true);
   hover = null;
   for (const h of hits) {
-    if (!h.object.isMesh || h.object.isInstancedMesh && h.object.material === W_M.fir) continue;
+    if (!h.object.isMesh || h.object.isInstancedMesh && (h.object.material === W_M.fir || h.object.material === W_M.cedar)) continue;
     if (!shown(h.object)) continue;
     hover = h.object.userData.it || null; break;
   }
