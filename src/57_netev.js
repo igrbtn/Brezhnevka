@@ -33,13 +33,13 @@ const evGuest = (k) => { const F = EV.f[k]; return !!F && evOn() && F.on && !!F.
 // a victory: everyone who was in the fight gets it
 function evWon(k) { const F = evFr(k); F.won = true; if (evOn() && !EV.force) EV.out.push(['w', k, F.w || FIGHTS[k].key()]); }
 // whoever steers or pulls the lever takes the thing over
-function evClaim(k) { const F = evFr(k); if (!evOn() || F.id === NET.me.id) return; F.id = NET.me.id; F.p = null; EV.out.push(['o', k, F.w || FIGHTS[k].key(), NET.me.id]); }
+function evClaim(k) { const F = evFr(k); if (!evOn() || F.id === NET.me.id) return; F.id = NET.me.id; F.ct = EV.now; F.p = null; EV.out.push(['o', k, F.w || FIGHTS[k].key(), NET.me.id]); }
 
 function evApply(k, A, F, s) {
   const o = A.o(), fresh = F.fresh; if (!o) return;
   if (s[0] !== o.st) {
     // a change made here a moment ago is most likely on its way there too
-    if (EV.now - F.loc < 0.4 && !F.fresh) return;
+    if (!F.fresh && (EV.now - F.loc < 0.4 || o.st !== F.st)) return;
     A.go(s[0], s[2], s); o.st === s[0] && (o.t = s[1]); F.st = o.st;
   } else if (Math.abs(o.t - s[1]) > 0.3 && !(A.free && A.free(s[0]))) o.t = s[1];
   F.fresh = false; if (s[3] !== null && s[3] !== undefined) o.hp = s[3]; if (A.set) A.set(s[5] || [], s, fresh);
@@ -53,6 +53,7 @@ function evSnap(e, from) {
     if (EV.now < F.rest || !A.near || !A.near()) return;
     A.start(s); if (!A.on()) return; F.on = true; F.w = w; F.fresh = true; F.id = from; F.p = null; F.st = A.o().st;
   } else if (F.id === me || !F.id) {
+    if (F.id === me && EV.now - (F.ct ?? -9) < 1) return; // the old owner has not heard yet that I took it over
     const r = A.rank ? A.rank() : 1; if (rank < r || rank === r && from > me) return; F.id = from; F.p = null; F.fresh = true;
   } else if (F.id !== from) { if (from > F.id && EV.now - F.t < 1) return; F.id = from; F.p = null; }
   F.t = EV.now; evApply(k, A, F, s);
@@ -86,7 +87,8 @@ function evMsg(m) {
     else { const F = evFr(k), same = F.on && F.w === e[2] && !!A.on();
       if (e[0] === 'h') { if (same && F.id === NET.me.id && A.hit) { F.in.set(m.f, EV.now); EV.from = m.f; A.hit(...e.slice(3)); EV.from = 0; } }
       else if (e[0] === 'i') { if (same) F.in.set(m.f, EV.now); }
-      else if (e[0] === 'o') { if (same) { F.id = e[3]; F.t = EV.now; F.hand = 14; F.p = null; } }
+      else if (e[0] === 'o') { if (same && !(F.id === NET.me.id && EV.now - (F.ct ?? -9) < 0.5 && NET.me.id < e[3])) { // both took it at once: the lower id keeps it
+        F.id = e[3]; F.t = EV.now; F.hand = 14; F.p = null; } }
       else if (e[0] === 'x') { if (same && F.id === m.f) { F.id = NET.me.id; F.p = null; } }
       else if (e[0] === 'w') { if (same && A.win) { EV.force = true; try { A.win(); } finally { EV.force = false; } } }
     }
@@ -123,13 +125,13 @@ function monGhost(M, dt) { if (EV.now - M.seen > 2 || !evPl(M.gh)) { monDrop(M);
 // ---------- rides and what a friend holds ----------
 // my own ride, for the others
 function evRide() {
-  if (LUN.ride === 'horse') return ['h', LUN.hi]; if (LUN.ride === 'wheel') return ['w', ((LUN.cab % WHL.n) + WHL.n) % WHL.n]; if (LUN.ride === 'coaster') return ['c', r2(LUN.s), r2(LUN.v), LUN.seat || 0, r2(Math.max(0, LUN.wait || 0))];
+  if (FB.me) return ['f', FB.me]; if (LUN.ride === 'horse') return ['h', LUN.hi]; if (LUN.ride === 'wheel') return ['w', ((LUN.cab % WHL.n) + WHL.n) % WHL.n]; if (LUN.ride === 'coaster') return ['c', r2(LUN.s), r2(LUN.v), LUN.seat || 0, r2(Math.max(0, LUN.wait || 0))];
   if (DIN.ride) return [DIN.ride.kind === 'rex' ? 'x' : 't', r2(DIN.ride.a), r2(DIN.ride.v)]; if (GNT.ride) return ['g']; if (PIR.ride) return ['p']; if (SEA.ride === 'dol') return ['d', r2(SEA.dol.a), r2(SEA.dol.p)]; if (SEA.wet) return ['s'];
   if (LUN.balls > 0 && !MAD.mode && !DRIVE.car && !LOC.inSec) return ['b']; return 0;
 }
 function evState(m) {
   if (MAD.mode) m.m = MAD.mode; const r = evRide(); if (r) m.r = r; m.w = WPN.list[WPN.i]; m.u = r2(PL.pitch);
-  if (WPN.held && !DRIVE.car && !LOC.inSec && !parkBusy() && !pirBusy() && !GNT.ride) m.h = 1; if (WPN.sw) m.k = WPN.sw.spin ? 2 : 1;
+  if (WPN.held && !DRIVE.car && !LOC.inSec && !wpnOff() && !pirBusy() && !GNT.ride) m.h = 1; if (WPN.sw) m.k = WPN.sw.spin ? 2 : 1;
 }
 let _evW = null;
 function evWeapon(P, w) {

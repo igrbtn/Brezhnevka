@@ -769,3 +769,28 @@ def test_metro_line_rides_through_every_station(game):
     assert r["left"] == "sea" and r["call"] and r["back"] == "weird", r
     assert all(e[1:] == [None, True, e[0], True, "metro", e[0], e[0]] for e in r["ex"]), r
     assert not game.errors
+
+
+FOOT = """const g = __game, F = g.FB; g.BIG.t = g.MON.t = 1e9; const N = g.footNear(0, 0); g.tp(N.x, 0, N.z + 24, 0, 0); g.sim(60);
+      const face = (x, z) => { g.PL.yaw = Math.atan2(-(F.F.x + x - g.PL.x), -(F.F.z + z - g.PL.z)); g.PL.pitch = 0; }; """
+
+
+def test_football_match_against_the_bots(game):
+    """A bot walks in through the gate, picks red, wins the ball, scores with a held shot and wins the match."""
+    r = ev(game, "() => { " + FOOT + """ g.sim(150, ['KeyW']); const inside = Math.abs(g.PL.z - N.z) < 19; g.tp(N.x - 3.7, 0, N.z + 18, Math.PI, 0); g.sim(5); const it = g.fbItem(); if (it) it.act(); g.sim(1); const st0 = [F.st, F.me, F.bots.filter(b => b.on).length];
+      let f = 0, shots = 0, own = 0, conceded = 0; const seen = new Set();
+      for (; F.wins === 0 && f < 60 * 420; f++) { seen.add(F.st); if (F.st === 'idle') break; if (F.st !== 'play') { g.sim(1); continue; } const b = F.b, mine = F.h === 10 + (g.NET.me && g.NET.room ? g.NET.me.id : 0);
+        if (mine) { own++; const x = g.PL.x - F.F.x, z = g.PL.z - F.F.z; face(30, (shots % 2 ? 2 : -2)); if (30 - x < 13 && Math.abs(z) < 12) { g.wpnPress(); g.sim(24, ['KeyW']); g.wpnRelease(); shots++; g.sim(1); } else g.sim(1, ['KeyW', 'ShiftLeft']); }
+        else { face(b.x + b.vx * 0.2, b.z + b.vz * 0.2); g.sim(1, ['KeyW', 'ShiftLeft']); } }
+      const sc = [...F.sc]; g.sim(60 * 8); return { inside, it: !!it, st0, f: f / 60, shots, own, sc, seen: [...seen], wins: F.wins, st: F.st, me: F.me, saved: localStorage.getItem('brezh.football.v1'), done: g.QST.done.has('football') }; }""")
+    print(r)
+    assert r["inside"] and r["it"] and r["st0"] == ["kick", 1, 5], r
+    assert r["wins"] == 1 and r["sc"][0] > r["sc"][1] and {"kick", "play", "goal"} <= set(r["seen"]) and r["st"] == "idle" and r["me"] == 0 and r["saved"] == "1" and r["done"], r
+    assert not game.errors
+
+
+def test_football_ball_stays_in_the_yard(game):
+    r = ev(game, "() => { " + FOOT + """ const b = F.b; let bad = 0, goals = 0; for (let i = 0; i < 60; i++) { F.st = 'idle'; F.h = 0; b.x = (i * 7) % 50 - 25; b.z = (i * 5) % 30 - 15; b.y = 0.2; const a = i * 2.4; g.fbShot(Math.cos(a) * 26, (i % 4) * 4, Math.sin(a) * 26, 0); for (let k = 0; k < 150; k++) { g.sim(1); if (Math.abs(b.x) > 32.7 || Math.abs(b.z) > 19.1 || b.y < 0.1 || !isFinite(b.x)) bad++; } if (F.st === 'goal') goals++; }
+      // free kicks without a match: walk up to the ball and shoot at the keeper
+      F.st = 'idle'; F.h = 0; b.x = 20; b.z = 0; b.y = 0.2; b.vx = b.vy = b.vz = 0; g.tp(F.F.x + 18.6, 0, F.F.z, -Math.PI / 2, 0); F.cool = 0; g.sim(20, ['KeyW']); const has = F.h >= 10; g.wpnPress(); g.sim(30); g.wpnRelease(); g.sim(3); return { bad, goals, has, v: Math.hypot(b.vx, b.vz), props: g.WPN.held }; }""")
+    assert r["bad"] == 0 and r["has"] and r["v"] > 15, r

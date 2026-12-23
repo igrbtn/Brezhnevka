@@ -174,6 +174,7 @@ function updateWhere(dt) {
   else if (SQ.cur) txt = t('square.name');
   else if (inSea()) txt = t(SEA.wet || SEA.ride ? 'sea.place' : 'sea.place_in');
   else if (DIN.F.on && Math.hypot(PL.x - DIN.F.x, PL.z - DIN.F.z) < 46) txt = t('dino.place');
+  else if (FB.F.on && Math.hypot(PL.x - FB.F.x, PL.z - FB.F.z) < 46) txt = t('foot.place');
   else if (LUN.F.on && Math.hypot(PL.x - LUN.F.x, PL.z - LUN.F.z) < 48) txt = t('luna.place');
   else if (inMetro()) txt = lineWhere();
   else if (PIR.ride || PIR.g && pirFeet() !== null) txt = t('pirates.place');
@@ -218,7 +219,7 @@ function step(dt) {
   updateSky(TT, camera, dt);
   gfxTick();
   fwTick(dt);
-  castleTick(dt); drgTick(dt); squareTick(dt); giantTick(dt); pirTick(dt); metTick(dt); lunTick(dt); dinTick(dt); seaTick(dt); lunFloat(dt); evTick(dt);
+  castleTick(dt); drgTick(dt); squareTick(dt); giantTick(dt); pirTick(dt); metTick(dt); lunTick(dt); dinTick(dt); seaTick(dt); fbTick(dt); lunFloat(dt); evTick(dt);
   questTick(dt);
   loopSound('street', !indoor, { f: 260, type: 'lowpass', gain: 0.05 });
   hoverTargets.length = 0;
@@ -248,6 +249,7 @@ window.__game = {
   LINE, LKEYS, lineX, lineOf, lineTrain, lineGo, lineItem, lineSpot, lineNext,
   OPT, setOpt, isDay, DAYS, SKY, W_M, PARK, CARB, carModelOf, carVisual,
   HAT, monBuild, netAvatar, alModel, alUfoModel, alBossModel, mvModel, pirMan, queenBuild, SEA, isSea, seaNear, seaEnter, seaLeave, seaLock, seaItem, seaStart, seaDo, seaHit, seaRide, seaPearl, seaGoal, seaTp, seaH, KRK, WRK, SEA_IT,
+  FB, FP, isFoot, footNear, fbJoin, fbLeave, fbPress, fbUp, fbItem, fbGo, fbHumans, fbShot, evClaim,
   DIN, isDino, dinNear, dinStart, dinRide, dinRam, dinItem, dinHit, dinDo, dinEgg, dinGoal, dinHome,
   LUN, solidAt, isLuna, lunNear, lunRide, lunExit, lunItem, lunStart, lunHit, lunDo, lunTrack, lunGoal, lunBalP, lunAtS, PARKS, POST_SIGN,
   MTR, isMetro, metNear, metEnter, metLeave, metBreaker, metItem, metGo, metGoal, metHit, metAboard, metBossDo, metBossHit, metPlaces, metDo, metMole, metPlace, metBossBuild,

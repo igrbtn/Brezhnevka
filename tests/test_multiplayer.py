@@ -230,7 +230,7 @@ def mole(duo):
     duo.both("g.tp(g.MTR.T.x, g.MTR.T.y, g.MTR.T.z, 0, 0);")
     duo.step(12)
     duo.b.evaluate("() => { const g = __game; g.MTR.dest = g.metPlaces().findIndex(p => p.k === 'sea'); g.metGo(); }")
-    assert duo.until(duo.a, "g.MTR.st === 'trip'", 300)
+    assert duo.until(duo.a, "g.MTR.st === 'trip'", 300), duo.both("return [g.MTR.st, g.MTR.dest, g.MTR.moving, g.MTR.goK, g.MTR.tx, g.lineTrain(), g.EV.f.metro.id, g.NET.me.id, g.MAD.mode, g.metAboard(), g.metPlaces().map(p => p.k).join()];")
     assert duo.until(duo.a, "g.MTR.st === 'won'", 3600)
     duo.step(30)
     assert duo.both("return [g.lineTrain(), g.metAboard()];") == [["sea", True], ["sea", True]]
@@ -343,3 +343,31 @@ def test_monsters_shots_weapons_and_worlds(duo):
     duo.step(18)
     m = duo.b.evaluate("() => { const g = __game, P = [...g.NET.players.values()][0]; return [P.A.g.visible, P.mk.textContent, P.mk.style.display]; }")
     assert not m[0] and "в метро" in m[1] and m[2] == "", m
+
+
+def test_football_two_against_each_other(duo):
+    duo.both("const N = g.footNear(0, 0); g.tp(N.x, 0, N.z + 14, 0, 0); g.sim(60);")
+    duo.step(30)
+    duo.a.evaluate("() => __game.fbJoin(1)")
+    duo.step(30)
+    duo.b.evaluate("() => __game.fbJoin(2)")
+    assert duo.until(duo.b, "g.FB.st === 'play'", 600), duo.both("return [g.FB.st, g.FB.t, g.EV.f.ball && g.EV.f.ball.id];")
+    duo.step(12)
+    s = duo.both("return [g.FB.m, g.FB.bots.filter(b => b.on).length, g.fbHumans(1), g.fbHumans(2)];")
+    assert s == [[1, 4, 1, 1]] * 2, s
+    # B takes the ball and owns the match, A sees the same ball
+    duo.b.evaluate("() => { const g = __game, F = g.FB; F.h = 0; F.b.x = -20; F.b.z = 0; g.evClaim('ball'); g.tp(F.F.x - 19.2, 0, F.F.z, Math.PI / 2, 0); F.cool = 0; g.sim(4, ['KeyW']); }")
+    duo.step(6)
+    o = duo.both("return [g.EV.f.ball.id, g.NET.me.id, g.FB.h, g.FB.b.x, g.FB.b.z];")
+    assert o[0][0] == o[1][0] == o[1][1] and o[0][2] == o[1][2] == 10 + o[1][1] and abs(o[0][3] - o[1][3]) < 1.2, o
+    # and scores: both see the goal and the same score
+    duo.b.evaluate("() => { const g = __game, F = g.FB; F.bots[0].z = 9; F.b.x = -27; F.b.z = 0; F.b.y = 0.4; F.st = 'play'; g.fbShot(-22, 1, 0, 0); }")
+    assert duo.until(duo.a, "g.FB.sc[1] === 1", 240), duo.both("return [g.FB.sc, g.FB.b, g.FB.st];")
+    duo.step(24)
+    assert duo.both("return [g.FB.sc[0], g.FB.sc[1]];") == [[0, 1], [0, 1]]
+    # the time is over: B's team wins, A's does not
+    assert duo.until(duo.a, "g.FB.st === 'play'", 900)
+    duo.both("g.FB.clk = 0.2; g.FB.h = 0; g.FB.b.x = 0; g.FB.b.vx = 0;")
+    assert duo.until(duo.a, "g.FB.st === 'over'", 240)
+    duo.step(30)
+    assert duo.both("return [g.FB.wins, g.FB.sc.join()];") in ([[0, "0,1"], [1, "0,1"]],)

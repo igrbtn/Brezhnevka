@@ -95,7 +95,7 @@ function lightPoolTick() {
     if (!up) continue;
     V.l.getWorldPosition(V.p);
     const d = V.p.distanceTo(camera.position), dy = Math.abs(V.p.y - camera.position.y);
-    if (dy > 4.5) continue;
+    if (dy > (V.hi || 4.5)) continue;
     V.s = V.l.intensity / (3 + d * d);
   }
   LP.v.sort((a, b) => b.s - a.s);

@@ -26,13 +26,13 @@ function wpnHud() {
     document.body.appendChild(el);
     WPN.shown = -1;
   }
-  const show = !DRIVE.car && !MV.cur && !GNT.ride && !pirBusy() && !parkBusy() && !LOC.inSec && MAD.mode !== 'fall' && !RK.fly;
-  WPN.el.style.display = show ? 'flex' : 'none'; $('altBtn').style.display = isTouch && show ? 'block' : 'none';
+  const show = !DRIVE.car && !MV.cur && !GNT.ride && !pirBusy() && !wpnOff() && !LOC.inSec && MAD.mode !== 'fall' && !RK.fly;
+  WPN.el.style.display = show ? 'flex' : 'none'; $('altBtn').style.display = isTouch && (show || FB.me) ? 'block' : 'none';
   if (WPN.shown !== WPN.i) {
     WPN.shown = WPN.i;
     [...WPN.el.children].forEach((b, i) => { const on = i === WPN.i; b.style.borderColor = on ? '#ffd060' : 'rgba(200,220,255,.35)'; b.style.background = on ? 'rgba(120,80,10,.7)' : 'rgba(15,22,40,.55)'; b.style.transform = on ? 'scale(1.12)' : ''; });
   }
-  if (!DRIVE.car && !MV.cur && !GNT.ride && !pirBusy() && !parkBusy() && $('ballBtn').textContent !== wpnName()) $('ballBtn').textContent = wpnName();
+  if (!DRIVE.car && !MV.cur && !GNT.ride && !pirBusy() && !wpnOff() && $('ballBtn').textContent !== wpnName()) $('ballBtn').textContent = wpnName();
 }
 // what is in hand, drawn over everything in the lower right corner
 const VM = { g: null, parts: {}, kick: 0, bob: 0 };
@@ -79,7 +79,7 @@ function vmBuild() {
 }
 function vmTick(dt) {
   if (!VM.g) vmBuild();
-  const show = !DRIVE.car && !MV.cur && !GNT.ride && !pirBusy() && !parkBusy() && !LOC.inSec && MAD.mode !== 'fall' && !RK.fly && !paused;
+  const show = !DRIVE.car && !MV.cur && !GNT.ride && !pirBusy() && !wpnOff() && !LOC.inSec && MAD.mode !== 'fall' && !RK.fly && !paused;
   VM.g.visible = show;
   if (!show) return;
   const w = WPN.list[WPN.i];
@@ -103,7 +103,7 @@ function vmTick(dt) {
   VM.arc.rotation.set(d > 0 ? -0.5 : 0.5, 0.2, d > 0 ? 0.15 : -0.25); VM.arcM.opacity = u > 0.2 ? 0.28 * Math.max(0, 1 - (u - 0.2) / 0.6) : 0;
 }
 function wpnSwitch(d = 1) {
-  if (DRIVE.car || MV.cur || GNT.ride || pirBusy() || parkBusy()) return;
+  if (DRIVE.car || MV.cur || GNT.ride || pirBusy() || wpnOff()) return;
   WPN.i = (WPN.i + d + WPN.list.length) % WPN.list.length;
   WPN.held = false;
   toast(t('wpn.switch', { w: wpnName() }), 1.2);
@@ -123,7 +123,8 @@ function wpnMuzzle(reach = 60) {
 }
 // the other shot: a big snowball that grows while held, a snow shotgun, three rockets, a ring of frost, a full turn of the sword
 function wpnAlt() {
-  if (GNT.ride) { giantStamp(); return; } if (PIR.ride) { pirBroadside(); return; } if (DIN.ride) { dinRam(); return; } if (PIR.climb || parkBusy()) return;
+  if (fbPress('pass')) return;
+  if (GNT.ride) { giantStamp(); return; } if (PIR.ride) { pirBroadside(); return; } if (DIN.ride) { dinRam(); return; } if (PIR.climb || wpnOff()) return;
   if (MV.cur) { mvHop(); return; }
   if (DRIVE.car) { DRIVE.nitroHeld = true; return; }
   if (paused || LOC.inSec) { if (LOC.inSec) toast(t('physics.snezhki_tolko_na')); return; }
@@ -141,7 +142,7 @@ function wpnAlt() {
 }
 function wpnAltUp() {
   DRIVE.nitroHeld = false; const c = WPN.charge; if (!c) return; WPN.charge = 0;
-  if (DRIVE.car || MV.cur || GNT.ride || pirBusy() || parkBusy() || LOC.inSec || paused) return;
+  if (DRIVE.car || MV.cur || GNT.ride || pirBusy() || wpnOff() || LOC.inSec || paused) return;
   throwSnowball(clamp(c / 1.1, 0, 1)); WPN.cd = 0.45; VM.kick = 0.2;
 }
 // side: radians off the aim, for the volley
@@ -153,7 +154,8 @@ function wpnRocket(side = 0) {
   for (let i = 0; i < 8; i++) emit(PART.add, M.p.x, M.p.y, M.p.z, d.x * 3 + R_(1.2), d.y * 3 + R_(1.2), d.z * 3 + R_(1.2), 0.2, 0.05, 1, 0.6, 0.2, 0, 2);
 }
 function wpnPress() {
-  if (GNT.ride) { giantStamp(); return; } if (PIR.ride) { pirBroadside(); return; } if (DIN.ride) { dinRam(); return; } if (PIR.climb || parkBusy()) return;
+  if (fbPress('shot')) return;
+  if (GNT.ride) { giantStamp(); return; } if (PIR.ride) { pirBroadside(); return; } if (DIN.ride) { dinRam(); return; } if (PIR.climb || wpnOff()) return;
   if (MV.cur) { mvFire(); return; }
   if (DRIVE.car) { if (DRIVE.car.spec.kind === 'tank') tankFire(); return; }
   if (LOC.inSec) { toast(t('physics.snezhki_tolko_na')); return; }
@@ -188,7 +190,7 @@ function swordTick(dt, on) {
   }
   if (K.t >= SWORD_T) WPN.sw = null;
 }
-function wpnRelease() { WPN.held = false; }
+function wpnRelease() { WPN.held = false; fbUp(); }
 // one small fast snowball of the snow gun
 function gunShot(spread = 0.04, quiet) {
   const { p, d } = wpnMuzzle();
@@ -246,7 +248,7 @@ function wpnTick(dt) {
     let seen = false; try { seen = !!localStorage.getItem('brezh.wpnHint2'); localStorage.setItem('brezh.wpnHint2', '1'); } catch (e) { /* ignore */ }
     if (!seen) toast(t(isTouch ? 'wpn.hint_touch' : 'wpn.hint'), 6);
   }
-  const w = WPN.list[WPN.i], on = WPN.held && !DRIVE.car && !MV.cur && !GNT.ride && !pirBusy() && !parkBusy() && !LOC.inSec && !paused;
+  const w = WPN.list[WPN.i], on = WPN.held && !DRIVE.car && !MV.cur && !GNT.ride && !pirBusy() && !wpnOff() && !LOC.inSec && !paused;
   swordTick(dt, on && w === 'sword');
   if (on && w === 'gun') { WPN.gunT -= dt; if (WPN.gunT <= 0) { WPN.gunT = 0.11; gunShot(); VM.kick = 0.05; } }
   // the frost ray: a cold line of sparks, freezes whatever it touches

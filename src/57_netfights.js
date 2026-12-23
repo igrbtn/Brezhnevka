@@ -7,6 +7,11 @@ const evBits = (a) => a.reduce((s, v, i) => s | (v ? 1 << i : 0), 0);
 // the owner is out of the fight, but friends are still in it: they go on
 function evYield(k) { const F = EV.f[k]; if (!F || !evOn() || F.id !== NET.me.id) return false; const q = [...F.in].find(([id, tm]) => EV.now - tm < 3 && evPl(id)); if (!q) return false; F.id = q[0]; F.t = EV.now; EV.out.push(['o', k, F.w, q[0]]); return true; }
 const FIGHTS = {
+  // whoever touches the ball runs the match
+  ball: {
+    world: (P) => FB.F.on && !P.mode && Math.hypot(P.pos.x - FB.F.x, P.pos.z - FB.F.z) < 60, hold: () => true, key: () => FB.F.on ? FB.key : null, on: () => FB.F.on && !MAD.mode && evXZ([FB.F.x, 0, FB.F.z]) < 60, o: () => FB,
+    slow: () => FB.st === 'idle' && !FB.h && !FB.b.vx && !FB.b.vz, go: (st, T, s) => fbGo(st, T, s), get: () => fbGet(), set: (x) => fbNet(x)
+  },
   dino: {
     key: () => DIN.g && DIN.F.on ? DIN.key : null, on: () => !!DIN.boss, o: () => DIN.boss, near: () => evBox(DIN.F, 48) && PL.y < 40,
     start: () => { if (DIN.ride === DIN.rex) dinRide(null); DIN.eggs.fill(true); DIN.go = false; dinStart(); }, go: (st, T) => { dinDo(st, T); if (st !== 'wake') DIN.open = true; },

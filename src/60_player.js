@@ -43,7 +43,7 @@ cvs.addEventListener('pointermove', (e) => {
   const k = e.pointerType === 'touch' ? 0.0065 : 0.0045;
   PL.yaw -= dx * k * mir(); PL.pitch = clamp(PL.pitch - dy * k, -1.45, 1.45);
 });
-const endDrag = (e) => { if (!drag || drag.id !== e.pointerId) return; const tap = drag.moved < 7; drag = null; cvs.classList.remove('drag'); if (tap) useHover(); };
+const endDrag = (e) => { if (!drag || drag.id !== e.pointerId) return; const tap = drag.moved < 7; drag = null; cvs.classList.remove('drag'); if (tap && !FB.me) useHover(); };
 cvs.addEventListener('pointerup', endDrag); cvs.addEventListener('pointercancel', (e) => { drag = null; cvs.classList.remove('drag'); });
 addEventListener('keydown', (e) => {
   audio(); keys[e.code] = true;
@@ -145,9 +145,9 @@ function updateHover(targets) {
     hover = h.object.userData.it || null; break;
   }
   if (!hover && MV.near) hover = MV.near.it;
-  if (!hover) hover = seaItem() || lunItem() || dinItem() || metItem() || pirItem() || giantItem() || rkNear();
+  if (!hover) hover = fbItem() || seaItem() || lunItem() || dinItem() || metItem() || pirItem() || giantItem() || rkNear();
   const p = $('prompt');
   if (hover) { p.textContent = (isTouch ? t('player.ruka') : 'E: ') + hover.label(); p.style.opacity = 1; } else p.style.opacity = 0;
   $('cross').classList.toggle('on', !!hover); $('useBtn').classList.toggle('on', !!hover);
 }
-function useHover() { if (paused) return; if (GNT.ride) { giantRide(false); return; } if (PIR.ride) { pirRide(false); return; } if (LUN.ride) { lunExit(); return; } if (DIN.ride) { dinRide(null); return; } if (SEA.ride) { if (SEA.ride === 'dol') seaRide(null); return; } if (MV.cur) { mvExit(); return; } if (DRIVE.car) { exitCar(); return; } if (hover) hover.act(); }
+function useHover() { if (paused) return; if (GNT.ride) { giantRide(false); return; } if (PIR.ride) { pirRide(false); return; } if (FB.me) { fbLeave(); return; } if (LUN.ride) { lunExit(); return; } if (DIN.ride) { dinRide(null); return; } if (SEA.ride) { if (SEA.ride === 'dol') seaRide(null); return; } if (MV.cur) { mvExit(); return; } if (DRIVE.car) { exitCar(); return; } if (hover) hover.act(); }
