@@ -39,15 +39,13 @@ const VM = { g: null, parts: {}, kick: 0, bob: 0 };
 function vmBuild() {
   scene.add(camera);
   const g = VM.g = new THREE.Group(); camera.add(g);
-  // drawn last with its own fresh depth, so it is solid and never sinks into a wall
+  // drawn last and squeezed towards the eye in depth (handClip), so it is solid and never sinks into a wall
   const mk = (o) => std(Object.assign({ roughness: 0.6, transparent: true, envMapIntensity: 1.6 }, o));
   const knit = canvasTex(64, 64, (c, w, h) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(0,0,0,.3)'; c.lineWidth = 2; for (let y = 0; y < h; y += 8) for (let x = 0; x < w; x += 8) { c.beginPath(); c.moveTo(x, y); c.lineTo(x + 4, y + 6); c.lineTo(x + 8, y); c.stroke(); } }, [3, 3]);
   const wool = mk({ map: knit, color: 0xb02c2c, roughness: 1, emissive: 0x240606 }), cuff = mk({ map: knit, color: 0xe8dcc8, roughness: 1, emissive: 0x1c1a16 }), coat = mk({ color: 0x2c3c58, roughness: 0.95, emissive: 0x080c14 });
   const snow = mk({ color: 0xf4f8ff, roughness: 0.9, emissive: 0x20262e }), metal = mk({ color: 0x9aa2ac, metalness: 0.85, roughness: 0.32 }), dark = mk({ color: 0x24262c, metalness: 0.4, roughness: 0.5 });
   const green = mk({ color: 0x3a6a3a, metalness: 0.3, roughness: 0.5, emissive: 0x040a04 }), red = mk({ color: 0xd02a2a, emissive: 0x300808, roughness: 0.4 }), gold = mk({ color: 0xffc850, metalness: 0.6, roughness: 0.3, emissive: 0x302004 }), ice = mk({ color: 0x9ae8ff, emissive: 0x3ab8ff, emissiveIntensity: 1.8, roughness: 0.1 }), blue = mk({ color: 0x3a5cb0, metalness: 0.5, roughness: 0.35 });
   const part = (geo, mat, x, y, z, parent) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.renderOrder = 20; m.frustumCulled = false; parent.add(m); return m; };
-  const first = part(new THREE.PlaneGeometry(1e-4, 1e-4), dark, 0, 0, 0, g); first.renderOrder = 19;
-  first.onBeforeRender = (r) => { r.state.buffers.depth.setMask(true); r.clearDepth(); };
   // a mitten on a sleeve; grip: the fist is closed around a handle
   const hand = (parent, x, y, z, grip) => {
     const h = new THREE.Group(); h.position.set(x, y, z); parent.add(h);
@@ -76,6 +74,7 @@ function vmBuild() {
     VM.arc = part(new THREE.RingGeometry(0.42, 0.86, 30, 1, 0.35, 2.4), VM.arcM, -0.2, -0.12, -0.25, g); VM.arc.visible = false;
   }
   for (const k in P) { P[k].visible = false; g.add(P[k]); }
+  g.traverse(o => { if (o.material) o.material.setupModelViewProjection = handClip; });
 }
 function vmTick(dt) {
   if (!VM.g) vmBuild();

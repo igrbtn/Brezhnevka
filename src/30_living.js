@@ -19,7 +19,7 @@ function buildLiving(LR) {
   for (let i = 0; i < 4; i++) sph(0.03, std({ color: 0xd8282a, roughness: 0.6 }), rr(-0.06, 0.06), rr(0.33, 0.38), rr(-0.04, 0.06), pot);
   col(LR, -1.35, 1.35, 0, 1.2, Z0, Z0 + 0.33);
   // cold glow from the street through the window
-  const win = new THREE.RectAreaLight(0x7f9cd8, 2.2, 1.5, 1.5); win.position.set(0, 1.6, Z0 - 0.02); LR.add(win); win.lookAt(LR.localToWorld(new THREE.Vector3(0, 1.2, 2)));
+  const win = new THREE.RectAreaLight(0x7f9cd8, 2.2, 1.5, 1.5); win.position.set(0, 1.6, Z0 - 0.02); LIV.win = win; LR.add(win); win.lookAt(LR.localToWorld(new THREE.Vector3(0, 1.2, 2)));
   RL.extra.push((L) => { LIV.sheen.opacity = 0.14 + 0.2 * L; LIV.sheen.color.setRGB(0.62 + 0.38 * L, 0.72 + 0.12 * L, 0.88 - 0.25 * L); });
 
   // chandelier

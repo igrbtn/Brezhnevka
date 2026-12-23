@@ -353,7 +353,7 @@ function breakLamps() {
     if (sb) { PHYS.world.removeBody(sb); PHYS.statics.delete(L.col); }
     if (!blocks.has(B.key)) continue;
     B.lampIM.setMatrixAt(L.i, _zeroM); B.lampIM.instanceMatrix.needsUpdate = true;
-    const pa = B.lampPts.geometry.attributes.position; pa.setY(L.i, -500); pa.needsUpdate = true;
+    const pa = B.lampPts.geometry.attributes.at; pa.setY(L.i, -500); pa.needsUpdate = true;
     if (B.lampPool) { const pp = B.lampPool.geometry.attributes.position; for (let k = 0; k < 4; k++) pp.setY(L.i * 4 + k, -500); pp.needsUpdate = true; }
     if (B.lampCone) { const cp = B.lampCone.geometry.attributes.position; for (let k = 0; k < B.coneV; k++) cp.setY(L.i * B.coneV + k, -500); cp.needsUpdate = true; }
     const P = spawnProp({ id: B.key + ':L' + L.i, type: 'pole', x: L.base.x, y: 3.52, z: L.base.z, ry: L.ry, awake: true }, B.key);

@@ -133,9 +133,9 @@ function skyInit() {
   FLYS.body = new THREE.InstancedMesh(PARK.lite.body, PARK.body.material, FLYS.N);
   FLYS.rest = new THREE.InstancedMesh(PARK.lite.rest, PARK.lite.mats, FLYS.N);
   for (const im of [FLYS.body, FLYS.rest]) { im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (const m of [].concat(im.material)) bendMat(m); scene.add(im); }
-  const pm = new THREE.PointsMaterial({ map: T.glow, color: 0x60d8ff, size: 6, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
+  const pm = dotMat({ map: T.glow, color: 0x60d8ff, size: 6, lens: true, blending: THREE.AdditiveBlending });
   bendMat(pm);
-  FLYS.pts = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(FLYS.N * 6), 3)), pm);
+  FLYS.pts = dots(new Float32Array(FLYS.N * 6), pm);
   FLYS.pts.frustumCulled = false; scene.add(FLYS.pts);
   for (let i = 0; i < FLYS.N; i++) {
     FLYS.body.setColorAt(i, pick(W_M.car).color);
@@ -149,7 +149,7 @@ function skyTick(dt) {
   if (!on) { if (FLYS.body) FLYS.body.visible = FLYS.rest.visible = FLYS.pts.visible = false; return; }
   if (!FLYS.body) skyInit();
   FLYS.body.visible = FLYS.rest.visible = FLYS.pts.visible = true;
-  const pa = FLYS.pts.geometry.attributes.position;
+  const pa = FLYS.pts.geometry.attributes.at;
   for (let i = 0; i < FLYS.N; i++) {
     const c = FLYS.cars[i];
     c.x += c.dx * c.v * dt; c.z += c.dz * c.v * dt; c.ph += dt;

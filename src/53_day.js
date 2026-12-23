@@ -23,6 +23,7 @@ function dayTick(dt) {
     if (Q > 0) scene.environment = dayEnv();
     FW.flash = 0; DAYS.k = -1;
   }
+  SPARK.value = isDay() ? 0.09 : 0.45;
   SKY.snow.visible = OPT.snow && SKY.ground.visible;
   if (underWorld()) return;
   // daylight comes into the flat through the windows, not through the walls

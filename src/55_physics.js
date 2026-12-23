@@ -177,19 +177,11 @@ function throwSnowball(k = 0) {
 const PART = {};
 function makePool(N, additive) {
   const P = { N, i: 0, pos: new Float32Array(N * 3), vel: new Float32Array(N * 3), life: new Float32Array(N), max: new Float32Array(N), size: new Float32Array(N), col: new Float32Array(N * 3), grav: new Float32Array(N), drag: new Float32Array(N), grow: new Float32Array(N), alpha: new Float32Array(N), sz: new Float32Array(N), fl: new Float32Array(N), idle: false };
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(P.pos, 3).setUsage(THREE.DynamicDrawUsage));
-  g.setAttribute('color', new THREE.BufferAttribute(P.col, 3).setUsage(THREE.DynamicDrawUsage));
-  g.setAttribute('alpha', new THREE.BufferAttribute(P.alpha, 1).setUsage(THREE.DynamicDrawUsage));
-  g.setAttribute('sz', new THREE.BufferAttribute(P.sz, 1).setUsage(THREE.DynamicDrawUsage));
-  const m = new THREE.ShaderMaterial({
-    uniforms: { uScale: SKY.snowU.uScale }, transparent: true, depthWrite: false,
-    blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, vertexColors: true,
-    vertexShader: 'attribute float alpha; attribute float sz; uniform float uScale; varying float vA; varying vec3 vC; void main(){ vA = alpha; vC = color; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * mv; gl_PointSize = alpha > 0.0 ? sz * uScale / -mv.z : 0.0; }',
-    fragmentShader: 'varying float vA; varying vec3 vC; void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.1, d) * vA; if (a < 0.01) discard; gl_FragColor = vec4(vC, a); '
-      + 'gl_FragColor.rgb = pow(max(gl_FragColor.rgb, 0.0), vec3(2.2))' + (additive ? ' * 2.6' : '') + ';\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'
-  });
-  P.pts = new THREE.Points(g, m); P.pts.frustumCulled = false; P.pts.renderOrder = 3; scene.add(P.pts);
+  const { attribute, vec3, vec4, float, pow, max, select } = TSL, al = attribute('alpha', 'float');
+  const m = dotMat({ size: select(al.greaterThan(0), attribute('sz', 'float'), float(0)), fog: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending });
+  m.colorNode = vec4(pow(max(attribute('col', 'vec3'), vec3(0)), vec3(2.2)).mul(additive ? 2.6 : 1), dotFall(0.1, 0.5).oneMinus().mul(al));
+  P.pts = dots(P.pos, m, { col: [P.col, 3], alpha: [P.alpha, 1], sz: [P.sz, 1] }); for (const k of ['at', 'col', 'alpha', 'sz']) P.pts.geometry.attributes[k].setUsage(THREE.DynamicDrawUsage);
+  P.pts.frustumCulled = false; P.pts.renderOrder = 3; scene.add(P.pts);
   return P;
 }
 function initParticles() { PART.fl = 0.02; PART.soft = makePool(isTouch ? 2000 : 3000, false); PART.add = makePool(isTouch ? 1500 : 4000, true); }
@@ -227,7 +219,7 @@ function updatePool(P, dt) {
   }
   P.idle = !live;
   const g = P.pts.geometry;
-  g.attributes.position.needsUpdate = true; g.attributes.alpha.needsUpdate = true; g.attributes.sz.needsUpdate = true; g.attributes.color.needsUpdate = true;
+  for (const k of ['at', 'col', 'alpha', 'sz']) g.attributes[k].needsUpdate = true;
 }
 
 // ---------- per-frame ----------

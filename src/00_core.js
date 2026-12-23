@@ -1,6 +1,8 @@
 // ===== core: renderer, helpers, collision spaces, interaction, audio =====
-import * as THREE from 'three';
-import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
+import * as THREE from 'three/webgpu';
+import * as TSL from 'three/tsl';
+import { DynamicLighting } from 'three/addons/lighting/DynamicLighting.js';
+import { RectAreaLightTexturesLib } from 'three/addons/lights/RectAreaLightTexturesLib.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as CANNON from 'cannon-es';
@@ -27,16 +29,20 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 // ---------- renderer ----------
 const isTouch = matchMedia('(pointer: coarse)').matches;
 if (isTouch) document.body.classList.add('touch');
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+// WebGPU where the browser has it, else the same renderer runs on WebGL2; ?gl asks for WebGL2 by hand
+const renderer = new THREE.WebGPURenderer({ antialias: true, powerPreference: 'high-performance', forceWebGL: /[?&]gl\b/.test(location.search) });
+// lamps live in arrays, so one more or one less does not rebuild every shader; those with shadows and the window light
+// are still built in one by one and must never leave the scene (lightsKeep)
+renderer.lighting = new DynamicLighting({ maxPointLights: 24, maxSpotLights: 8 });
+await renderer.init();
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.localClippingEnabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 document.body.prepend(renderer.domElement);
-RectAreaLightUniformsLib.init();
-const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+THREE.RectAreaLightNode.setLTC(RectAreaLightTexturesLib.init());
+const maxAniso = Math.min(8, renderer.getMaxAnisotropy());
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x070a12);
 scene.fog = new THREE.FogExp2(0x161a28, 0.011);

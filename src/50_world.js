@@ -118,8 +118,8 @@ function initWorldMaterials() {
   W_M.lampHead = std({ color: 0xffe0a0, emissive: 0xffc070, emissiveIntensity: 5 });
   W_M.pool = new THREE.MeshBasicMaterial({ map: T.glow, color: 0xffb060, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
   W_M.cone = new THREE.MeshBasicMaterial({ map: canvasTex(8, 128, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#c8c8c8'); gr.addColorStop(0.25, '#484848'); gr.addColorStop(1, '#000'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }), color: 0xffb060, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-  W_M.glowPts = new THREE.PointsMaterial({ map: T.glow, color: 0xffc070, size: 3.2, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
-  W_M.porchGlow = new THREE.PointsMaterial({ map: T.glow, color: 0xffe0a0, size: 1.4, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
+  W_M.glowPts = dotMat({ map: T.glow, color: 0xffc070, size: 3.2, lens: true, blending: THREE.AdditiveBlending });
+  W_M.porchGlow = dotMat({ map: T.glow, color: 0xffe0a0, size: 1.4, lens: true, blending: THREE.AdditiveBlending });
   W_M.car = [0xc8c0a8, 0x8a2a24, 0x2a4a7a, 0x3a6a3a, 0xd8b040, 0x6a6a72, 0xe8e8e0].map(c => { const m = new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.42, metalness: 0.35, clearcoat: 1, clearcoatRoughness: 0.07 }); m.userData.frost = true; return m; });
   W_M.carGlass = std({ color: 0x1a2028, roughness: 0.1, metalness: 0.5 });
   W_M.trunkB = std({ map: canvasTex(64, 256, (g, w, h) => { g.fillStyle = '#d6d2c6'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(30,26,24,.85)'; for (let i = 0; i < 46; i++) g.fillRect(rnd() * w, rnd() * h, rr(4, 26), rr(1, 5)); noise(g, w, h, 16); }), roughness: 0.9 });
@@ -249,8 +249,7 @@ function buildBlock(bx, bz) {
     const im = dyn(new THREE.InstancedMesh(lampGeo(), [W_M.pole, W_M.lampHead], B.lampL.length));
     B.lampL.forEach((L, i) => im.setMatrixAt(i, L.m)); im.castShadow = true; im.receiveShadow = true;
     G.add(im); B.lampIM = im;
-    const pts = new THREE.BufferGeometry().setFromPoints(B.lamps.map(l => new THREE.Vector3(l.x - bx * BLOCK, l.y, l.z - bz * BLOCK)));
-    B.lampPts = new THREE.Points(pts, W_M.glowPts); G.add(B.lampPts);
+    B.lampPts = dots(new Float32Array(B.lamps.flatMap(l => [l.x - bx * BLOCK, l.y, l.z - bz * BLOCK])), W_M.glowPts); G.add(B.lampPts);
     const pools = B.lamps.map(l => new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2).translate(l.x - bx * BLOCK, 0.05, l.z - bz * BLOCK));
     const pm = new THREE.Mesh(mergeGeometries(pools), W_M.pool); pm.renderOrder = 2; G.add(pm); B.lampPool = pm; pools.forEach(p => p.dispose());
   }
@@ -258,7 +257,7 @@ function buildBlock(bx, bz) {
     const cone = B.lamps.map(l => new THREE.ConeGeometry(3.3, 6.6, 18, 1, true).translate(l.x - bx * BLOCK, l.y - 3.35, l.z - bz * BLOCK));
     const cm = new THREE.Mesh(mergeGeometries(cone), W_M.cone); cm.renderOrder = 2; dyn(cm); G.add(cm); B.lampCone = cm; B.coneV = cone[0].attributes.position.count; cone.forEach(p => p.dispose());
   }
-  if (B.porch.length) G.add(new THREE.Points(new THREE.BufferGeometry().setFromPoints(B.porch), W_M.porchGlow));
+  if (B.porch.length) G.add(dots(new Float32Array(B.porch.flatMap(p => [p.x, p.y, p.z])), W_M.porchGlow));
   bakeStatic(G);
   weirdBlock(B, G);
   portalBlock(B, G);
@@ -599,59 +598,49 @@ function setSectionDoor(sec, visible) {
 
 // ---------- sky, ground, snow, outdoor lights ----------
 const SKY = {};
+// night: stars, moonlit clouds, the glow of the city; day: blue with the sun; far from home, an aurora
+function skyColor(U) {
+  const { Fn, If, vec2, vec3, vec4, float, floor, fract, dot, mix, smoothstep, abs, max, min, pow, sin, step, select, clamp: cl, positionLocal } = TSL;
+  const h = Fn(([p0]) => { const p = fract(p0.mul(vec2(123.34, 456.21))).toVar(); p.addAssign(dot(p, p.add(45.32))); return fract(p.x.mul(p.y)); });
+  const n2 = Fn(([p]) => { const i = floor(p).toVar(), f0 = fract(p).toVar(), f = f0.mul(f0).mul(f0.mul(-2).add(3)).toVar(); return mix(mix(h(i), h(i.add(vec2(1, 0))), f.x), mix(h(i.add(vec2(0, 1))), h(i.add(vec2(1, 1))), f.x), f.y); });
+  const fbm = Fn(([p0]) => { const p = p0.toVar(), s = float(0).toVar(); for (let i = 0, a = 0.5; i < 4; i++, a *= 0.5) { s.addAssign(n2(p).mul(a)); p.assign(p.mul(2.03).add(17)); } return s; });
+  return Fn(() => {
+    const d = positionLocal.normalize().toVar(), y = d.y, c = vec3(0).toVar(), cov = float(0).toVar(), m = max(dot(d, U.uMoon), 0).toVar();
+    const q = d.xz.div(max(y, 0).add(0.16)).toVar(), mv = vec2(U.uT.mul(0.006), U.uT.mul(0.003)), clouds = U.uHi.greaterThan(0.5).and(y.greaterThan(0.015));
+    If(U.uD.greaterThan(0.5), () => {
+      c.assign(mix(U.uHor, vec3(0.20, 0.42, 0.78), smoothstep(-0.02, 0.6, y))); c.assign(mix(c, vec3(0.74, 0.60, 0.92), U.uW.mul(0.45)));
+      If(clouds, () => {
+        const f = fbm(q.mul(1.1).add(mv)).toVar(), g = fbm(q.mul(1.1).add(U.uMoon.xz.mul(0.2)).add(mv)), k = smoothstep(0.48, 0.74, f).mul(smoothstep(0.015, 0.2, y));
+        c.assign(mix(c, mix(vec3(0.74, 0.79, 0.88), vec3(1.05), cl(f.sub(g).mul(3).add(0.6), 0, 1)), k.mul(0.9)));
+      });
+      c.addAssign(vec3(1.0, 0.93, 0.75).mul(smoothstep(0.9994, 0.9997, m).mul(2).add(pow(m, 700).mul(0.6)).add(pow(m, 90).mul(0.22)).add(pow(m, 14).mul(0.14))));
+      c.assign(pow(c, vec3(2.2)).mul(1.25));
+    }).Else(() => {
+      c.assign(mix(mix(vec3(0.25, 0.19, 0.25), vec3(0.34, 0.09, 0.36), U.uW), vec3(0.05, 0.075, 0.17), smoothstep(-0.02, 0.5, y)));
+      If(clouds, () => {
+        // clouds lit from below by the city and from above by the moon
+        const f = fbm(q.mul(1.3).add(mv)).toVar(), g = fbm(q.mul(1.3).add(U.uMoon.xz.mul(0.18)).add(mv));
+        cov.assign(smoothstep(0.46, 0.78, f).mul(smoothstep(0.015, 0.16, y)));
+        const lit = cl(f.sub(g).mul(3).add(0.45), 0, 1), w = mix(mix(vec3(0.13, 0.13, 0.19), vec3(0.27, 0.32, 0.46), lit.mul(smoothstep(0.05, 0.5, y))), vec3(0.27, 0.20, 0.23), smoothstep(0.05, 0.4, y).oneMinus()).toVar();
+        c.assign(mix(c, mix(w, w.mul(vec3(1.1, 0.5, 1.2)), U.uW), cov.mul(0.75)));
+      });
+      // stars: round, of different size, twinkling
+      const a = abs(d).toVar(), uv = select(a.y.greaterThan(a.x).and(a.y.greaterThan(a.z)), d.xz.div(a.y), select(a.x.greaterThan(a.z), d.zy.div(a.x), d.xy.div(a.z))).mul(90).toVar();
+      const id = floor(uv).toVar(), fr = fract(uv).sub(0.5), r = h(id.add(3.7)).toVar(), o = vec2(h(id), h(id.add(9.1))).sub(0.5).mul(0.6), mag = fract(r.mul(57)).toVar();
+      const st = step(0.93, r).mul(smoothstep(0, mag.mul(0.1).add(0.16), fr.sub(o).length()).oneMinus()).mul(mag.mul(0.65).add(0.35)).mul(sin(U.uT.mul(mag.mul(5).add(2)).add(r.mul(90))).mul(0.2).add(0.8));
+      c.addAssign(mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.85, 0.65), step(0.7, h(id.add(5)))).mul(st).mul(smoothstep(0.06, 0.4, y)).mul(cov.oneMinus()));
+      c.addAssign(vec3(0.30, 0.36, 0.50).mul(pow(m, 220).mul(0.5).add(pow(m, 18).mul(0.16))));
+      const au = U.uW.mul(smoothstep(0.04, 0.3, y)).mul(smoothstep(0.3, 0.8, y).oneMinus()).mul(pow(sin(TSL.atan(d.z, d.x).mul(5).add(y.mul(12)).add(U.uT.mul(0.5))).mul(0.5).add(0.5), 3)).toVar();
+      c.addAssign(vec3(0.08, 0.6, 0.4).mul(au).mul(0.5).add(vec3(0.4, 0.1, 0.5).mul(au).mul(smoothstep(0.3, 0.6, y)).mul(0.4)));
+      c.assign(pow(max(c, vec3(0)), vec3(2.2)));
+    });
+    return vec4(c, 1);
+  })();
+}
 function buildSky() {
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(380, 32, 16), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { uD: { value: 0 }, uHor: { value: new THREE.Vector3(0.25, 0.19, 0.25) }, uW: { value: 0 }, uT: { value: 0 }, uHi: { value: 1 }, uMoon: { value: new THREE.Vector3(-0.5, 0.55, -0.67).normalize() } },
-    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `uniform float uD; uniform vec3 uHor; uniform float uW, uT, uHi; uniform vec3 uMoon; varying vec3 vP;
-      float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-      float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
-      float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * n2(p); p = p * 2.03 + 17.0; a *= 0.5; } return s; }
-      void main(){
-        vec3 d = normalize(vP); float y = d.y;
-        vec3 top = vec3(0.05, 0.075, 0.17), hor = mix(vec3(0.25,0.19,0.25), vec3(0.34,0.09,0.36), uW);
-        vec3 c = mix(hor, top, smoothstep(-0.02, 0.5, y));
-        float cov = 0.0;
-        if (uHi > 0.5 && y > 0.015) {
-          // clouds lit from below by the city and from above by the moon
-          vec2 q = d.xz / (y + 0.16);
-          float f = fbm(q * 1.3 + vec2(uT * 0.006, uT * 0.003)), g = fbm(q * 1.3 + uMoon.xz * 0.18 + vec2(uT * 0.006, uT * 0.003));
-          cov = smoothstep(0.46, 0.78, f) * smoothstep(0.015, 0.16, y);
-          float lit = clamp((f - g) * 3.0 + 0.45, 0.0, 1.0);
-          vec3 cl = mix(vec3(0.13, 0.13, 0.19), vec3(0.27, 0.32, 0.46), lit * smoothstep(0.05, 0.5, y));
-          cl = mix(cl, vec3(0.27, 0.20, 0.23), smoothstep(0.4, 0.05, y));
-          c = mix(c, mix(cl, cl * vec3(1.1, 0.5, 1.2), uW), cov * 0.75);
-        }
-        if (uD > 0.5) {
-          c = mix(uHor, vec3(0.20, 0.42, 0.78), smoothstep(-0.02, 0.6, y)); c = mix(c, vec3(0.74, 0.60, 0.92), uW * 0.45);
-          if (uHi > 0.5 && y > 0.015) {
-            vec2 q = d.xz / (y + 0.16); vec2 mv = vec2(uT * 0.006, uT * 0.003);
-            float f = fbm(q * 1.1 + mv), g = fbm(q * 1.1 + uMoon.xz * 0.2 + mv), k = smoothstep(0.48, 0.74, f) * smoothstep(0.015, 0.2, y);
-            c = mix(c, mix(vec3(0.74, 0.79, 0.88), vec3(1.05), clamp((f - g) * 3.0 + 0.6, 0.0, 1.0)), k * 0.9);
-          }
-          float s = max(dot(d, uMoon), 0.0); c += vec3(1.0, 0.93, 0.75) * (smoothstep(0.9994, 0.9997, s) * 2.0 + pow(s, 700.0) * 0.6 + pow(s, 90.0) * 0.22 + pow(s, 14.0) * 0.14);
-          gl_FragColor = vec4(pow(c, vec3(2.2)) * 1.25, 1.0);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-          return;
-        }
-        // stars: round, of different size, twinkling
-        vec3 a = abs(d); vec2 uv = a.y > a.x && a.y > a.z ? d.xz / a.y : a.x > a.z ? d.zy / a.x : d.xy / a.z;
-        uv *= 90.0; vec2 id = floor(uv), fr = fract(uv) - 0.5; float r = h(id + 3.7), k = step(0.93, r);
-        vec2 o = (vec2(h(id), h(id + 9.1)) - 0.5) * 0.6; float mag = fract(r * 57.0);
-        float st = k * smoothstep(0.16 + mag * 0.1, 0.0, length(fr - o)) * (0.35 + 0.65 * mag) * (0.8 + 0.2 * sin(uT * (2.0 + mag * 5.0) + r * 90.0));
-        c += mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.85, 0.65), step(0.7, h(id + 5.0))) * st * smoothstep(0.06, 0.4, y) * (1.0 - cov);
-        float m = max(dot(d, uMoon), 0.0);
-        c += vec3(0.30, 0.36, 0.50) * (pow(m, 220.0) * 0.5 + pow(m, 18.0) * 0.16);
-        float ang = atan(d.z, d.x);
-        float au = uW * smoothstep(0.04, 0.3, y) * smoothstep(0.8, 0.3, y) * pow(0.5 + 0.5 * sin(ang * 5.0 + y * 12.0 + uT * 0.5), 3.0);
-        c += vec3(0.08, 0.6, 0.4) * au * 0.5 + vec3(0.4, 0.1, 0.5) * au * smoothstep(0.3, 0.6, y) * 0.4;
-        gl_FragColor = vec4(pow(c, vec3(2.2)), 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`
-  }));
+  const U = { uD: TSL.uniform(0), uHor: TSL.uniform(new THREE.Vector3(0.25, 0.19, 0.25)), uW: TSL.uniform(0), uT: TSL.uniform(0), uHi: TSL.uniform(1), uMoon: TSL.uniform(new THREE.Vector3(-0.5, 0.55, -0.67).normalize()) };
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(380, 32, 16), new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false }));
+  sky.material.colorNode = skyColor(U); sky.material.uniforms = U;
   sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky); SKY.dome = sky;
   const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(128, 128, (g) => { const gr = g.createRadialGradient(64, 64, 10, 64, 64, 64); gr.addColorStop(0, 'rgba(255,250,235,1)'); gr.addColorStop(0.32, 'rgba(240,240,230,1)'); gr.addColorStop(0.36, 'rgba(200,210,240,.25)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); g.fillStyle = 'rgba(160,160,150,.35)'; for (const [x, y, r] of [[54, 52, 8], [74, 70, 6], [60, 78, 4]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } }), fog: false, depthWrite: false }));
   moon.scale.set(30, 30, 1); scene.add(moon); SKY.moon = moon;
@@ -666,23 +655,22 @@ function buildSky() {
   // snow: a box of flakes that wraps around the camera, culled inside the active section
   const N = isTouch ? 2500 : 6000, pos = new Float32Array(N * 3), rnd3 = new Float32Array(N);
   for (let i = 0; i < N; i++) { pos[i * 3] = Math.random() * 50; pos[i * 3 + 1] = Math.random() * 30; pos[i * 3 + 2] = Math.random() * 50; rnd3[i] = Math.random(); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('r', new THREE.BufferAttribute(rnd3, 1));
-  SKY.snowU = { uT: { value: 0 }, uCam: { value: new THREE.Vector3() }, uInv: { value: new THREE.Matrix4() }, uSec: { value: 0 }, uScale: { value: innerHeight / 2 }, uFall: { value: 0 }, uKeep: { value: new THREE.Vector4() }, uKeepH: { value: -1 } };
-  const sm = new THREE.ShaderMaterial({
-    uniforms: SKY.snowU, transparent: true, depthWrite: false,
-    vertexShader: `attribute float r; uniform float uT; uniform float uFall; uniform vec3 uCam; uniform mat4 uInv; uniform float uSec; uniform float uScale; uniform vec4 uKeep; uniform float uKeepH; varying float vA;
-      void main(){ vec3 B = vec3(50.0, 30.0, 50.0);
-        vec3 p = position + vec3(sin(uT*0.4 + r*20.0)*1.2 + uT*0.35, -uFall*(0.7 + r*0.6), cos(uT*0.3 + r*13.0)*1.0);
-        p = mod(p - uCam + B*0.5, B) + uCam - B*0.5;
-        vA = 1.0;
-        if (p.y < uKeepH && p.x > uKeep.x && p.x < uKeep.y && p.z > uKeep.z && p.z < uKeep.w) vA = 0.0;
-        if (uSec > 0.5) { vec3 l = (uInv * vec4(p, 1.0)).xyz; if (abs(l.x) < 9.6 && abs(l.z) < 5.6 && l.y < ${BLD_H.toFixed(1)}) vA = 0.0; }
-        if (p.y < 0.0) vA = 0.0;
-        vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
-        gl_PointSize = vA * (0.05 + r * 0.04) * uScale / -mv.z; }`,
-    fragmentShader: 'varying float vA; void main(){ vec2 d = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.15, length(d)); if (vA < 0.5 || a < 0.01) discard; gl_FragColor = vec4(0.78, 0.84, 0.95, a * 0.8);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'
-  });
-  const snow = new THREE.Points(g, sm); snow.frustumCulled = false; scene.add(snow); SKY.snow = snow;
+  const { Fn, vec3, vec4, float, sin, cos, mod, abs, select } = TSL;
+  const U2 = SKY.snowU = { uT: TSL.uniform(0), uCam: TSL.uniform(new THREE.Vector3()), uInv: TSL.uniform(new THREE.Matrix4()), uSec: TSL.uniform(0), uFall: TSL.uniform(0), uKeep: TSL.uniform(new THREE.Vector4()), uKeepH: TSL.uniform(-1) };
+  const r = TSL.attribute('r', 'float'), B3 = vec3(50, 30, 50);
+  const at = Fn(() => {
+    const p = TSL.attribute('at', 'vec3').add(vec3(sin(U2.uT.mul(0.4).add(r.mul(20))).mul(1.2).add(U2.uT.mul(0.35)), U2.uFall.mul(r.mul(0.6).add(0.7)).negate(), cos(U2.uT.mul(0.3).add(r.mul(13)))));
+    return mod(p.sub(U2.uCam).add(B3.mul(0.5)), B3).add(U2.uCam).sub(B3.mul(0.5));
+  })();
+  // no snow under the castle roof, inside the active section or below the ground
+  const seen = Fn(() => {
+    const p = TSL.positionLocal, K = U2.uKeep, l = U2.uInv.mul(vec4(p, 1)).xyz.toVar();
+    const roof = p.y.lessThan(U2.uKeepH).and(p.x.greaterThan(K.x)).and(p.x.lessThan(K.y)).and(p.z.greaterThan(K.z)).and(p.z.lessThan(K.w));
+    const room = U2.uSec.greaterThan(0.5).and(abs(l.x).lessThan(9.6)).and(abs(l.z).lessThan(5.6)).and(l.y.lessThan(BLD_H));
+    return select(roof.or(room).or(p.y.lessThan(0)), float(0), float(1));
+  })();
+  const sm = dotMat({ at, size: seen.mul(r.mul(0.04).add(0.05)), fog: false }); sm.colorNode = vec4(0.78, 0.84, 0.95, dotFall(0.15, 0.5).oneMinus().mul(0.8));
+  const snow = dots(pos, sm, { r: [rnd3, 1] }); snow.frustumCulled = false; scene.add(snow); SKY.snow = snow;
 }
 const _lampTmp = [];
 function updateSky(t, cam, dt) {
@@ -690,7 +678,6 @@ function updateSky(t, cam, dt) {
   SKY.moon.position.copy(cam.position).addScaledVector(SKY.moonDir, 300);
   SKY.ground.position.set(Math.round(cam.position.x / 40) * 40, 0, Math.round(cam.position.z / 40) * 40);
   SKY.snowU.uT.value = t; SKY.snowU.uCam.value.copy(cam.position);
-  SKY.snowU.uScale.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
   if (ACT.sec) { SKY.snowU.uInv.value.copy(ACT.sec.inv); SKY.snowU.uSec.value = 1; } else SKY.snowU.uSec.value = 0;
   // the three lamps nearest the camera get real spot lights
   _lampTmp.length = 0;

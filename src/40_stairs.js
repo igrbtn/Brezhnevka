@@ -7,7 +7,7 @@ const ELEV = { y: floorY(1), at: 1, dest: 1, door: 0, state: 'closed', timer: 0,
 const SDOORS = [];   // static apartment doors [k][side]
 let stairLights = [], cabLight = null, entranceDoor = null;
 // lower houses reuse the 9-floor stairwell: everything above their roof is clipped away
-const STAIR_CLIP = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e4);
+const STAIR_CLIP = TSL.uniform(1e4), stairMask = TSL.positionWorld.y.lessThanEqual(STAIR_CLIP);
 let stairCap = null;
 const ATTIC = { g: null, y: TOP, door: null };   // the way out to the roof: moved to the top of whatever house is active
 const secFloors = () => (ACT.sec && ACT.sec.floors) || FLOORS;
@@ -183,7 +183,7 @@ function buildStairs() {
   G.traverse(o => {
     if (!o.isMesh) return;
     // shared materials get a clipped copy, the stairwell's own ones (buttons, doors) are clipped in place
-    o.material = [].concat(o.material).map(m => { if (!shared.has(m)) { m.clippingPlanes = [STAIR_CLIP]; return m; } if (!clipped.has(m)) { const c = m.clone(); c.clippingPlanes = [STAIR_CLIP]; clipped.set(m, c); } return clipped.get(m); });
+    o.material = [].concat(o.material).map(m => { if (!shared.has(m)) { m.maskNode = stairMask; return m; } if (!clipped.has(m)) { const c = m.clone(); c.maskNode = stairMask; clipped.set(m, c); } return clipped.get(m); });
     if (o.material.length === 1) o.material = o.material[0];
   });
   stairCap = dyn(group(0, 0, 0, 0, G));
@@ -237,7 +237,7 @@ function setStairFloors(n) {
   ATTIC.y = floorY(n + 1); ATTIC.g.position.y = ATTIC.y;
   ATTIC.door.target = 0; ATTIC.door.v = 0; ATTIC.door.apply(0);
   stairCut(n);
-  STAIR_CLIP.constant = n < FLOORS ? floorY(n + 1) + 0.006 : 1e4;
+  STAIR_CLIP.value = n < FLOORS ? floorY(n + 1) + 0.006 : 1e4;
   stairCap.visible = n < FLOORS; stairCap.position.y = floorY(n + 1) - 0.015;
   for (let k = 1; k <= FLOORS; k++) ELEV['cbm' + k].visible = k <= n;
   ELEV.queue = ELEV.queue.filter(k => k <= n);

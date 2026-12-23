@@ -56,8 +56,7 @@ function applyQuality() {
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = Q > 0;
   renderer.shadowMap.needsUpdate = true;
-  const cl = LIV.chandLight; cl.castShadow = Q > 0; cl.shadow.camera.far = 7; cl.shadow.mapSize.set(Q === 2 ? 1024 : 512, Q === 2 ? 1024 : 512);
-  if (cl.shadow.map) { cl.shadow.map.dispose(); cl.shadow.map = null; }
+  const cl = LIV.chandLight; cl.castShadow = Q > 0; cl.shadow.camera.far = 7; cl.shadow.mapSize.setScalar(Q === 2 ? 1024 : 512);
   scene.traverse(o => { if (o.material && !Array.isArray(o.material)) o.material.needsUpdate = true; });
   worldR = Q === 0 ? 1 : 2;
   SKY.dome.material.uniforms.uHi.value = Q > 0 ? 1 : 0;
@@ -185,7 +184,7 @@ function updateWhere(dt) {
 }
 
 // ---------- loop ----------
-const clock = new THREE.Clock(); let TT = 0, frameN = 0, hintT = 16;
+const clock = { t: performance.now(), getDelta() { const n = performance.now(), d = (n - this.t) / 1000; this.t = n; return d; } }; let TT = 0, frameN = 0, hintT = 16;
 const hoverTargets = [];
 function step(dt) {
   TT += dt; frameN++;
@@ -239,12 +238,13 @@ function frame() {
   const dt = Math.min(0.05, clock.getDelta());
   if (!paused) { step(dt); watchFps(dt); }
   draw();
+  if (frameN === 20 || (paused && ++SHD.f === 20)) prewarm();
 }
 frame();
 
 // test hooks
 window.__game = {
-  EV, NET, FIGHTS, ACTS, evHello, evFr, netJoin, netCreate, netGoTo, lunHorseAt, lunHorseNear, squareItem: () => SQ.cur, castleTake,
+  SHD, EV, NET, FIGHTS, ACTS, evHello, evFr, netJoin, netCreate, netGoTo, lunHorseAt, lunHorseNear, squareItem: () => SQ.cur, castleTake,
   get TT() { return TT; },
   LINE, LKEYS, lineX, lineOf, lineTrain, lineGo, lineItem, lineSpot, lineNext,
   OPT, setOpt, isDay, DAYS, SKY, W_M, PARK, CARB, carModelOf, carVisual,
@@ -264,5 +264,5 @@ window.__game = {
   play() { startPlay(false); },
   sim(n, codes = []) { for (const c of codes) keys[c] = true; for (let i = 0; i < n; i++) step(1 / 60); for (const c of codes) keys[c] = false; draw(); return this.info(); },
   aptToWorld, secToWorld: (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(ACT.sec.m),
-  info: () => ({ v: VERSION, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, blocks: blocks.size, pos: [PL.x, PL.y, PL.z].map(v => +v.toFixed(2)), where: $('where').textContent })
+  info: () => ({ v: VERSION, calls: renderer.info.render.drawCalls, tris: renderer.info.render.triangles, blocks: blocks.size, pos: [PL.x, PL.y, PL.z].map(v => +v.toFixed(2)), where: $('where').textContent })
 };

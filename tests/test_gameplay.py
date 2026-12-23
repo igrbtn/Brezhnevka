@@ -814,5 +814,5 @@ def test_princess_thanks_the_hero_after_the_dragon(game):
 
 
 def test_picture_has_contact_shadows_and_relief(game):
-    r = ev(game, "() => { const g = __game, P = g.POST; if (!P.comp) return null; return [P.ao.enabled, !!P.comp.renderTarget1.depthTexture, !!P.comp.renderTarget2.depthTexture, !!g.W_M.front.userData.wall, !!g.W_M.ground.userData.sparkle, !!g.W_M.fir.map]; }")
+    r = ev(game, "() => { const g = __game, P = g.POST; if (!P.comp) return null; return [!!P.ao.half, !!P.pass.renderTarget.depthTexture, P.pass.renderTarget.samples === 4, !!g.W_M.front.normalNode, !!g.W_M.front.userData.wall, !!g.W_M.ground.userData.sparkle, !!g.W_M.fir.map]; }")
     assert r is None or all(r), r

@@ -30,7 +30,7 @@ def build(minify: bool = True) -> pathlib.Path:
     entry.write_text(code)
     if not ESBUILD.exists():
         sys.exit("esbuild not found: run `npm install` first")
-    args = [str(ESBUILD), str(entry), "--bundle", "--format=esm", "--target=es2020",
+    args = [str(ESBUILD), str(entry), "--bundle", "--format=esm", "--target=es2022",
             "--legal-comments=none", "--log-level=warning"]
     if minify:
         args.append("--minify")

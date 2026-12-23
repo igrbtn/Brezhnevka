@@ -1,7 +1,7 @@
 // ===== the far city goes strange: the further from home, the more the world bends, glows and breaks =====
 // weirdness W is 0 around home and grows to 1 about three kilometres out. Everything here is seeded by
 // block coordinates, so friends in one room meet the same anomalies.
-const WEIRD = { w: 0, g: 1, bend: { value: 0 }, fovKick: 0, warpT: 0, gravT: 25, said: 0, zoneSaid: {}, sil: null, art: new Set(), nearZone: null, mirror: false, ride: null, kleinT: 0, drift: null, invT: 0, opened: {} };
+const WEIRD = { w: 0, g: 1, bend: BEND, fovKick: 0, warpT: 0, gravT: 25, said: 0, zoneSaid: {}, sil: null, art: new Set(), nearZone: null, mirror: false, ride: null, kleinT: 0, drift: null, invT: 0, opened: {} };
 const mir = () => (WEIRD.mirror ? -1 : 1);
 const weirdAt = (x, z) => clamp((Math.hypot(x, z) - 320) / 2600, 0, 1);
 const ART_KINDS = [
@@ -14,16 +14,6 @@ try { for (const id of JSON.parse(localStorage.getItem(ART_KEY)) || []) WEIRD.ar
 function strHash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }
 
 // ---------- bend: far geometry curves upward, the city folds into a bowl ----------
-const BEND_VS = `vec4 mvPosition = vec4( transformed, 1.0 );
-#ifdef USE_BATCHING
-  mvPosition = batchingMatrix * mvPosition;
-#endif
-#ifdef USE_INSTANCING
-  mvPosition = instanceMatrix * mvPosition;
-#endif
-mvPosition = modelViewMatrix * mvPosition;
-{ float bd = max(0.0, length(mvPosition.xz) - 30.0); mvPosition.y += uBend * bd * bd / (1.0 + bd / 150.0); }
-gl_Position = projectionMatrix * mvPosition;`;
 // one tiling texture carries the slopes (rg) and the height (b) of a lumpy surface; at several scales it is drifted snow,
 // stretched down a wall it is streaks of rain
 let _relief = null;
@@ -40,48 +30,44 @@ function reliefTex() {
   const T = new THREE.DataTexture(D, N, N, THREE.RGBAFormat); T.wrapS = T.wrapT = THREE.RepeatWrapping; T.magFilter = THREE.LinearFilter; T.minFilter = THREE.LinearMipmapLinearFilter; T.generateMipmaps = true; T.anisotropy = maxAniso; T.needsUpdate = true;
   return (_relief = T);
 }
-const REL_SNOW = `{ vec3 vup = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz; float up = smoothstep(0.35, 0.85, dot(normal, vup));
-  vec3 r1 = texture2D(uRel, vGw.xz * 0.62).xyz, r2 = texture2D(uRel, vGw.zx * vec2(0.113, -0.113) + 0.37).xyz, r3 = texture2D(uRel, vGw.xz * 0.023 + 0.71).xyz;
-  vec2 sl = (r1.xy - 0.502) * 0.34 + vec2(-(r2.y - 0.502), r2.x - 0.502) * 0.62 + (r3.xy - 0.502) * 0.5;
-  normal = normalize(normal - (viewMatrix * vec4(sl.x, 0.0, sl.y, 0.0)).xyz * up);
-  float hh = r1.z * 0.3 + r2.z * 0.45 + r3.z * 0.25; diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.70, 0.78, 0.92), vec3(1.08, 1.07, 1.05), smoothstep(0.25, 0.7, hh)), up); }`;
-const REL_WALL = `if (roughnessFactor > 0.5) { vec3 wn = inverseTransformDirection(normal, viewMatrix); vec2 wp = abs(wn.x) > abs(wn.z) ? vGw.zy : vGw.xy;
-  vec3 r1 = texture2D(uRel, wp * 0.9).xyz; float dr = texture2D(uRel, wp * vec2(0.31, 0.024) + 0.2).z, bl = texture2D(uRel, wp * 0.055 + 0.6).z;
-  vec3 tx = abs(wn.x) > abs(wn.z) ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
-  normal = normalize(normal - ((viewMatrix * vec4(tx, 0.0)).xyz * (r1.x - 0.502) + (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz * (r1.y - 0.502)) * 0.22);
-  diffuseColor.rgb *= (0.88 + 0.2 * r1.z) * mix(vec3(0.68, 0.66, 0.64), vec3(1.06), smoothstep(0.22, 0.6, dr)) * mix(vec3(0.86, 0.88, 0.92), vec3(1.05, 1.03, 1.0), bl); }`;
-const REL_FROST = `{ float up = dot(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); vec3 r1 = texture2D(uRel, vGw.xz * 0.9).xyz; float fr = smoothstep(0.62, 0.95, up + (r1.z - 0.5) * 0.5);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.85, 0.94), fr * 0.92); roughnessFactor = mix(roughnessFactor, 0.95, fr); metalnessFactor *= 1.0 - fr; normal = normalize(normal - (viewMatrix * vec4(r1.x - 0.502, 0.0, r1.y - 0.502, 0.0)).xyz * 0.4 * fr); }`;
+const rel = (uv) => TSL.texture(reliefTex(), uv).xyz;
+const gXZ = () => TSL.positionWorld.xz;
+function relSnow(m) {
+  const { Fn, vec2, vec3, vec4, float, mix, dot, smoothstep, fract, floor, max, pow, sin, step, output, positionWorld, cameraPosition, materialNormal, materialColor } = TSL, w = gXZ();
+  const r1 = rel(w.mul(0.62)).toVar(), r2 = rel(w.yx.mul(vec2(0.113, -0.113)).add(0.37)).toVar(), r3 = rel(w.mul(0.023).add(0.71)).toVar(), up = smoothstep(0.35, 0.85, dot(materialNormal, viewUp())).toVar();
+  const sl = r1.xy.sub(0.502).mul(0.34).add(vec2(r2.y.sub(0.502).negate(), r2.x.sub(0.502)).mul(0.62)).add(r3.xy.sub(0.502).mul(0.5));
+  m.normalNode = materialNormal.sub(toView(vec3(sl.x, 0, sl.y)).mul(up)).normalize();
+  m.colorNode = materialColor.mul(vec4(mix(vec3(1), mix(vec3(0.70, 0.78, 0.92), vec3(1.08, 1.07, 1.05), smoothstep(0.25, 0.7, r1.z.mul(0.3).add(r2.z.mul(0.45)).add(r3.z.mul(0.25)))), up), 1));
+  // single crystals flash near the eye
+  const gh = Fn(([p0]) => { const p = fract(p0.mul(0.3183).add(vec3(0.1, 0.17, 0.13))).mul(17).toVar(); return fract(p.x.mul(p.y).mul(p.z).mul(p.x.add(p.y).add(p.z))); });
+  m.outputNode = Fn(() => {
+    const toC = cameraPosition.sub(positionWorld).toVar(), gd = toC.length().toVar(), g0 = gh(floor(positionWorld.mul(28))).toVar(), tw = pow(max(0, sin(g0.mul(60).add(dot(toC.div(gd), vec3(23, 31, 19))))), 12);
+    return vec4(output.rgb.add(step(0.975, g0).mul(tw).mul(output.rgb.mul(SPARK).add(0.02)).mul(9).mul(smoothstep(5, 16, gd).oneMinus())), output.a);
+  })();
+}
+function relWall(m) {
+  const { vec2, vec3, vec4, mix, smoothstep, abs, select, step, cameraWorldMatrix, positionWorld, materialNormal, materialColor, materialRoughness } = TSL;
+  const wn = abs(cameraWorldMatrix.mul(vec4(materialNormal, 0)).xyz).toVar(), side = wn.x.greaterThan(wn.z), wp = select(side, positionWorld.zy, positionWorld.xy).toVar(), k = step(0.5, materialRoughness);   // glass stays smooth
+  const r1 = rel(wp.mul(0.9)).toVar(), dr = rel(wp.mul(vec2(0.31, 0.024)).add(0.2)).z, bl = rel(wp.mul(0.055).add(0.6)).z, tx = select(side, vec3(0, 0, 1), vec3(1, 0, 0));
+  m.normalNode = materialNormal.sub(toView(tx).mul(r1.x.sub(0.502)).add(viewUp().mul(r1.y.sub(0.502))).mul(0.22).mul(k)).normalize();
+  m.colorNode = materialColor.mul(vec4(mix(vec3(1), mix(vec3(0.68, 0.66, 0.64), vec3(1.06), smoothstep(0.22, 0.6, dr)).mul(r1.z.mul(0.2).add(0.88)).mul(mix(vec3(0.86, 0.88, 0.92), vec3(1.05, 1.03, 1.0), bl)), k), 1));
+}
+function relFrost(m) {
+  const { vec3, mix, dot, smoothstep, materialNormal, materialRoughness, materialMetalness } = TSL;
+  const r1 = rel(gXZ().mul(0.9)).toVar(), fr = smoothstep(0.62, 0.95, dot(materialNormal, viewUp()).add(r1.z.sub(0.5).mul(0.5))).toVar();
+  // over the paint: the colour of an instance comes after colorNode
+  m.setupDiffuseColor = function (b) { Object.getPrototypeOf(this).setupDiffuseColor.call(this, b); TSL.diffuseColor.rgb.assign(mix(TSL.diffuseColor.rgb, vec3(0.80, 0.85, 0.94), fr.mul(0.92))); };
+  m.roughnessNode = mix(materialRoughness, 0.95, fr); m.metalnessNode = materialMetalness.mul(fr.oneMinus());
+  m.normalNode = materialNormal.sub(toView(vec3(r1.x.sub(0.502), 0, r1.y.sub(0.502))).mul(0.4).mul(fr)).normalize();
+}
 const _bent = new WeakSet();
 function bendMat(m) {
-  if (!m || _bent.has(m) || m.isShaderMaterial || m.isSpriteMaterial) return;
-  if (!(m.isMeshStandardMaterial || m.isMeshBasicMaterial || m.isPointsMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial)) return;
-  _bent.add(m);
-  m.onBeforeCompile = (sh) => {
-    sh.uniforms.uBend = WEIRD.bend; const U = m.userData;
-    sh.vertexShader = 'uniform float uBend;\n' + sh.vertexShader.replace('#include <project_vertex>', BEND_VS);
-    if (U.beam) {
-      sh.vertexShader = 'varying float vRim;\n' + sh.vertexShader.replace('gl_Position = projectionMatrix * mvPosition;', 'gl_Position = projectionMatrix * mvPosition; vRim = dot(normalize(normalMatrix * normal), normalize(mvPosition.xyz));');
-      sh.fragmentShader = 'varying float vRim;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'diffuseColor.a *= pow(clamp(abs(vRim), 0.0, 1.0), 4.0);\n#include <opaque_fragment>');
-      return;
-    }
-    if (!U.sparkle && !U.wall && !U.frost) return;
-    sh.uniforms.uRel = { value: reliefTex() };
-    sh.vertexShader = 'varying vec3 vGw;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
-      { vec4 gw = vec4(transformed, 1.0);
-      #ifdef USE_INSTANCING
-        gw = instanceMatrix * gw;
-      #endif
-      vGw = (modelMatrix * gw).xyz; }`);
-    sh.fragmentShader = 'uniform sampler2D uRel;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (U.sparkle ? REL_SNOW : U.wall ? REL_WALL : REL_FROST));
-    if (!U.sparkle) { sh.fragmentShader = 'varying vec3 vGw;\n' + sh.fragmentShader; return; }
-    sh.fragmentShader = 'varying vec3 vGw;\nfloat gh(vec3 p){ p = fract(p * 0.3183 + vec3(0.1, 0.17, 0.13)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }\n'
-      + sh.fragmentShader.replace('#include <opaque_fragment>', `{ vec3 toC = cameraPosition - vGw; float gd = length(toC);
-        if (gd < 16.0) { vec3 cell = floor(vGw * 28.0); float g0 = gh(cell); float tw = pow(max(0.0, sin(g0 * 60.0 + dot(toC / gd, vec3(23.0, 31.0, 19.0)))), 12.0);
-          outgoingLight += step(0.975, g0) * tw * (reflectedLight.directDiffuse + 0.02) * 9.0 * smoothstep(16.0, 5.0, gd); } }
-      #include <opaque_fragment>`);
-  };
-  m.customProgramCacheKey = () => { const U = m.userData; return U.beam ? 'bend-beam' : U.sparkle ? 'bend-sparkle' : U.wall ? 'bend-wall' : U.frost ? 'bend-frost' : 'bend'; };
+  if (!m || _bent.has(m) || m.isSpriteMaterial) return;
+  if (!(m.isMeshStandardMaterial || m.isMeshBasicMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshBasicNodeMaterial)) return;
+  _bent.add(m); const U = m.userData;
+  m.setupPositionView = bentView;
+  if (U.beam) m.opacityNode = TSL.materialOpacity.mul(TSL.pow(TSL.abs(TSL.dot(TSL.normalView, TSL.positionViewDirection)).min(1), 4));
+  else if (U.sparkle) relSnow(m); else if (U.wall) relWall(m); else if (U.frost) relFrost(m);
   m.needsUpdate = true;
 }
 function bendTree(root) { root.traverse(o => { if (o.material) for (const m of [].concat(o.material)) bendMat(m); }); }
