@@ -26,11 +26,8 @@ def build(minify: bool = True) -> pathlib.Path:
     if "/*__L10N__*/{}" not in code:
         sys.exit("core has no /*__L10N__*/{} placeholder")
     code = code.replace("/*__L10N__*/{}", json.dumps(strings, ensure_ascii=False))
-    if "/*__TEX__*/{}" not in code:
-        sys.exit("photos have no /*__TEX__*/{} placeholder")
     kinds = {".jpg": "jpeg", ".webp": "webp"}
     pics = {p.stem: f"data:image/{kinds[p.suffix]};base64," + base64.b64encode(p.read_bytes()).decode() for p in sorted((SRC / "tex").iterdir()) if p.suffix in kinds}
-    code = code.replace("/*__TEX__*/{}", json.dumps(pics))
     if "/*__MODELS__*/{}" not in code:
         sys.exit("models have no /*__MODELS__*/{} placeholder")
     code = code.replace("/*__MODELS__*/{}", (SRC / "models" / "models.json").read_text())
@@ -46,8 +43,12 @@ def build(minify: bool = True) -> pathlib.Path:
     js = subprocess.run(args, check=True, capture_output=True, text=True, cwd=ROOT).stdout
     entry.unlink()
     html = (SRC / "template.html").read_text()
-    if "/*__CODE__*/" not in html:
-        sys.exit("template has no /*__CODE__*/ placeholder")
+    for mark in ("/*__CODE__*/", "/*__TEX__*/", "/*__TITLE__*/", "/*__LOAD__*/"):
+        if mark not in html:
+            sys.exit(f"template has no {mark} placeholder")
+    # pictures go before the code in tags of their own: as each one arrives over the network, the bar moves
+    tags = [f'<script type="text/plain" data-tex="{k}">{v}</script><script>ld({4 + 26 * (i + 1) // len(pics)})</script>' for i, (k, v) in enumerate(pics.items())]
+    html = html.replace("/*__TEX__*/", "\n".join(tags)).replace("/*__TITLE__*/", strings["load.title"]).replace("/*__LOAD__*/", strings["load.text"])
     # a literal </script> inside the bundle would close the tag early
     js = js.replace("</script", "<\\/script")
     html = html.replace("/*__CODE__*/", js)

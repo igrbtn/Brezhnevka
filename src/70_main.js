@@ -1,14 +1,12 @@
 // ===== main: build, activate sections, loop =====
 $('ver').textContent = 'v' + VERSION;
-initWorldMaterials();
-buildApartment();
-buildStairs();
-buildSky();
-initPhysics();
-initCars();
-initWeird();
-lightPoolInit();
-updateBlocks(BLOCK / 2, BLOCK / 2, true);
+// the start in stages: between them the browser draws the bar. In a hidden tab there are no frames, the timer goes on instead
+const stage = (p) => { window.ld(p); return new Promise(r => { const t = setTimeout(r, 90); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); r(); })); }); };
+await stage(50); initWorldMaterials();
+await stage(56); buildApartment();
+await stage(62); buildStairs(); buildSky();
+await stage(65); initPhysics(); initCars(); initWeird(); lightPoolInit(); parkInit();
+await stage(69); updateBlocks(BLOCK / 2, BLOCK / 2, true);
 
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3();
 function aptMatrix(sec, k, s) {
@@ -76,8 +74,9 @@ function watchFps(dt) {
   const fps = FPS.n / FPS.t; FPS.t = 0; FPS.n = 0;
   if (fps < 45 && DR > 0.6) setDR(DR - 0.1); else if (fps > 57 && DR < 1) setDR(DR + 0.05);
   if (Q === 0) return;
-  FPS.low = fps < 26 ? FPS.low + 1 : 0;
-  if (FPS.low >= 4) { FPS.low = 0; Q--; applyQuality(); updateBlocks(PL.x, PL.z, true); toast(t('ui.q_down', { q: t(QK[Q]) }), 3); }
+  // the coarsest picture did not help: the level itself is too heavy for this machine
+  FPS.low = fps < (DR <= 0.61 ? 42 : 26) ? FPS.low + 1 : 0;
+  if (FPS.low >= 4) { FPS.low = 0; Q--; DR = 1; applyQuality(); updateBlocks(PL.x, PL.z, true); toast(t('ui.q_down', { q: t(QK[Q]) }), 3); }
 }
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); postSize(); turnTick(); });
 
@@ -146,10 +145,28 @@ $('mQuality').addEventListener('change', (e) => { setQualityMode(e.target.value)
 $('mDay').addEventListener('change', (e) => setOpt('day', e.target.value === '1'));
 $('mSnow').addEventListener('change', (e) => setOpt('snow', e.target.value === '1'));
 
+// all big places near home are built now, and everything around is drawn once behind the bar: from above the yard, from the
+// street, from the room. Whatever is still missing after that comes in small portions during the game (RB in 53_post.js)
+async function warmUp() {
+  const L = [lunBuild, dinBuild, fbBuild, seaTopBuild, squareTree, metPavilion, pirBuild, giantBuild];
+  for (let i = 0; i < L.length; i++) { await stage(74 + i * 1.5); const off = scene.children.length; L[i](); for (const o of scene.children.slice(off)) if (o.isGroup) o.visible = false; }
+  while (pendingBlocks.length || blockJob) { BLD.ms = BLD.near = 40; buildPending(); await stage(87); } BLD.ms = 3; BLD.near = 6;
+  // each place finds its spot in the city, the far houses rise
+  await stage(87); locate(); for (const f of [lunTick, dinTick, fbTick, seaTick]) f(0.001);
+  for (let i = 0; i < 40 && (!i || LOD.queue.length); i++) lodTick(0.01);
+  const pos = camera.position.clone(), rot = camera.quaternion.clone(), was = [APT, STAIR].map(o => o.group.visible), T0 = performance.now(), X = BLOCK / 2;
+  const look = [[X, 60, X + 50, X, 0, X - 20], [3, 2, 60, 3, 4, -60], [X, 40, X - 40, X, 0, X + 60], null]; RB.max = 40;
+  for (let v = 0; v < look.length; v++) {
+    const q = look[v]; if (q) { camera.position.set(q[0], q[1], q[2]); camera.lookAt(q[3], q[4], q[5]); } else { camera.position.set(PL.x, PL.y + EYE, PL.z); camera.rotation.set(-0.05, PL.yaw, 0, 'YXZ'); }
+    APT.group.visible = STAIR.group.visible = true;
+    for (let n = 0; n < 60 && performance.now() - T0 < 5000; n++) { draw(); await stage(88 + v * 3 + Math.min(2, n * 0.2)); if (!RB.left && !SHD.n) break; }
+  }
+  [APT, STAIR].forEach((o, i) => { o.group.visible = was[i]; }); RB.max = 8; camera.position.copy(pos); camera.quaternion.copy(rot); window.ld(100);
+}
 applyQuality();
 goHome();
 for (const r of ['living', 'torsher', 'kit', 'corr']) setRoom(r, true, false);
-showMenu(true);
+showMenu(true); await warmUp();
 
 // where the player is relative to the active section
 function locate() {
@@ -211,7 +228,7 @@ function step(dt) {
   updateElevator(dt, LOC.inSec ? LOC.lp : null);
   weirdUpdate(dt);
   if (!DRIVE.car && !WEIRD.ride && (!MAD.mode || underWorld()) && !SEA.wet && !GNT.ride && !pirBusy() && !parkBusy()) updatePlayer(dt, indoor);
-  if (underWorld()) { /* the city above sleeps */ } else if (updateBlocks(PL.x, PL.z) || frameN % 30 === 0) syncDynamic(); else if (pendingBlocks.length && (frameN % 3 === 0 || nearPending())) buildPending();
+  if (underWorld()) { /* the city above sleeps */ } else if (updateBlocks(PL.x, PL.z) || frameN % 30 === 0) syncDynamic(); else if (pendingBlocks.length || blockJob) buildPending();
   lodTick(dt);
   netUpdate(dt);
   stepPhysics(dt);
@@ -237,7 +254,7 @@ function step(dt) {
   if (STAIR.group.visible) hoverTargets.push(STAIR.group);
   const B = blocks.get(curBlock); if (B && !LOC.inSec) hoverTargets.push(B.g);
   if (!LOC.inSec) for (const C of CARS.values()) if (Math.hypot(C.b.position.x - PL.x, C.b.position.z - PL.z) < 7) hoverTargets.push(C.V.g);
-  if (DRIVE.car) { hover = null; $('prompt').style.opacity = 0; } else if (frameN % 2 === 0) updateHover(hoverTargets);
+  if (DRIVE.car) { hover = null; $('prompt').style.opacity = 0; } else if (frameN % (isTouch ? 5 : 3) === 0) updateHover(hoverTargets);
   updateWhere(dt);
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.opacity = 0; }
   if (hintT > 0) { hintT -= dt * (PL.moved ? 2 : 1); if (hintT <= 0) $('hint').style.opacity = 0; }
@@ -249,13 +266,12 @@ function frame() {
   const dt = Math.min(0.05, clock.getDelta());
   if (!paused && !turnWait()) { step(dt); watchFps(dt); }
   draw();
-  if (frameN === 20 || (paused && ++SHD.f === 20)) prewarm();
 }
 frame();
 
 // test hooks
 window.__game = {
-  SHD, EV, NET, FIGHTS, ACTS, evHello, evFr, netJoin, netCreate, netGoTo, lunHorseAt, lunHorseNear, squareItem: () => SQ.cur, castleTake,
+  SHD, RB, BLD, buildPending, updateBlocks, building: () => !!blockJob || pendingBlocks.length > 0, EV, NET, FIGHTS, ACTS, evHello, evFr, netJoin, netCreate, netGoTo, lunHorseAt, lunHorseNear, squareItem: () => SQ.cur, castleTake,
   get TT() { return TT; },
   LINE, LKEYS, lineX, lineOf, lineTrain, lineGo, lineItem, lineSpot, lineNext,
   OPT, setOpt, isDay, DAYS, SKY, W_M, PARK, CARB, carModelOf, carVisual,
@@ -273,7 +289,8 @@ window.__game = {
   look(yaw, pitch) { PL.yaw = yaw; PL.pitch = pitch; },
   // deterministic stepping for automated tests (rAF is throttled in hidden tabs)
   play() { startPlay(false); },
-  sim(n, codes = []) { for (const c of codes) keys[c] = true; for (let i = 0; i < n; i++) step(1 / 60); for (const c of codes) keys[c] = false; draw(); return this.info(); },
+  // simulated frames take no time, so the builder gets a whole block for each
+  sim(n, codes = []) { for (const c of codes) keys[c] = true; BLD.ms = BLD.near = 60; for (let i = 0; i < n; i++) step(1 / 60); BLD.ms = 3; BLD.near = 6; for (const c of codes) keys[c] = false; draw(); return this.info(); },
   aptToWorld, secToWorld: (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(ACT.sec.m),
   info: () => ({ v: VERSION, calls: renderer.info.render.drawCalls, tris: renderer.info.render.triangles, blocks: blocks.size, pos: [PL.x, PL.y, PL.z].map(v => +v.toFixed(2)), where: $('where').textContent })
 };

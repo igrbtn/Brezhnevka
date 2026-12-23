@@ -79,7 +79,19 @@ function kindVisual(color, kind) {
 // parked cars are drawn all together: one instanced body tinted per car and one instanced rest (glass, snow, chrome,
 // wheels, lamps) - about 8 draw calls for every parked car instead of 16 each. A car that moves gets its own model back.
 // each model has its own pair; PARK.lite is a light saloon for the tornado and the flying traffic
-const PARK = { body: null, lite: null, m: [], N: 96 };
+// l: the same models for the far side of the yard
+const PARK = { body: null, lite: null, m: [], l: [], N: 96 };
+function parkPool(bg, bm, rg, rm) {
+  const P = { s: slots(PARK.N) };
+  P.body = new THREE.InstancedMesh(bg, bm, PARK.N); P.rest = new THREE.InstancedMesh(rg, rm, PARK.N);
+  for (const im of [P.body, P.rest]) {
+    im.frustumCulled = false; im.castShadow = im === P.body; im.receiveShadow = true;
+    for (let i = 0; i < PARK.N; i++) im.setMatrixAt(i, _zeroM);
+    scene.add(im);
+  }
+  for (let i = 0; i < PARK.N; i++) P.body.setColorAt(i, W_M.car[0].color);
+  P.body.count = P.rest.count = 0; return P;
+}
 function parkInit() {
   const bm = W_M.car[0].clone(); bm.color.set(0xffffff); bendMat(bm);
   for (let k = 0; k < CARB.length; k++) {
@@ -99,24 +111,17 @@ function parkInit() {
       }
     });
     V.proxy.geometry.dispose();
-    const mats = [...rest.keys()], P = { s: slots(PARK.N) };
-    P.body = new THREE.InstancedMesh(mergeGeometries(body), bm, PARK.N);
-    P.rest = new THREE.InstancedMesh(mergeGeometries(mats.map(m => mergeGeometries(rest.get(m))), true), mats, PARK.N);
-    for (const im of [P.body, P.rest]) {
-      im.frustumCulled = false; im.castShadow = im === P.body; im.receiveShadow = true;
-      for (let i = 0; i < PARK.N; i++) im.setMatrixAt(i, _zeroM);
-      scene.add(im);
-    }
-    for (let i = 0; i < PARK.N; i++) P.body.setColorAt(i, W_M.car[0].color);
-    P.body.count = P.rest.count = 0; PARK.m.push(P);
+    const mats = [...rest.keys()], L = carLite(k);
+    PARK.m.push(parkPool(mergeGeometries(body), bm, mergeGeometries(mats.map(m => mergeGeometries(rest.get(m))), true), mats)); PARK.l.push(parkPool(L.body, bm, L.rest, L.mats)); if (!k) PARK.lite = L;
   }
   for (let k = 0; k < ZHIG.length; k++) PARK.m.push(zhigPark(k));
-  PARK.body = PARK.m[0].body; PARK.lite = carLite();
+  PARK.body = PARK.m[0].body;
 }
 const _pm = new THREE.Matrix4();
-function parkSet(C, on) {
+function parkSet(C, on, far = false) {
   if (!PARK.body) parkInit();
-  const P = PARK.m[C.V.model || 0];
+  if (on) C.far = far && !!PARK.l[C.V.model || 0];
+  const P = (C.far ? PARK.l : PARK.m)[C.V.model || 0];
   if (on) {
     const i = slotGet(P.s); if (i < 0) return;
     C.slot = i; const g = C.V.g;
@@ -371,7 +376,8 @@ function updateCars(dt) {
     const still = C.b.sleepState === CANNON.Body.SLEEPING;
     if (!still || !C.drawn) { syncCarVisual(C); C.drawn = true; }
     const park = still && !C.veh && !C.remoteBy && C !== DRIVE.car && !C.spec.kind;
-    if (park !== !!C.parked) parkSet(C, park);
+    if (park !== !!C.parked) parkSet(C, park, Math.hypot(C.b.position.x - PL.x, C.b.position.z - PL.z) > 36);
+    else if (park && PARK.l[C.V.model || 0]) { const d = Math.hypot(C.b.position.x - PL.x, C.b.position.z - PL.z); if (C.far ? d < 32 : d > 38) { parkSet(C, false); parkSet(C, true, !C.far); } }
     // a car left behind rolls to a stop and loses its wheels again
     if (C.parking && C.b.velocity.length() < 0.6) { C.veh.removeFromWorld(PHYS.world); C.veh = null; setDriveShape(C, false); C.parking = false; netParked(C); }
   }

@@ -51,21 +51,28 @@ function postTick() { const t = Math.tan(camera.fov * Math.PI / 360) / camera.zo
 // ---------- shaders are compiled in the background ----------
 // the renderer leaves a thing out until its shader is ready, so a new place appears a moment later instead of freezing the
 // game. Full-screen passes and reflections are drawn once or cover everything: those wait. n: how many are on the way
-const SHD = { n: 0, now: 0, warm: 0, f: 0 };
+const SHD = { n: 0, now: 0 };
 { const B = renderer.backend, make = B.createRenderPipeline.bind(B);
   const sink = { push(p) { SHD.n++; p.then(() => { if (--SHD.n === 0) { SH.warm = 3; SKY.dl.shadow.needsUpdate = true; } }); } };
   B.createRenderPipeline = (o, p) => make(o, p || (SHD.now || o.object.isQuadMesh ? null : sink)); }
-// the yard is prepared while the player is still at home: one look from above into a tiny picture of the same format
-function prewarm() {
-  if (SHD.warm || !(Q > 0)) return; SHD.warm = 1;
-  const rt = new THREE.RenderTarget(8, 8, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(8, 8) }), c = new THREE.PerspectiveCamera(130, 1, 1, 400), was = renderer.getRenderTarget(), tm = renderer.toneMapping;
-  c.position.set(camera.position.x, 70, camera.position.z + 40); c.lookAt(camera.position.x, 0, camera.position.z + 10); c.updateMatrixWorld();
-  renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(rt); renderer.render(scene, c); renderer.setRenderTarget(was); renderer.toneMapping = tm; rt.dispose();
-}
+// the first drawing of a thing costs a hundred times the next one (its shader text, buffers, bindings). A frame spends no more
+// than RB.max ms on newcomers, the nearest first, the rest wait for the next frame. left: how many were put off
+const RB = { max: 8, ms: 0, left: 0, had: false };
+{ const R = renderer, direct = R._renderObjectDirect;
+  R._renderObjectDirect = function (o, m, s, c, l, g, cl, id) {
+    if (SHD.now || o.isQuadMesh) return direct.call(R, o, m, s, c, l, g, cl, id);
+    const k = m.id * 4096 + R._currentRenderContext.id, S = o._drawn || (o._drawn = new Set());
+    if (S.has(k)) return direct.call(R, o, m, s, c, l, g, cl, id);
+    if (RB.ms > RB.max) { RB.left++; return undefined; }
+    const t0 = performance.now(); direct.call(R, o, m, s, c, l, g, cl, id); RB.ms += performance.now() - t0; S.add(k);
+    return undefined;
+  }; }
 function draw() {
-  renderer.info.reset();
+  renderer.info.reset(); RB.ms = RB.left = 0;
   renderer._nodes.nodeFrame.update();   // passes render once per node frame, and tests draw several frames in one tick
   if (POST.on) { postTick(); POST.comp.render(); } else renderer.render(scene, camera);
+  // the shadow map is drawn now and then: it has to come back for those it missed
+  if (RB.left) { RB.had = true; SKY.dl.shadow.needsUpdate = true; } else if (RB.had) { RB.had = false; SH.warm = 3; SKY.dl.shadow.needsUpdate = true; }
 }
 // what the shiny things reflect: a night sky, a warm band of the city, a few lamps
 function envBuild(day) {

@@ -209,12 +209,16 @@ function blockPlan(bx, bz) {
 const blocks = new Map();
 let homeSection = null;
 const yardAnims = [];
-function buildBlock(bx, bz) {
-  const key = bx + ',' + bz, plan = blockPlan(bx, bz);
-  const G = group(bx * BLOCK, 0, bz * BLOCK, 0, scene); G.name = 'block' + key;
+// only the top of a snow bank is above the ground
+const bankGeo = () => new THREE.SphereGeometry(1, 14, 4, 0, 6.2832, 0, 0.9);
+// a block is built in slices of a few milliseconds, out of sight until it is whole. Between the slices the world goes on, so
+// the random row and the owner of new walls belong to the job and are put in place only while it works
+function* blockParts(J) {
+  const { bx, bz, plan } = J, key = J.key;
+  const G = group(bx * BLOCK, 0, bz * BLOCK, 0, scene); G.name = 'block' + key; G.visible = false;
   const B = { key, bx, bz, g: G, cols: [], surfs: [], sections: [], lamps: [], lampL: [], anims: [], porch: [], props: [], cars: [] };
-  BUILD = B; B.park = !!plan.park;
-  withSeed(plan.h, () => {
+  J.B = BUILD = B; B.park = !!plan.park;
+  {
     // roads on the west and south edges; some segments are missing, which turns crossings into T-junctions
     const rw = roadW(bx, bz), rs = roadS(bx, bz);
     mesh(quadsGeo([[-ROAD / 2, ROAD / 2, -ROAD / 2, ROAD / 2]], (u, v) => [u, 0.012, v], [0, 1, 0]), W_M.asphalt, 0, 0, 0, G, { cast: false });
@@ -223,12 +227,14 @@ function buildBlock(bx, bz) {
     if (rw) bnd(ROAD / 2, ROAD / 2 + 0.25, 0, 0.14, ROAD / 2, BLOCK - ROAD / 2, M.grey, G);
     if (rs) bnd(ROAD / 2, BLOCK - ROAD / 2, 0, 0.14, ROAD / 2, ROAD / 2 + 0.25, M.grey, G);
     // snow banks along the roads
-    if (rw) for (let i = 0; i < 16; i++) { const s = sph(1, M.snow, ROAD / 2 + 0.8, -0.55, rr(8, 92), G, { cast: false }); s.scale.set(0.8, 0.8, rr(2, 4)); }
-    if (rs) for (let i = 0; i < 16; i++) { const s = sph(1, M.snow, rr(8, 92), -0.55, ROAD / 2 + 0.8, G, { cast: false }); s.scale.set(rr(2, 4), 0.8, 0.8); }
+    if (rw) for (let i = 0; i < 16; i++) { const s = mesh(bankGeo(), M.snow, ROAD / 2 + 0.8, -0.55, rr(8, 92), G, { cast: false }); s.scale.set(0.8, 0.8, rr(2, 4)); }
+    if (rs) for (let i = 0; i < 16; i++) { const s = mesh(bankGeo(), M.snow, rr(8, 92), -0.55, ROAD / 2 + 0.8, G, { cast: false }); s.scale.set(rr(2, 4), 0.8, 0.8); }
     if (!rw) funStrip(B, G, 'z');
     if (!rs) funStrip(B, G, 'x');
-    plan.bld.forEach(([x, z, ry, n, kind], j) => kind ? buildRuin(B, G, x, z, ry, n, j, kind) : buildBuilding(B, G, x, z, ry, n, j, plan));
+    yield;
+    for (const [j, [x, z, ry, n, kind]] of plan.bld.entries()) { if (kind) buildRuin(B, G, x, z, ry, n, j, kind); else buildBuilding(B, G, x, z, ry, n, j, plan); yield; }
     if (plan.castle) buildCastle(B, G); else if (plan.square) buildSquare(B, G); else if (plan.lot) buildLot(B, G); else if (plan.park) { /* 54_luna and the like put one moving copy here */ } else buildYard(B, G, plan);
+    yield;
     // a few parked cars along the walkways
     const used = [];
     for (let i = 0; i < (plan.open ? 0 : 5); i++) {
@@ -246,7 +252,8 @@ function buildBlock(bx, bz) {
     else if (B.cars.length && weirdAt((bx + 0.5) * BLOCK, (bz + 0.5) * BLOCK) > 0.2 && hash2(bx * 17 + 3, bz * 19 + 5) % 3 === 0) B.cars[0].kind = ['tank', 'truck', 'fly'][hash2(bx, bz * 7) % 3];
     // and one flying car waits at the home house
     else if (bx === 0 && bz === 0 && B.cars.length) { B.cars[0].kind = 'fly'; if (SQ.wins && B.cars.length > 1) B.cars[1].kind = 'sleigh'; }
-  });
+  }
+  rnd = J.out; J.seeded = false; yield;
   // lamp glows: one Points per block, light pools merged into one mesh
   if (B.lamps.length) {
     const im = dyn(new THREE.InstancedMesh(lampGeo(), [W_M.pole, W_M.lampHead], B.lampL.length));
@@ -261,12 +268,20 @@ function buildBlock(bx, bz) {
     const cm = new THREE.Mesh(mergeGeometries(cone), W_M.cone); cm.renderOrder = 2; dyn(cm); G.add(cm); B.lampCone = cm; B.coneV = cone[0].attributes.position.count; cone.forEach(p => p.dispose());
   }
   if (B.porch.length) G.add(dots(new Float32Array(B.porch.flatMap(p => [p.x, p.y, p.z])), W_M.porchGlow));
-  bakeStatic(G);
+  yield; yield* bakeParts(G);
   weirdBlock(B, G);
   portalBlock(B, G);
-  BUILD = null;
+  G.visible = true;
   blocks.set(key, B);
-  return B;
+}
+let blockJob = null;
+function blockStart(bx, bz) { const plan = blockPlan(bx, bz), J = { bx, bz, plan, key: bx + ',' + bz, R: mulberry(plan.h), seeded: true, out: null, B: null }; J.it = blockParts(J); return J; }
+function blockSlice(J) { const r0 = rnd, b0 = BUILD; J.out = r0; if (J.seeded) rnd = J.R; BUILD = J.B; try { return J.it.next().done; } finally { rnd = r0; BUILD = b0; } }
+function buildBlock(bx, bz) {
+  const key = bx + ',' + bz, mine = blockJob && blockJob.key === key, J = mine ? blockJob : blockStart(bx, bz);
+  if (mine) blockJob = null;
+  while (!blockSlice(J)) { /* all at once */ }
+  return J.B;
 }
 // 3, 5, 7 or 9 floors per building; the home house always has 9
 function floorsOf(B, j) { if (isRuin(B.bx, B.bz)) return j === 2 ? RUIN_DECK : 5; return (B.bx === 0 && B.bz === 0 && j === 0) ? FLOORS : [3, 5, 5, 7, 9, 9, 9][hash2(B.bx * 31 + j * 7, B.bz * 17 + 3) % 7]; }
@@ -360,7 +375,7 @@ function lampGeo() {
   const ni = (g) => g.index ? g.toNonIndexed() : g;
   const pole = new THREE.CylinderGeometry(0.08, 0.12, 7, 8).translate(0, 3.5, 0);
   const arm = new THREE.BoxGeometry(1.4, 0.06, 0.06).rotateZ(0.1).translate(-0.6, 6.9, 0);
-  const head = new RoundedBoxGeometry(0.5, 0.14, 0.26, 2, 0.05).translate(-1.2, 6.86, 0);
+  const head = new THREE.BoxGeometry(0.5, 0.14, 0.26).translate(-1.2, 6.86, 0);
   const lens = new THREE.BoxGeometry(0.4, 0.03, 0.18).translate(-1.2, 6.78, 0);
   const strip = (g) => { for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); return g; };
   _lampGeo = mergeGeometries([mergeGeometries([pole, arm, head].map(ni).map(strip)), strip(ni(lens))], true);
@@ -571,15 +586,18 @@ function updateBlocks(px, pz, force) {
   return true;
 }
 const pendingBlocks = [];
-function nearPending() { const [bx, bz] = curBlock.split(',').map(Number), [x, z] = pendingBlocks[0]; return Math.max(Math.abs(x - bx), Math.abs(z - bz)) <= 1; }
+// BLD.ms: how long the builder may work in one frame; the block the player is about to enter gets more
+const BLD = { ms: 3, near: 6 };
 function buildPending() {
-  while (pendingBlocks.length) {
-    const [x, z] = pendingBlocks.shift();
-    if (blocks.has(x + ',' + z)) continue;
-    buildBlock(x, z);
-    // a neighbour of the player's block brings its walls and cars with it
-    const [bx, bz] = curBlock.split(',').map(Number);
-    if (Math.max(Math.abs(x - bx), Math.abs(z - bz)) <= 1) { refreshCols(); syncDynamic(); }
+  const t0 = performance.now();
+  while (blockJob || pendingBlocks.length) {
+    const [bx, bz] = curBlock.split(',').map(Number), ring = (x, z) => Math.max(Math.abs(x - bx), Math.abs(z - bz));
+    if (!blockJob) { const [x, z] = pendingBlocks.shift(); if (blocks.has(x + ',' + z)) continue; blockJob = blockStart(x, z); }
+    const J = blockJob, near = ring(J.bx, J.bz) <= 1;
+    while (!blockSlice(J)) if (performance.now() - t0 > (near ? BLD.near : BLD.ms)) return;
+    blockJob = null;
+    // a neighbour of the player's block brings its walls and cars with it; one that was left behind meanwhile goes at once
+    if (near) { refreshCols(); syncDynamic(); } else if (ring(J.bx, J.bz) > fullR()) disposeBlock(J.B);
     return;
   }
 }

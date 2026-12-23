@@ -61,7 +61,11 @@ function mesh(geo, mat, x = 0, y = 0, z = 0, parent = scene, o = {}) {
 const box = (w, h, d, mat, x, y, z, p, o) => mesh(new THREE.BoxGeometry(w, h, d), mat, x, y, z, p, o);
 const rbox = (w, h, d, r, mat, x, y, z, p, o) => mesh(new RoundedBoxGeometry(w, h, d, 2, Math.max(0.001, Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001))), mat, x, y, z, p, o);
 const cyl = (rt, rb, h, mat, x, y, z, p, seg = 16, o) => mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat, x, y, z, p, o);
-const sph = (r, mat, x, y, z, p, o) => mesh(new THREE.SphereGeometry(r, 14, 10), mat, x, y, z, p, o);
+// a lamp the size of a fist needs no 250 triangles, and there are thousands of them
+const sph = (r, mat, x, y, z, p, o) => mesh(r < 0.2 ? new THREE.SphereGeometry(r, 8, 6) : new THREE.SphereGeometry(r, 14, 10), mat, x, y, z, p, o);
+// what is hidden stays as it was: three walks through every hidden park and flat each frame otherwise. Shown again, it is
+// brought up to date by the same frame
+{ const P = THREE.Object3D.prototype, was = P.updateMatrixWorld; P.updateMatrixWorld = function (force) { if (this.visible || force) was.call(this, force); }; }
 const bnd = (x0, x1, y0, y1, z0, z1, mat, p, o) => box(x1 - x0, y1 - y0, z1 - z0, mat, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, p, o);
 function group(x = 0, y = 0, z = 0, ry = 0, parent = scene) { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; parent.add(g); return g; }
 const lathe = (pts, seg = 24) => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg);
@@ -449,11 +453,12 @@ function loopGain(key, v) { const L = AU.loops[key]; if (L && AU.ctx) L.g.gain.s
 
 // ---------- static batching ----------
 // merges static meshes per material so a whole apartment costs a few dozen draw calls
-function bakeStatic(root) {
+function bakeStatic(root) { for (const _ of bakeParts(root)) void _; }
+function* bakeParts(root) {
   root.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
-  const buckets = new Map(), remove = [];
-  root.traverse(o => {
+  const buckets = new Map(), remove = [], all = []; root.traverse(o => { all.push(o); });
+  const put = (o) => {
     if (!o.isMesh || o.isInstancedMesh || o.userData.it || o.userData.keep || Array.isArray(o.material) || o.material.transparent) return;
     for (let p = o; p && p !== root; p = p.parent) if (p.userData.dyn) return;
     const key = o.material.uuid + (o.castShadow ? 'c' : '') + (o.receiveShadow ? 'r' : '');
@@ -464,12 +469,13 @@ function bakeStatic(root) {
     g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
     if (!buckets.has(key)) buckets.set(key, { mat: o.material, cast: o.castShadow, recv: o.receiveShadow, geos: [] });
     buckets.get(key).geos.push(g); remove.push(o);
-  });
+  };
+  for (let i = 0; i < all.length; i++) { put(all[i]); if (i % 24 === 23) yield; }
   for (const o of remove) o.parent.remove(o);
   for (const b of buckets.values()) {
     const geo = mergeGeometries(b.geos, false); b.geos.forEach(g => g.dispose());
     if (!geo) continue;
-    const m = new THREE.Mesh(geo, b.mat); m.castShadow = b.cast; m.receiveShadow = b.recv; root.add(m);
+    const m = new THREE.Mesh(geo, b.mat); m.castShadow = b.cast; m.receiveShadow = b.recv; m.matrixAutoUpdate = false; root.add(m); yield;
   }
 }
 

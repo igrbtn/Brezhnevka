@@ -97,9 +97,9 @@ function carWheel() {
   tyre.userData.shared = true; CAR_W.tyre = tyre; CAR_W.rim = one(rim); CAR_W.dark = one(dark); return CAR_W;
 }
 function carShellInto(g, k, paint) { for (const P of carTemplate(k).parts) mesh(P.geo, P.mat === W_M.car[0] ? paint : P.mat, 0, 0, 0, g, { cast: P.cast }); }
-// the same saloon for the sky and the tornado, a tenth of the triangles: body, and glass, wheels and lamps in two groups
-function carLite() {
-  const T = carTemplate(0), D = CARB[0], ni = (g) => { g = g.index ? g.toNonIndexed() : g.clone(); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); return g; };
+// the same car for the sky, the tornado and the far end of a yard, a tenth of the triangles: body, and glass, wheels and lamps in two groups
+function carLite(k = 0) {
+  const T = carTemplate(k), D = CARB[k], ni = (g) => { g = g.index ? g.toNonIndexed() : g.clone(); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); return g; };
   const sw = (g, k) => { g = ni(g); const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, (k + 0.5) / 4, 0.25); return g; };
   const body = mergeGeometries([ni(carShell(D, true)), ni(new THREE.BoxGeometry(D.ft - D.rt + 0.1, 0.06, 2 * D.zt + 0.06).translate((D.ft + D.rt) / 2, D.roof, 0))]);
   const m = [sw(T.head, 3), sw(T.tail, 2), sw(new THREE.BoxGeometry(3.6, 0.12, 1.3).translate(0, 0.27, 0), 0), sw(new THREE.BoxGeometry(4.2, 0.12, 1.6).translate(0, 0.42, 0), 0)];

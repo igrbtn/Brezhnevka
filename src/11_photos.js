@@ -1,7 +1,7 @@
 // ===== photographed surfaces (Poly Haven, CC0), packed by tools/pack_textures.py and put into the page by build.py =====
 // r and g carry the slopes, b the brightness around 0.5, so the colours stay ours and one picture does the work of two
 const PHOTO = {};
-{ const src = /*__TEX__*/{};
+{ const src = Object.fromEntries([...document.querySelectorAll('script[data-tex]')].map(s => { const u = s.textContent; s.remove(); return [s.dataset.tex, u]; }));
   await Promise.all(Object.entries(src).map(async ([k, url]) => {
     const im = new Image(); im.src = url; await im.decode();
     const x = new THREE.Texture(im); x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = maxAniso; x.colorSpace = !['snow', 'wall', 'road', 'zh_nor', 'zh_mr'].includes(k) ? THREE.SRGBColorSpace : THREE.NoColorSpace; x.needsUpdate = true;
