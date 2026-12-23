@@ -801,3 +801,18 @@ def test_dino_park_fence_closes_at_the_corners(game):
       const gap = [0, 1, 2, 3].map(i => { const a = i < 2, w = i % 2 ? 39.5 : -39.5, S = L.filter(c => a ? Math.abs((c.z0 + c.z1) / 2 - w) < 0.01 : Math.abs((c.x0 + c.x1) / 2 - w) < 0.01).map(c => a ? [c.x0, c.x1] : [c.z0, c.z1]).sort((p, q) => p[0] - q[0]); let m = 0; for (let k = 1; k < S.length; k++) m = Math.max(m, S[k][0] - S[k - 1][1]); return [S[0][0], S[S.length - 1][1], m]; }); return gap; }""")
     for i, (lo, hi, gap) in enumerate(r):
         assert abs(lo + 39.65) < 0.05 and abs(hi - 39.65) < 0.05 and (gap < 0.01 or i == 1 and gap < 9), r
+
+
+def test_princess_thanks_the_hero_after_the_dragon(game):
+    """She steps out of the sparks, walks up, thanks, kisses once and leaves; the hero only has to stand there."""
+    r = ev(game, "() => { " + DRAGON + """ g.castleTreasure(C); g.sim(1200); at(-6, 0, 16); const D = g.DRG.d; D.me = 99; for (let i = 0; i < 60 && D.st !== 'die'; i++) g.drgHurt(0.03, D.x, D.y + 2, D.z, true); const seen = []; let near = 9, f = 0;
+      for (; g.PRN.st && f < 60 * 60; f++) { if (f % 90 === 0 && g.PL.ground) g.jump(); g.sim(1); const P = g.PRN; if (P.st && seen[seen.length - 1] !== P.st) seen.push(P.st); if (P.st === 'kiss') near = Math.min(near, Math.hypot(P.x - g.PL.x, P.z - g.PL.z)); }
+      let hats = 0; g.PRN.g.traverse(o => { if (o.isMesh && o.material === g.hatRes().m) hats++; });
+      return { seen, n: g.PRN.n, near, shown: g.PRN.g.visible, hats, s: f / 60 }; }""")
+    assert r["seen"] == ["wait", "come", "thank", "kiss", "wave"] and r["n"] == 1 and r["near"] < 1.75 and not r["shown"] and r["hats"] and r["s"] < 40, r
+    assert not game.errors
+
+
+def test_picture_has_contact_shadows_and_relief(game):
+    r = ev(game, "() => { const g = __game, P = g.POST; if (!P.comp) return null; return [P.ao.enabled, !!P.comp.renderTarget1.depthTexture, !!P.comp.renderTarget2.depthTexture, !!g.W_M.front.userData.wall, !!g.W_M.ground.userData.sparkle, !!g.W_M.fir.map]; }")
+    assert r is None or all(r), r

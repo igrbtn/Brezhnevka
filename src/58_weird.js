@@ -24,28 +24,64 @@ const BEND_VS = `vec4 mvPosition = vec4( transformed, 1.0 );
 mvPosition = modelViewMatrix * mvPosition;
 { float bd = max(0.0, length(mvPosition.xz) - 30.0); mvPosition.y += uBend * bd * bd / (1.0 + bd / 150.0); }
 gl_Position = projectionMatrix * mvPosition;`;
+// one tiling texture carries the slopes (rg) and the height (b) of a lumpy surface; at several scales it is drifted snow,
+// stretched down a wall it is streaks of rain
+let _relief = null;
+function reliefTex() {
+  if (_relief) return _relief;
+  const N = 512, H = new Float32Array(N * N);
+  let s = 90210; const rn = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  for (const [c, a] of [[5, 0.5], [11, 0.3], [23, 0.17], [53, 0.09], [127, 0.05]]) {
+    const G = Float32Array.from({ length: c * c }, rn), k = c / N, sm = t => t * t * (3 - 2 * t);
+    for (let y = 0; y < N; y++) { const v = y * k, j = v | 0, fy = sm(v - j), j0 = j * c, j1 = (j + 1) % c * c; for (let x = 0; x < N; x++) { const u = x * k, i = u | 0, fx = sm(u - i), i1 = (i + 1) % c, p = G[j0 + i], q = G[j1 + i]; H[y * N + x] += a * ((p + (G[j0 + i1] - p) * fx) * (1 - fy) + (q + (G[j1 + i1] - q) * fx) * fy); } }
+  }
+  const D = new Uint8Array(N * N * 4), b = v => Math.max(0, Math.min(255, v));
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, o = i * 4; D[o] = b(128 + (H[y * N + (x + 1) % N] - H[y * N + (x + N - 1) % N]) * 1500); D[o + 1] = b(128 + (H[(y + 1) % N * N + x] - H[(y + N - 1) % N * N + x]) * 1500); D[o + 2] = b((H[i] - 0.2) / 0.7 * 255); D[o + 3] = 255; }
+  const T = new THREE.DataTexture(D, N, N, THREE.RGBAFormat); T.wrapS = T.wrapT = THREE.RepeatWrapping; T.magFilter = THREE.LinearFilter; T.minFilter = THREE.LinearMipmapLinearFilter; T.generateMipmaps = true; T.anisotropy = maxAniso; T.needsUpdate = true;
+  return (_relief = T);
+}
+const REL_SNOW = `{ vec3 vup = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz; float up = smoothstep(0.35, 0.85, dot(normal, vup));
+  vec3 r1 = texture2D(uRel, vGw.xz * 0.62).xyz, r2 = texture2D(uRel, vGw.zx * vec2(0.113, -0.113) + 0.37).xyz, r3 = texture2D(uRel, vGw.xz * 0.023 + 0.71).xyz;
+  vec2 sl = (r1.xy - 0.502) * 0.34 + vec2(-(r2.y - 0.502), r2.x - 0.502) * 0.62 + (r3.xy - 0.502) * 0.5;
+  normal = normalize(normal - (viewMatrix * vec4(sl.x, 0.0, sl.y, 0.0)).xyz * up);
+  float hh = r1.z * 0.3 + r2.z * 0.45 + r3.z * 0.25; diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.70, 0.78, 0.92), vec3(1.08, 1.07, 1.05), smoothstep(0.25, 0.7, hh)), up); }`;
+const REL_WALL = `if (roughnessFactor > 0.5) { vec3 wn = inverseTransformDirection(normal, viewMatrix); vec2 wp = abs(wn.x) > abs(wn.z) ? vGw.zy : vGw.xy;
+  vec3 r1 = texture2D(uRel, wp * 0.9).xyz; float dr = texture2D(uRel, wp * vec2(0.31, 0.024) + 0.2).z, bl = texture2D(uRel, wp * 0.055 + 0.6).z;
+  vec3 tx = abs(wn.x) > abs(wn.z) ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+  normal = normalize(normal - ((viewMatrix * vec4(tx, 0.0)).xyz * (r1.x - 0.502) + (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz * (r1.y - 0.502)) * 0.22);
+  diffuseColor.rgb *= (0.88 + 0.2 * r1.z) * mix(vec3(0.68, 0.66, 0.64), vec3(1.06), smoothstep(0.22, 0.6, dr)) * mix(vec3(0.86, 0.88, 0.92), vec3(1.05, 1.03, 1.0), bl); }`;
+const REL_FROST = `{ float up = dot(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); vec3 r1 = texture2D(uRel, vGw.xz * 0.9).xyz; float fr = smoothstep(0.62, 0.95, up + (r1.z - 0.5) * 0.5);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.85, 0.94), fr * 0.92); roughnessFactor = mix(roughnessFactor, 0.95, fr); metalnessFactor *= 1.0 - fr; normal = normalize(normal - (viewMatrix * vec4(r1.x - 0.502, 0.0, r1.y - 0.502, 0.0)).xyz * 0.4 * fr); }`;
 const _bent = new WeakSet();
 function bendMat(m) {
   if (!m || _bent.has(m) || m.isShaderMaterial || m.isSpriteMaterial) return;
   if (!(m.isMeshStandardMaterial || m.isMeshBasicMaterial || m.isPointsMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial)) return;
   _bent.add(m);
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uBend = WEIRD.bend;
+    sh.uniforms.uBend = WEIRD.bend; const U = m.userData;
     sh.vertexShader = 'uniform float uBend;\n' + sh.vertexShader.replace('#include <project_vertex>', BEND_VS);
-    if (!m.userData.sparkle) return;
+    if (U.beam) {
+      sh.vertexShader = 'varying float vRim;\n' + sh.vertexShader.replace('gl_Position = projectionMatrix * mvPosition;', 'gl_Position = projectionMatrix * mvPosition; vRim = dot(normalize(normalMatrix * normal), normalize(mvPosition.xyz));');
+      sh.fragmentShader = 'varying float vRim;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'diffuseColor.a *= pow(clamp(abs(vRim), 0.0, 1.0), 4.0);\n#include <opaque_fragment>');
+      return;
+    }
+    if (!U.sparkle && !U.wall && !U.frost) return;
+    sh.uniforms.uRel = { value: reliefTex() };
     sh.vertexShader = 'varying vec3 vGw;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
       { vec4 gw = vec4(transformed, 1.0);
       #ifdef USE_INSTANCING
         gw = instanceMatrix * gw;
       #endif
       vGw = (modelMatrix * gw).xyz; }`);
+    sh.fragmentShader = 'uniform sampler2D uRel;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (U.sparkle ? REL_SNOW : U.wall ? REL_WALL : REL_FROST));
+    if (!U.sparkle) { sh.fragmentShader = 'varying vec3 vGw;\n' + sh.fragmentShader; return; }
     sh.fragmentShader = 'varying vec3 vGw;\nfloat gh(vec3 p){ p = fract(p * 0.3183 + vec3(0.1, 0.17, 0.13)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }\n'
       + sh.fragmentShader.replace('#include <opaque_fragment>', `{ vec3 toC = cameraPosition - vGw; float gd = length(toC);
         if (gd < 16.0) { vec3 cell = floor(vGw * 28.0); float g0 = gh(cell); float tw = pow(max(0.0, sin(g0 * 60.0 + dot(toC / gd, vec3(23.0, 31.0, 19.0)))), 12.0);
           outgoingLight += step(0.975, g0) * tw * (reflectedLight.directDiffuse + 0.02) * 9.0 * smoothstep(16.0, 5.0, gd); } }
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => (m.userData.sparkle ? 'bend-sparkle' : 'bend');
+  m.customProgramCacheKey = () => { const U = m.userData; return U.beam ? 'bend-beam' : U.sparkle ? 'bend-sparkle' : U.wall ? 'bend-wall' : U.frost ? 'bend-frost' : 'bend'; };
   m.needsUpdate = true;
 }
 function bendTree(root) { root.traverse(o => { if (o.material) for (const m of [].concat(o.material)) bendMat(m); }); }

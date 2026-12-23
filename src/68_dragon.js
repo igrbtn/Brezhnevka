@@ -169,7 +169,7 @@ function drgWin() {
   DRG.wins++; try { localStorage.setItem('brezh.dragon.v1', DRG.wins); } catch (e) { /* private mode */ }
   drgHud(); drgRoar(1); toast(t('dragon.win'), 6);
   for (const [i, f] of [523, 659, 784, 1047, 1319, 1568].entries()) tone(f, 0.55, 0.11, 'triangle', 0.9 + i * 0.14);
-  D.C.showT = 9; D.C.foe = 0;
+  D.C.showT = 9; D.C.foe = 0; prnCome(D.x, D.z);
 }
 let _drgBallM = null;
 function drgSpit(D) {

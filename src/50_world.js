@@ -6,7 +6,7 @@ const STREETS_Z = [t('world.pr_mira'), t('world.ul_lenina'), t('world.ul_komsomo
 // ---------- facade atlas: 4 sections = 76 m by 27 m ----------
 function facadeAtlas(back) {
   const W = isTouch ? 2048 : 3072, H = isTouch ? 720 : 1080, sx = W / 76, sy = H / BLD_H, px = W / 2048;
-  const ro = document.createElement('canvas'); ro.width = W / 2; ro.height = H / 2; const q = ro.getContext('2d'); q.scale(0.5, 0.5); q.fillStyle = '#00f000'; q.fillRect(0, 0, W, H);
+  const ro = document.createElement('canvas'); ro.width = W / 2; ro.height = H / 2; const q = ro.getContext('2d'); q.scale(0.5, 0.5); q.fillStyle = '#b0f000'; q.fillRect(0, 0, W, H);
   const base = document.createElement('canvas'); base.width = W; base.height = H;
   const em = document.createElement('canvas'); em.width = W; em.height = H;
   const g = base.getContext('2d'), e = em.getContext('2d');
@@ -19,6 +19,10 @@ function facadeAtlas(back) {
   for (let x = 0; x <= 76; x += 3.17) { g.beginPath(); g.moveTo(X(x), Y(F1)); g.lineTo(X(x), Y(BLD_H - 0.6)); g.stroke(); }
   for (let i = 0; i < 6; i++) { g.fillStyle = `rgba(80,70,60,${rr(0.04, 0.1).toFixed(2)})`; g.fillRect(rr(0, W), Y(BLD_H), rr(10, 30), H * rr(0.3, 0.9)); }
   g.fillStyle = '#8a867c'; g.fillRect(0, 0, W, Y(BLD_H - 0.6));
+  // the seams between the panels are sunk
+  q.strokeStyle = '#30f000'; q.lineWidth = 4 * px;
+  for (let k = 1; k <= FLOORS + 1; k++) { const y = Y(floorY(k) - 0.05); q.beginPath(); q.moveTo(0, y); q.lineTo(W, y); q.stroke(); }
+  for (let x = 0; x <= 76; x += 3.17) { q.beginPath(); q.moveTo(X(x), Y(F1)); q.lineTo(X(x), Y(BLD_H - 0.6)); q.stroke(); }
   const warm = ['#ffcf7a', '#ffb860', '#ffd890', '#f5a050', '#ffe2a8', '#9ab8ff'];
   // every panel a little different from its neighbour
   for (let x = 0; x < 76; x += 3.17) for (let k = 0; k <= FLOORS; k++) { g.fillStyle = rnd() < 0.5 ? `rgba(255,248,230,${(rnd() * 0.07).toFixed(3)})` : `rgba(40,44,60,${(rnd() * 0.1).toFixed(3)})`; g.fillRect(X(x) + 1, Y(floorY(k + 1)) + 1, 3.17 * sx - 2, FH * sy - 2); }
@@ -27,7 +31,8 @@ function facadeAtlas(back) {
     const l = X(x0), tp = Y(y1), w = X(x1) - l, hh = Y(y0) - tp;
     g.fillStyle = 'rgba(30,30,36,.35)'; g.fillRect(l - 4 * px, tp - 4 * px, w + 8 * px, hh + 7 * px);
     g.fillStyle = frame; g.fillRect(l - 2 * px, tp - 2 * px, w + 4 * px, hh + 4 * px);
-    q.fillStyle = '#002000'; q.fillRect(l, tp, w, hh);
+    q.fillStyle = '#f0c000'; q.fillRect(l - 5 * px, tp + hh, w + 10 * px, 5 * px); q.fillStyle = '#30a000'; q.fillRect(l - 3 * px, tp - 3 * px, w + 6 * px, hh + 3 * px); q.fillStyle = '#302000'; q.fillRect(l, tp, w, hh);
+    { const dg = g.createLinearGradient(0, tp + hh, 0, tp + hh + 26 * px); dg.addColorStop(0, 'rgba(48,44,40,.34)'); dg.addColorStop(1, 'rgba(48,44,40,0)'); g.fillStyle = dg; for (const o of [0, w * 0.5, w - 5 * px]) g.fillRect(l + o, tp + hh, rr(3, 9) * px, 26 * px); }
     const lit = rnd() < litP;
     const gr = g.createLinearGradient(l, tp, l + w * 0.4, tp + hh); gr.addColorStop(0, lit ? '#6a5838' : '#2c3850'); gr.addColorStop(1, lit ? '#4a3a24' : '#10151f');
     g.fillStyle = gr; g.fillRect(l, tp, w, hh);
@@ -82,18 +87,18 @@ function facadeAtlas(back) {
   const em2 = mk(em, true);
   // a rim of snow along the roof edge with icicles under it
   g.fillStyle = '#e2eaf6'; g.fillRect(0, 0, W, 4 * px); for (let i = 0; i < 260; i++) g.fillRect(rnd() * W, 0, 1.4 * px, rr(5, 13) * px);
-  return std({ map: mk(base, true), emissiveMap: em2, emissive: 0xffffff, emissiveIntensity: 1.35, roughness: 1, roughnessMap: mk(ro, false), metalness: 0 });
+  const rel = mk(ro, false);
+  return std({ map: mk(base, true), emissiveMap: em2, emissive: 0xffffff, emissiveIntensity: 1.35, roughness: 1, roughnessMap: rel, bumpMap: rel, bumpScale: 3, metalness: 0 });
 }
 const W_M = {};
 function initWorldMaterials() {
   W_M.front = withSeed(11, () => facadeAtlas(false));
   W_M.back = withSeed(12, () => facadeAtlas(true));
   W_M.gable = std({ map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#b3afa4'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(60,58,52,.5)'; g.lineWidth = 3; for (let y = 0; y < h; y += 26) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } for (let x = 0; x < w; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } noise(g, w, h, 16); }, [1 / 10, 1 / 10]), roughness: 0.95 });
-  const bumpT = (n, k, rep) => canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#808080'; g.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { const x = rnd() * w, y = rnd() * h, r = rr(k * 0.4, k), c = rnd() < 0.5 ? 255 : 0; for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) { if (x + ox < -k || x + ox > w + k || y + oy < -k || y + oy > h + k) continue; const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r); gr.addColorStop(0, `rgba(${c},${c},${c},.22)`); gr.addColorStop(1, `rgba(${c},${c},${c},0)`); g.fillStyle = gr; g.fillRect(x + ox - r, y + oy - r, 2 * r, 2 * r); } } noise(g, w, h, 20); }, rep, false);
-  W_M.snowBump = bumpT(160, 34, [1 / 6, 1 / 6]);
-  M.snow.bumpMap = W_M.snowBump; M.snow.bumpScale = 1.2; M.snow.userData.sparkle = true;
+  M.snow.userData.sparkle = true;
+  for (const m of [W_M.front, W_M.back, W_M.gable]) m.userData.wall = true;
   // a roof under trodden snow, bitumen showing through
-  W_M.roof = std({ map: canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#cfd8e6'; g.fillRect(0, 0, w, h); for (let i = 0; i < 26; i++) { const x = rr(60, w - 60), y = rr(60, h - 60), r = rr(16, 58), gr = g.createRadialGradient(x, y, r * 0.2, x, y, r); gr.addColorStop(0, 'rgba(52,54,62,.8)'); gr.addColorStop(0.7, 'rgba(70,74,84,.45)'); gr.addColorStop(1, 'rgba(120,130,146,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); } g.strokeStyle = 'rgba(60,64,74,.28)'; g.lineWidth = 2; for (let x = 0; x < w; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } noise(g, w, h, 20); }, [1 / 13, 1 / 13]), bumpMap: W_M.snowBump, bumpScale: 1, roughness: 0.95 });
+  W_M.roof = std({ map: canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#cfd8e6'; g.fillRect(0, 0, w, h); for (let i = 0; i < 26; i++) { const x = rr(60, w - 60), y = rr(60, h - 60), r = rr(16, 58), gr = g.createRadialGradient(x, y, r * 0.2, x, y, r); gr.addColorStop(0, 'rgba(52,54,62,.8)'); gr.addColorStop(0.7, 'rgba(70,74,84,.45)'); gr.addColorStop(1, 'rgba(120,130,146,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); } g.strokeStyle = 'rgba(60,64,74,.28)'; g.lineWidth = 2; for (let x = 0; x < w; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } noise(g, w, h, 20); }, [1 / 13, 1 / 13]), roughness: 0.95 });
   W_M.roof.userData.sparkle = true;
   // a winter road: two dark wheel tracks, packed snow between and beside them, patches of ice that mirror the lamps
   const ice = []; for (let i = 0; i < 26; i++) ice.push([rnd() * 512, rnd() * 512, rr(26, 90), 0.35 + rnd() * 0.5]);
@@ -107,7 +112,7 @@ function initWorldMaterials() {
   };
   W_M.asphalt = std({ map: canvasTex(512, 512, (g, w, h) => road(g, w, h, false), [1 / 12, 1 / 12]), roughnessMap: canvasTex(512, 512, (g, w, h) => road(g, w, h, true), [1 / 12, 1 / 12], false), roughness: 1, metalness: 0 });
   W_M.path = std({ map: canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#9aa0aa'; g.fillRect(0, 0, w, h); noise(g, w, h, 30); g.fillStyle = 'rgba(235,240,248,.55)'; for (let i = 0; i < 40; i++) g.fillRect(rr(0, w), rr(0, h), rr(3, 18), rr(2, 8)); }, [1 / 4, 1 / 4]), roughness: 0.9 });
-  W_M.ground = std({ map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#d8e0ec'; g.fillRect(0, 0, w, h); noise(g, w, h, 22); g.fillStyle = 'rgba(160,175,200,.18)'; for (let i = 0; i < 60; i++) { g.beginPath(); g.ellipse(rr(0, w), rr(0, h), rr(6, 30), rr(3, 10), rnd() * 3, 0, 7); g.fill(); } }, [1 / 8, 1 / 8]), bumpMap: W_M.snowBump, bumpScale: 1.6, roughness: 0.92 });
+  W_M.ground = std({ map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#d8e0ec'; g.fillRect(0, 0, w, h); noise(g, w, h, 22); g.fillStyle = 'rgba(160,175,200,.18)'; for (let i = 0; i < 60; i++) { g.beginPath(); g.ellipse(rr(0, w), rr(0, h), rr(6, 30), rr(3, 10), rnd() * 3, 0, 7); g.fill(); } }, [1 / 8, 1 / 8]), roughness: 0.92 });
   W_M.ground.userData.sparkle = true;
   W_M.pole = std({ color: 0x4a4c50, roughness: 0.6, metalness: 0.5 });
   W_M.lampHead = std({ color: 0xffe0a0, emissive: 0xffc070, emissiveIntensity: 5 });
@@ -115,11 +120,11 @@ function initWorldMaterials() {
   W_M.cone = new THREE.MeshBasicMaterial({ map: canvasTex(8, 128, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#c8c8c8'); gr.addColorStop(0.25, '#484848'); gr.addColorStop(1, '#000'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }), color: 0xffb060, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   W_M.glowPts = new THREE.PointsMaterial({ map: T.glow, color: 0xffc070, size: 3.2, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
   W_M.porchGlow = new THREE.PointsMaterial({ map: T.glow, color: 0xffe0a0, size: 1.4, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
-  W_M.car = [0xc8c0a8, 0x8a2a24, 0x2a4a7a, 0x3a6a3a, 0xd8b040, 0x6a6a72, 0xe8e8e0].map(c => std({ color: c, roughness: 0.27, metalness: 0.32 }));
+  W_M.car = [0xc8c0a8, 0x8a2a24, 0x2a4a7a, 0x3a6a3a, 0xd8b040, 0x6a6a72, 0xe8e8e0].map(c => { const m = new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.42, metalness: 0.35, clearcoat: 1, clearcoatRoughness: 0.07 }); m.userData.frost = true; return m; });
   W_M.carGlass = std({ color: 0x1a2028, roughness: 0.1, metalness: 0.5 });
   W_M.trunkB = std({ map: canvasTex(64, 256, (g, w, h) => { g.fillStyle = '#d6d2c6'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(30,26,24,.85)'; for (let i = 0; i < 46; i++) g.fillRect(rnd() * w, rnd() * h, rr(4, 26), rr(1, 5)); noise(g, w, h, 16); }), roughness: 0.9 });
   W_M.trunk = std({ color: 0x3a2a1e, roughness: 1 });
-  W_M.fir = std({ vertexColors: true, roughness: 0.95 });
+  W_M.fir = std({ map: firTex(), vertexColors: true, roughness: 0.9, alphaTest: 0.32, side: THREE.DoubleSide }); W_M.fir.alphaToCoverage = true;
   W_M.green = std({ color: 0x2a6a3a, roughness: 0.7 });
   W_M.yellow = std({ color: 0xd8a030, roughness: 0.6 });
   W_M.redP = std({ color: 0xb83a2a, roughness: 0.6 });
@@ -139,21 +144,40 @@ function initWorldMaterials() {
 }
 
 // a spruce: tiers of drooping jagged branches, green underneath, white with snow on top (vertex colours)
+// needles on a drooping branch with snow lying along the top; the strip at the bottom is bark for the trunk
+function firTex() {
+  return withSeed(77, () => { const t = canvasTex(512, 256, (g, w, h) => {
+    g.clearRect(0, 0, w, h); g.lineCap = 'round';
+    const G = ['#0f2a1a', '#173822', '#1f4a2c', '#2a5a36', '#12301e'];
+    const twig = (x, y, a, len, wd) => { g.strokeStyle = '#3a2a1c'; g.lineWidth = wd; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke();
+      for (let d = 0; d < len; d += 1.5) for (const s of [-1, 1]) { const b = a + s * rr(0.55, 1.0), l = rr(9, 17) * (1 - 0.45 * d / len), px = x + Math.cos(a) * d, py = y + Math.sin(a) * d; g.strokeStyle = pick(G); g.lineWidth = rr(1.4, 2.5); g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(b) * l, py + Math.sin(b) * l); g.stroke(); } };
+    const my = 116, side = [];
+    for (let i = 0; i < 13; i++) { const x = 14 + i * 34, L = (118 - i * 7.4) * rr(0.85, 1.05); for (const s of [-1, 1]) side.push([x + (s > 0 ? 12 : 0), my, s * rr(0.72, 0.95), L]); }
+    for (const [x, y, a, L] of side) { twig(x, y, a, L, 2.5); for (const k of [0.35, 0.62]) twig(x + Math.cos(a) * L * k, y + Math.sin(a) * L * k, a - Math.sign(a) * 0.6, L * 0.36, 1.5); }
+    twig(0, my, 0, w - 20, 5);
+    // snow in clumps along the twigs
+    const lump = (x, y, r) => { for (let i = 0; i < 7; i++) { g.fillStyle = pick(['#eef4fc', '#dde7f5', '#cbd8ec']); g.beginPath(); g.ellipse(x + rr(-r, r), y + rr(-r, r) * 0.7, rr(2, r * 0.75), rr(1.6, r * 0.5), rnd() * 3, 0, 7); g.fill(); } };
+    for (const [x, y, a, L] of side) for (let d = L * 0.12; d < L * 0.9; d += rr(7, 15)) if (rnd() < 0.66) lump(x + Math.cos(a) * d, y + Math.sin(a) * d, rr(4, 9) * (1 - 0.35 * d / L));
+    for (let x = 8; x < w - 40; x += 11) if (rnd() < 0.7) lump(x, my, rr(4, 8));
+    g.fillStyle = '#4a382a'; g.fillRect(0, h - 20, w, 20); for (let i = 0; i < 260; i++) { g.fillStyle = pick(['#2c2018', '#5e4a38', '#3a2c20']); g.fillRect(rnd() * w, h - 20 + rnd() * 20, rr(2, 9), rr(1, 3)); }
+  }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; });
+}
+// a spruce: whorls of drooping branches, each a folded card of needles; lit as one soft volume, darker towards the trunk
 function firGeo() {
-  const pos = [], nor = [], col = [], uv = [], A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), n = new THREE.Vector3(), c = new THREE.Color();
-  const tri = (p, cs) => { A.fromArray(p[0]); B.fromArray(p[1]); C.fromArray(p[2]); n.copy(B).sub(A).cross(C.clone().sub(A)).normalize(); p.forEach((v, i) => { pos.push(...v); nor.push(n.x, n.y < 0 ? n.y : n.y + 0.7, n.z); uv.push(0, 0); c.setHex(cs[i]); col.push(c.r, c.g, c.b); }); };
-  const T0 = new THREE.CylinderGeometry(0.1, 0.17, 1.3, 6).translate(0, 0.65, 0).toNonIndexed(), tp = T0.attributes.position, tn = T0.attributes.normal;
-  for (let i = 0; i < tp.count; i++) { pos.push(tp.getX(i), tp.getY(i), tp.getZ(i)); nor.push(tn.getX(i), tn.getY(i), tn.getZ(i)); uv.push(0, 0); c.setHex(0x3a2818); col.push(c.r, c.g, c.b); }
-  const N = 9, G = [0x14301f, 0x1b3d28, 0x23492f], W = [0xdfe9f6, 0xc8d6ea];
-  for (let k = 0; k < 7; k++) {
-    const y1 = 1.75 + k * 0.72, y0 = y1 - 1.05 + k * 0.03, r = 1.72 * (1 - k / 7.6), turn = k * 0.55;
-    for (let i = 0; i < N; i++) {
-      const a = turn + i / N * 6.2832, w = 3.1416 / N, rr0 = r * (0.86 + ((i * 7 + k * 5) % 5) * 0.07);
-      const top = [0, y1, 0], tip = [Math.cos(a) * rr0, y0 - 0.12, Math.sin(a) * rr0];
-      const L = [Math.cos(a - w) * r * 0.62, y0 + 0.2, Math.sin(a - w) * r * 0.62], Rr = [Math.cos(a + w) * r * 0.62, y0 + 0.2, Math.sin(a + w) * r * 0.62], low = [0, y0 + 0.28, 0];
-      const g = G[(i + k) % 3], sn = W[(i * 3 + k) % 2], bare = (i * 5 + k * 3) % 4 === 0;
-      tri([top, tip, L], bare ? [g, g, g] : [g, sn, g]); tri([top, Rr, tip], bare ? [g, g, g] : [sn, g, sn]);
-      tri([low, L, tip], [0x0b1a11, 0x0e2016, 0x14301f]); tri([low, tip, Rr], [0x0b1a11, 0x14301f, 0x0e2016]);
+  const pos = [], nor = [], col = [], uv = [], V = [], put = (i) => { const v = V[i]; pos.push(v[0], v[1], v[2]); uv.push(v[3], v[4]); nor.push(v[5], v[6], v[7]); col.push(v[8], v[8], v[8]); };
+  const T0 = new THREE.CylinderGeometry(0.03, 0.17, 5.6, 6, 1, true).translate(0, 2.8, 0).toNonIndexed(), tp = T0.attributes.position, tn = T0.attributes.normal, tu = T0.attributes.uv;
+  for (let i = 0; i < tp.count; i++) { pos.push(tp.getX(i), tp.getY(i), tp.getZ(i)); nor.push(tn.getX(i), tn.getY(i), tn.getZ(i)); uv.push(tu.getY(i), 0.01 + tu.getX(i) * 0.05); col.push(1, 1, 1); }
+  let sd = 7; const rn = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; }, K = 14;
+  for (let k = 0; k < K; k++) {
+    const f = k / (K - 1), y = 0.95 + 5.0 * Math.pow(f, 0.92), n = k < 5 ? 7 : k < 10 ? 6 : k < 12 ? 5 : 4, R0 = 1.95 * Math.pow(1 - f, 0.85) + 0.2;
+    for (let i = 0; i < n; i++) {
+      const a = k * 2.4 + (i + rn() * 0.35) / n * 6.2832, L = R0 * (0.84 + rn() * 0.28), w = L * 0.36 + 0.09, dr = (0.2 + rn() * 0.12) * (1 - f * 0.6), c = Math.cos(a), s = Math.sin(a), yy = y + (rn() - 0.5) * 0.18, rise = f > 0.8 ? 0.5 : 0.05, b = V.length = 0;
+      for (const [u, fall] of [[0, 0], [0.55, dr * 0.55 - rise * 0.5], [1, dr * 1.25 - rise]]) for (const e of [-1, 0, 1]) {
+        const r = L * u, q = e * w * (u === 1 ? 0.75 : 1), x = c * r - s * q, z = s * r + c * q, up = 0.75 + f * 0.2, h = Math.hypot(x, z) || 1;
+        const nx = x / h * 0.75, nz = z / h * 0.75, nl = Math.hypot(nx, up, nz);
+        V.push([x, yy - fall * L - Math.abs(e) * w * 0.42, z, u, 0.085 + (e + 1) / 2 * 0.915, nx / nl, up / nl, nz / nl, 0.5 + 0.55 * u + f * 0.12]);
+      }
+      void b; for (let g = 0; g < 2; g++) for (let e = 0; e < 2; e++) { const o = g * 3 + e; put(o); put(o + 1); put(o + 3); put(o + 1); put(o + 4); put(o + 3); }
     }
   }
   const g = new THREE.BufferGeometry();
@@ -676,6 +700,6 @@ function updateSky(t, cam, dt) {
     const e = _lampTmp[i];
     if (!e) { s.intensity = 0; return; }
     s.position.copy(e[1]); s.target.position.set(e[1].x, 0, e[1].z);
-    s.intensity = isDay() ? 0 : 135;
+    s.intensity = isDay() ? 0 : 100;
   });
 }

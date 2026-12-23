@@ -107,7 +107,7 @@ function questUi() {
   const el = QST.el = $('quest'); el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); audio(); questSkip(); });
   addEventListener('keydown', (e) => { if (e.code === 'KeyT' && !e.repeat && e.target.tagName !== 'INPUT') questSkip(); });
   QST.mk = $('qmark');
-  const bm = new THREE.MeshBasicMaterial({ map: canvasTex(8, 128, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#000'); gr.addColorStop(1, '#fff'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }), color: 0xffc040, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const bm = new THREE.MeshBasicMaterial({ map: canvasTex(8, 128, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#000'); gr.addColorStop(1, '#fff'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }), color: 0xffc040, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }); bm.userData.beam = true;
   bendMat(bm);
   QST.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 46, 20, 1, true).translate(0, 23, 0), bm); QST.beam.frustumCulled = false; QST.beam.visible = false; scene.add(QST.beam);
   const g = QST.obj = new THREE.Group(), paper = std({ color: 0xc89858, roughness: 0.9, emissive: 0x3a2408 }), rib = std({ color: 0xd02a2a, emissive: 0x500808 });

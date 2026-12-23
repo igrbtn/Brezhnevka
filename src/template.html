@@ -17,6 +17,9 @@ canvas.inv{filter:invert(1) hue-rotate(180deg)}
 #hint{position:fixed;left:10px;top:112px;font:12px/1.45 system-ui,sans-serif;color:rgba(236,228,211,.92);background:rgba(10,12,18,.5);padding:7px 10px;border-radius:8px;max-width:min(330px,46vw);transition:opacity 1.5s;z-index:5;pointer-events:none}
 #quest{position:fixed;left:10px;top:10px;z-index:5;display:none;width:min(270px,46vw);box-sizing:border-box;padding:9px 12px;border-radius:12px;border-left:3px solid #ffcf7a;background:linear-gradient(100deg,rgba(16,20,32,.82),rgba(16,20,32,.5));color:#ece4d3;font:12px/1.4 system-ui,sans-serif;cursor:pointer;text-shadow:0 1px 2px rgba(0,0,0,.6)}
 #quest b{color:#ffd89a;font-size:14px}#quest em{font-style:normal;font-weight:700;color:#fff;margin-left:8px;font-variant-numeric:tabular-nums}#quest i{position:absolute;right:12px;top:10px;font-style:normal;font-weight:700;color:#ffcf7a}#quest p{margin:3px 0 2px}#quest small{opacity:.55;font-size:10px}
+#kiss{position:fixed;inset:0;pointer-events:none;z-index:3;opacity:0;background:radial-gradient(ellipse at 50% 50%,rgba(255,120,170,0) 45%,rgba(255,90,150,.55) 100%)}
+#kiss.on{animation:kiss 1.8s ease-out}
+@keyframes kiss{0%{opacity:0}12%{opacity:1}100%{opacity:0}}
 #qmark{position:fixed;left:0;top:0;display:none;z-index:4;pointer-events:none;font:700 12px/1 system-ui,sans-serif;color:#ffe2a8;text-shadow:0 1px 3px #000;white-space:nowrap}
 #qmark::before{content:"";position:absolute;left:-7px;top:-20px;width:12px;height:12px;border:2px solid #ffcf7a;background:rgba(255,190,80,.35);transform:rotate(45deg)}
 #vig{position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 58%,rgba(2,4,12,.42) 100%)}
@@ -105,7 +108,7 @@ body.touch #emoBar kbd{display:none}
 </head>
 <body>
 <div id="hint" data-i18n="ui.hint"></div>
-<div id="quest"></div><div id="qmark"></div>
+<div id="quest"></div><div id="qmark"></div><div id="kiss"></div>
 <div id="vig"></div>
 <div id="where"></div>
 <div id="ui"><button id="bHome" data-i18n="ui.home"></button><button id="bPause" data-i18n="ui.menu"></button></div>

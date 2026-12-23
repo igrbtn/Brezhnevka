@@ -27,7 +27,7 @@ function parkNear(is, x, z, R = 6) {
 }
 // a beam and a big letter over the roofs, the higher the farther you are
 function parkBeacon(letter, color, css) {
-  const g = new THREE.Group(), tex = canvasTex(8, 128, (c, w, h) => { const q = c.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#000'); q.addColorStop(1, '#fff'); c.fillStyle = q; c.fillRect(0, 0, w, h); }), m = new THREE.MeshBasicMaterial({ map: tex, color, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }); bendMat(m);
+  const g = new THREE.Group(), tex = canvasTex(8, 128, (c, w, h) => { const q = c.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#000'); q.addColorStop(1, '#fff'); c.fillStyle = q; c.fillRect(0, 0, w, h); }), m = new THREE.MeshBasicMaterial({ map: tex, color, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }); m.userData.beam = true; bendMat(m);
   const bm = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 150, 18, 1, true).translate(0, 75, 0), m); bm.frustumCulled = false; g.add(bm);
   const L = canvasTex(256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.font = 'bold 200px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 16; c.strokeStyle = '#ffffff'; c.strokeText(letter, w / 2, h * 0.54); c.fillStyle = css; c.fillText(letter, w / 2, h * 0.54); }); L.wrapS = L.wrapT = THREE.ClampToEdgeWrapping;
   const bs = new THREE.Sprite(new THREE.SpriteMaterial({ map: L, transparent: true, depthWrite: false, fog: false })); g.add(bs); scene.add(g);

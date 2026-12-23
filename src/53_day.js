@@ -5,8 +5,8 @@ const OPT = { day: localStorage.getItem('brezh.day') === '1', snow: localStorage
 const DAYS = { on: null, base: null, h: null, k: 1 };
 const _srgb = (r, g, b) => new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace);
 const DAY_K = {
-  0: { fog: _srgb(0.25, 0.19, 0.25), odd: _srgb(0.34, 0.09, 0.36), sky: new THREE.Color(0x5f74b0), gnd: new THREE.Color(0x33313c), hemi: 0.85, sun: new THREE.Color(0xa4bcf0), dl: 1.5, win: 1.35, lamp: 5 },
-  1: { fog: _srgb(0.74, 0.83, 0.93), odd: _srgb(0.80, 0.70, 0.90), sky: new THREE.Color(0xb4d0ff), gnd: new THREE.Color(0x9a9488), hemi: 1.25, sun: new THREE.Color(0xfff0d6), dl: 3.1, win: 0.1, lamp: 0 }
+  0: { fog: _srgb(0.25, 0.19, 0.25), odd: _srgb(0.34, 0.09, 0.36), sky: new THREE.Color(0x66779f), gnd: new THREE.Color(0x33313c), hemi: 0.85, sun: new THREE.Color(0xa4bcf0), dl: 1.5, win: 1.35, lamp: 5 },
+  1: { fog: _srgb(0.74, 0.83, 0.93), odd: _srgb(0.80, 0.70, 0.90), sky: new THREE.Color(0xc6d6f0), gnd: new THREE.Color(0x9a9488), hemi: 0.95, sun: new THREE.Color(0xffe6c0), dl: 3.9, win: 0.1, lamp: 0 }
 };
 function setOpt(k, v) { OPT[k] = v; try { localStorage.setItem('brezh.' + k, v ? '1' : '0'); } catch (e) { /* private mode */ } dayTick(1); }
 const isDay = () => DAYS.on === 1;
