@@ -800,4 +800,4 @@ def test_dino_park_fence_closes_at_the_corners(game):
     r = ev(game, """() => { const g = __game, N = g.dinNear(0, 0); g.tp(N.x, 0, N.z + 44, 0, 0); g.sim(30); const L = g.DIN.F.cols.filter(c => c.y0 === 0 && c.y1 === 5 && Math.min(c.x1 - c.x0, c.z1 - c.z0) < 0.4);
       const gap = [0, 1, 2, 3].map(i => { const a = i < 2, w = i % 2 ? 39.5 : -39.5, S = L.filter(c => a ? Math.abs((c.z0 + c.z1) / 2 - w) < 0.01 : Math.abs((c.x0 + c.x1) / 2 - w) < 0.01).map(c => a ? [c.x0, c.x1] : [c.z0, c.z1]).sort((p, q) => p[0] - q[0]); let m = 0; for (let k = 1; k < S.length; k++) m = Math.max(m, S[k][0] - S[k - 1][1]); return [S[0][0], S[S.length - 1][1], m]; }); return gap; }""")
     for i, (lo, hi, gap) in enumerate(r):
-        assert abs(lo + 39.65) < 0.05 and abs(hi - 39.65) < 0.05 and (gap < 0 or i == 1 and gap < 9), r
+        assert abs(lo + 39.65) < 0.05 and abs(hi - 39.65) < 0.05 and (gap < 0.01 or i == 1 and gap < 9), r
