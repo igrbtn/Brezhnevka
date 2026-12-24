@@ -103,6 +103,7 @@ function evFlush() {
 function evHello() {
   if (!evOn()) return; EV.remote = false; evFlush(); if (NET.host === NET.me.id) EV.out.push(['a', 'clk', 0, r3(TT)]);
   if (!DIN.wins) DIN.eggs.forEach((v, i) => v && evAct('egg', 0, i)); if (!SEA.wins) SEA.pearls.forEach((v, i) => v && evAct('pearl', 0, i)); if (!LUN.wins) for (const k in LUN.got) if (LUN.got[k]) evAct('ticket', 0, k);
+  for (const k in MUS.open) if (MUS.open[k]) evAct('museum', 0, k);
   if (!MTR.wins) MTR.off.forEach((v, i) => v && evAct('power', 0, i)); for (const [k, m] of SQ.st) if (!m.won) (m.gifts || []).forEach((G, i) => { if (!G.on) evAct('gift', k, i); });
   for (const [k, m] of CST.st) { if (m.gate) evAct('gate', k); for (const i of m.got) evAct('crystal', k, i); }
   EV.quietOut = true; evFlush(); EV.quietOut = false;
@@ -130,7 +131,7 @@ function evRide() {
   if (LUN.balls > 0 && !MAD.mode && !DRIVE.car && !LOC.inSec) return ['b']; return 0;
 }
 function evState(m) {
-  if (MAD.mode) m.m = MAD.mode; const r = evRide(); if (r) m.r = r; m.w = WPN.list[WPN.i]; m.u = r2(PL.pitch);
+  if (MAD.mode) m.m = MAD.mode; const r = evRide(); if (r) m.r = r; m.w = WPN.list[WPN.i]; m.u = r2(PL.pitch); if (MUS.crown) m.q = 1; if (WPN.zap) m.z = 1;
   if (WPN.held && !DRIVE.car && !LOC.inSec && !wpnOff() && !pirBusy() && !GNT.ride) m.h = 1; if (WPN.sw) m.k = WPN.sw.spin ? 2 : 1;
 }
 let _evW = null;
@@ -147,6 +148,7 @@ function evWeapon(P, w) {
 const _eq = new THREE.Quaternion(), _em = new THREE.Matrix4();
 function evSit(P, x, y, z, yaw) { const g = P.A.g; g.position.set(x, y, z); g.rotation.set(0, yaw, 0); P.pos.set(x, y, z); P.sit = true; }
 function evAvatar(P, dt) {
+  if (!!P.crown !== !!P.co) { if (P.crown) P.co = crownMesh(P.A.g, 2.42, 1.15); else { P.A.g.remove(P.co); P.co = null; } } if (P.co) { P.co.rotation.y = TT * 1.2; P.co.position.y = 2.42 + Math.sin(TT * 2) * 0.03; } zapFriend(P, dt);
   const g = P.A.g, A = P.A, r = P.ride, F = LUN.F, k = r ? r[0] : 0; P.sit = false;
   if (k === 'h' && LUN.g && F.on) { const h = lunHorseAt(r[1]); evSit(P, h[0], h[1], h[2], h[3]); }
   else if (k === 'w' && LUN.g && LUN.g.visible) { const a = LUN.wa + r[1] / WHL.n * 6.2832; evSit(P, F.x + WHL.x + Math.sin(a) * WHL.r - 0.45, WHL.y - Math.cos(a) * WHL.r - 2.2, F.z + WHL.z, P.yaw); }

@@ -103,6 +103,7 @@ const ACTS = {
   clk: (w, v) => { if (EV.from === NET.host && Number.isFinite(v) && Math.abs(TT - v) > 0.25) TT = v; },
   egg: (w, i) => { if (!DIN.wins && i >= 0 && i < 5) dinEgg(i); },
   pearl: (w, i) => { if (SEA.wins || !(i >= 0 && i < 6)) return; if (SEA.g) seaPearl(i); else SEA.pearls[i] = true; },
+  museum: (w, k) => musUnlock(k),
   ticket: (w, k) => { if (!LUN.wins && k in LUN.got) lunTicket(k); },
   power: (w, i) => { if (MTR.wins || !(i >= 0 && i < 3)) return; if (inMetro() && MTR.st === 'dark') metBreaker(i); else MTR.off[i] = true; },
   mole: (w, tag) => { const m = inMetro() && MTR.list.find(q => q.tag === tag && q.st !== 'dead'); if (m) metMoleHit(m, 99, m.F.x + m.x, m.F.y + m.y + 0.6, m.F.z + m.z); },

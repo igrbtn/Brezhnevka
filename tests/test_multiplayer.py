@@ -377,3 +377,18 @@ def test_football_two_against_each_other(duo):
     assert duo.until(duo.a, "g.FB.st === 'over'", 240)
     duo.step(30)
     assert duo.both("return [g.FB.wins, g.FB.sc.join()];") in ([[0, "0,1"], [1, "0,1"]],)
+
+
+def test_friends_see_the_crown_and_the_lightning(duo):
+    """Both stand in the museum; a door opened by one is open for the other, crown and sparks are on the friend's figure."""
+    duo.both("g.WPN.zap = g.MUS.crown = false; g.MUS.open.crown = false; g.tp(153, 0.3, 192, 0, 0); g.sim(200);")
+    duo.a.evaluate("() => { const g = __game; g.tp(g.MUS.F.x, 0.2, g.MUS.F.z + 14, 0, 0); g.MUS.crown = true; g.zapGive(); g.musUnlock('crown'); }")
+    duo.b.evaluate("() => { const g = __game; g.tp(g.MUS.F.x, 0.2, g.MUS.F.z + 24, 0, 0); }")
+    duo.step(90)
+    duo.a.evaluate("() => { for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code: 'KeyF' })); }")
+    seen = duo.until(duo.b, "g.ZAP.friend > 0", 240)
+    r = duo.b.evaluate("() => { const g = __game, P = [...g.NET.players.values()][0]; return [!!P.co, P.crown, P.zap, P.w, g.MUS.open.crown, g.MUS.crown]; }")
+    assert seen and r == [True, True, True, "sword", True, False], (seen, r)
+    duo.a.evaluate("() => { __game.MUS.crown = false; }")
+    duo.step(60)
+    assert duo.b.evaluate("() => ![...__game.NET.players.values()][0].co")

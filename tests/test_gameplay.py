@@ -827,3 +827,34 @@ def test_princess_thanks_the_hero_after_the_dragon(game):
 def test_picture_has_contact_shadows_and_relief(game):
     r = ev(game, "() => { const g = __game, P = g.POST; if (!P.comp) return null; return [!!P.ao.half, !!P.pass.renderTarget.depthTexture, P.pass.renderTarget.samples === 4, !!g.W_M.front.normalNode, !!g.W_M.front.userData.wall, !!g.W_M.ground.userData.sparkle, !!g.W_M.fir.map]; }")
     assert r is None or all(r), r
+
+
+MUSEUM = """const g = __game, M = g.MUS, o = {}; g.BIG.t = g.MON.t = g.PIR.rest = 1e9; localStorage.removeItem('brezh.museum.v1'); M.read.clear(); M.crown = M.key = M.open.sword = M.open.crown = false; M.v.sword = M.v.crown = M.seq = 0; g.WPN.zap = false;
+  g.tp(153, 0.3, 192, 0, 0); g.sim(260); const F = M.F, at = (x, y, z, yaw) => { g.tp(F.x + x, y, F.z + z, yaw, 0); g.sim(30); }, go = (lx, lz, n = 900) => { for (let i = 0; i < n; i++) { const dx = F.x + lx - g.PL.x, dz = F.z + lz - g.PL.z; if (Math.hypot(dx, dz) < 0.3) return true; g.PL.yaw = Math.atan2(-dx, -dz); g.sim(1, ['KeyW']); } return false; };
+  const use = () => { const it = g.musItem(); if (it) it.act(); return it ? it.label() : null; }, press = (c) => { for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code: c })); };"""
+
+
+def test_museum_can_be_walked_and_every_card_read(game):
+    """On foot from the street through a hall of each floor; every exhibit opens its card and none is out of reach."""
+    r = ev(game, "() => { " + MUSEUM + """ o.n = M.ex.length; o.route = [go(0, 24), go(-9, 20), go(-16, 20), go(-9, 20), go(-9, -6), go(0, -6), go(0, -22), go(9, -22), go(9.8, 0), go(16, 0)]; o.y = g.PL.y; o.snow = g.SKY.snowU.uKeepH.value;
+      const miss = []; for (const e of M.ex) { const free = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [a, b, (e.x0 + e.x1) / 2 + a * ((e.x1 - e.x0) / 2 + 1), (e.z0 + e.z1) / 2 + b * ((e.z1 - e.z0) / 2 + 1)]); let ok = false;
+        for (const [a, b, x, z] of free) { if (g.solidAt(F.x + x, F.z + z, e.y + 0.3)) continue; g.PL.x = F.x + x; g.PL.y = e.y; g.PL.z = F.z + z; g.PL.yaw = Math.atan2(a, b); const it = g.musItem(); if (it && M.hov === e.id) { it.act(); ok = true; g.musClose(); break; } } if (!ok) miss.push(e.id); } o.miss = miss; o.read = M.read.size; return o; }""")
+    assert r["n"] == 63 and all(r["route"]) and r["y"] > 6 and r["snow"] > 12, r
+    assert not r["miss"] and r["read"] == 63, r
+
+
+def test_museum_hides_the_sword_of_lightning_and_the_crown(game):
+    """Cards read by the year open the niche; five answers give the key of the treasury. The lightning reaches far enemies."""
+    r = ev(game, "() => { " + MUSEUM + """ at(34.45, 6.2, -24, 0); o.shut = [go(34.45, -27.4, 120), use()]; ['tesla', 'kite', 'bulb'].forEach(g.musOpen); g.musClose(); o.wrong = M.open.sword; g.MUS_ORDER.forEach(k => g.musOpen(k)); g.musClose(); g.sim(200); o.walk = go(34.45, -27.2, 200); use(); o.zap = g.WPN.zap && g.WPN.list[g.WPN.i] === 'sword';
+      at(5.4, 0.2, 13.4, 0); o.need = (use(), !!M.quiz); g.MUS_IDS.slice(0, 9).forEach(k => g.musOpen(k)); g.musClose(); use(); for (let i = 0; i < 5; i++) { press('Digit' + (M.quiz.o.indexOf('a') + 1)); g.sim(70); } o.key = M.key;
+      at(0, 0.2, -22.5, Math.PI); use(); g.sim(200); o.in = go(0, -16.6, 200); use(); g.sim(3); o.crown = M.crown; o.hud = !document.getElementById('crownHud').hidden; o.saved = JSON.parse(localStorage['brezh.museum.v1']).crown;
+      g.monClear(); g.tp(0, 0, 100, 0, 0); g.sim(30); g.monSpawn('snowman', 0, 82, 0); const K = g.MON.list[g.MON.list.length - 1]; K.T = { ...K.T, sp: 0 }; o.hits = 0; while (g.MON.list.includes(K) && o.hits < 12) { g.PL.yaw = Math.atan2(g.PL.x - K.x, g.PL.z - K.z); g.PL.pitch = -0.03; g.sim(2); press('KeyF'); g.sim(32); o.hits++; } o.dead = !g.MON.list.includes(K); return o; }""")
+    assert r["shut"][0] is False and not r["wrong"] and r["walk"] and r["zap"], r
+    assert not r["need"] and r["key"] and r["in"] and r["crown"] and r["hud"] and r["saved"], r
+    assert r["dead"], r
+
+
+def test_knights_do_not_touch_who_wears_the_crown(game):
+    r = ev(game, "() => { " + CASTLE + """ const hit = (crown) => { g.MUS.crown = crown; g.monClear(); at(0, 0.6, -10); const k = g.monSpawn('knight', g.PL.x + 2, g.PL.z, 0.6); const p = [g.PL.x, g.PL.z]; let m = 0; for (let i = 0; i < 400; i++) { g.sim(1); m = Math.max(m, Math.hypot(g.PL.x - p[0], g.PL.z - p[1])); } return m; };
+      const o = { calm: hit(true), angry: hit(false) }; g.monClear(); return o; }""")
+    assert r["calm"] < 0.1 and r["angry"] > 0.5, r

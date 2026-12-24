@@ -148,11 +148,11 @@ $('mSnow').addEventListener('change', (e) => setOpt('snow', e.target.value === '
 // all big places near home are built now, and everything around is drawn once behind the bar: from above the yard, from the
 // street, from the room. Whatever is still missing after that comes in small portions during the game (RB in 53_post.js)
 async function warmUp() {
-  const L = [lunBuild, dinBuild, fbBuild, seaTopBuild, squareTree, metPavilion, pirBuild, giantBuild];
+  const L = [lunBuild, dinBuild, fbBuild, seaTopBuild, squareTree, metPavilion, pirBuild, giantBuild, musBuild];
   for (let i = 0; i < L.length; i++) { await stage(74 + i * 1.5); const off = scene.children.length; L[i](); for (const o of scene.children.slice(off)) if (o.isGroup) o.visible = false; }
   while (pendingBlocks.length || blockJob) { BLD.ms = BLD.near = 40; buildPending(); await stage(87); } BLD.ms = 3; BLD.near = 6;
   // each place finds its spot in the city, the far houses rise
-  await stage(87); locate(); for (const f of [lunTick, dinTick, fbTick, seaTick]) f(0.001);
+  await stage(87); locate(); for (const f of [lunTick, dinTick, fbTick, seaTick, musTick]) f(0.001);
   for (let i = 0; i < 40 && (!i || LOD.queue.length); i++) lodTick(0.01);
   const pos = camera.position.clone(), rot = camera.quaternion.clone(), was = [APT, STAIR].map(o => o.group.visible), T0 = performance.now(), X = BLOCK / 2;
   const look = [[X, 60, X + 50, X, 0, X - 20], [3, 2, 60, 3, 4, -60], [X, 40, X - 40, X, 0, X + 60], null]; RB.max = 40;
@@ -201,6 +201,7 @@ function updateWhere(dt) {
   else if (inSea()) txt = t(SEA.wet || SEA.ride ? 'sea.place' : 'sea.place_in');
   else if (DIN.F.on && Math.hypot(PL.x - DIN.F.x, PL.z - DIN.F.z) < 46) txt = t('dino.place');
   else if (FB.F.on && Math.hypot(PL.x - FB.F.x, PL.z - FB.F.z) < 46) txt = t('foot.place');
+  else if (musIn()) { const H = MUS.halls.find(q => q.f === (PL.y > 4.5 ? 1 : 0) && Math.abs(PL.x - MUS.F.x - q.x) < 12 && Math.abs(PL.z - MUS.F.z - q.z) < 10); txt = H ? t(`mus.h.${H.id}`) : t('mus.place'); }
   else if (LUN.F.on && Math.hypot(PL.x - LUN.F.x, PL.z - LUN.F.z) < 48) txt = t('luna.place');
   else if (inMetro()) txt = lineWhere();
   else if (PIR.ride || PIR.g && pirFeet() !== null) txt = t('pirates.place');
@@ -246,7 +247,7 @@ function step(dt) {
   updateSky(TT, camera, dt);
   gfxTick();
   fwTick(dt);
-  castleTick(dt); drgTick(dt); prnTick(dt); squareTick(dt); giantTick(dt); pirTick(dt); metTick(dt); lunTick(dt); dinTick(dt); seaTick(dt); fbTick(dt); lunFloat(dt); evTick(dt);
+  castleTick(dt); drgTick(dt); prnTick(dt); squareTick(dt); giantTick(dt); pirTick(dt); metTick(dt); lunTick(dt); dinTick(dt); seaTick(dt); fbTick(dt); musTick(dt); zapTick(dt); lunFloat(dt); evTick(dt);
   questTick(dt);
   loopSound('street', !indoor, { f: 260, type: 'lowpass', gain: 0.05 });
   hoverTargets.length = 0;
@@ -278,6 +279,7 @@ window.__game = {
   HAT, monBuild, netAvatar, alModel, alUfoModel, alBossModel, mvModel, pirMan, queenBuild, SEA, isSea, seaNear, seaEnter, seaLeave, seaLock, seaItem, seaStart, seaDo, seaHit, seaRide, seaPearl, seaGoal, seaTp, seaH, KRK, WRK, SEA_IT,
   FB, FP, isFoot, footNear, fbJoin, fbLeave, fbPress, fbUp, fbItem, fbGo, fbHumans, fbShot, evClaim,
   DIN, isDino, dinNear, dinStart, dinRide, dinRam, dinItem, dinHit, dinDo, dinEgg, dinGoal, dinHome,
+  MUS, MUS_IDS, MUS_ORDER, musNear, musItem, musOpen, musClose, musQuiz, musAnswer, musUnlock, musIn, musTakeSword, musTakeCrown, ZAP, zapGive, zapFire, zapStorm,
   LUN, solidAt, isLuna, lunNear, lunRide, lunExit, lunItem, lunStart, lunHit, lunDo, lunTrack, lunGoal, lunBalP, lunAtS, PARKS, POST_SIGN,
   MTR, isMetro, metNear, metEnter, metLeave, metBreaker, metItem, metGo, metGoal, metHit, metAboard, metBossDo, metBossHit, metPlaces, metDo, metMole, metPlace, metBossBuild,
   PIR, pirDo, pirItem, pirFeet, pirRide, pirAttack, pirAnchor, pirHit, pirW, pirL, pirGoal, pirClimb, pirReset, pirCapDo, pirCapHurt, pirCapCome, pirBroadside,

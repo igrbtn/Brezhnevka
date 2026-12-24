@@ -30,6 +30,7 @@ const QUESTS = [
   { id: 'dino', stars: 5, n: 1, cnt: () => DIN.wins, at: () => dinGoal() },
   { id: 'football', stars: 5, n: 1, cnt: () => FB.wins, at: () => fbGoal() },
   { id: 'luna', stars: 5, n: 1, cnt: () => LUN.wins, at: () => lunGoal() },
+  { id: 'museum', stars: 5, n: 1, now: () => MUS.crown && WPN.zap, at: () => musGoal() },
   { id: 'metro', stars: 5, n: 1, cnt: () => MTR.wins, at: () => metGoal() },
   { id: 'line', stars: 5, n: 1, now: () => LINE.seen.size >= LKEYS.length, at: () => metGoal() },
   { id: 'portal', stars: 1, n: 1, cnt: () => QST.ev.portal || 0, at: () => (WEIRD.w > 0.05 ? null : { x: 0, y: 2, z: 70 }) },

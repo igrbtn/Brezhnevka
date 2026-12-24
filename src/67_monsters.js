@@ -123,6 +123,7 @@ function monTick(dt, fight) {
     for (const M of MON.list) { const [cx, cy, cz] = monCenter(M); if (Math.hypot(p.x - cx, p.y - cy, p.z - cz) < M.T.r + 0.25) { B.dead = true; monHurt(M, B.spec.dmg || 1); break; } }
   }
   for (const M of [...MON.list]) {
+    const calm = M.kind === 'knight' && MUS.crown;   // knights bow to the crown
     M.t += dt; M.atkT -= dt; M.hurtT -= dt; M.frozen -= dt; if (M.gh && !monGhost(M, dt)) continue;
     const dx = P.x - M.x, dz = P.z - M.z, d = Math.hypot(dx, dz) || 1;
     if ((d > 150 || !outside) && !M.gh) { monDrop(M); continue; }
@@ -138,7 +139,7 @@ function monTick(dt, fight) {
         const want = sw ? P.y + 1.2 : 5 + Math.sin(M.t * 1.7) * 1.5;
         M.y += (want - M.y) * Math.min(1, dt * 2.2);
         M.x = nx; M.z = nz;
-      } else if (d > M.T.r + 0.8) {
+      } else if (d > (calm ? 5 : M.T.r + 0.8)) {
         if (!blockedAt(nx, nz, M.y, M.x, M.z)) { M.x = nx; M.z = nz; }
         else if (!blockedAt(nx, M.z, M.y, M.x, M.z)) M.x = nx;
         else if (!blockedAt(M.x, nz, M.y, M.x, M.z)) M.z = nz;
@@ -155,7 +156,7 @@ function monTick(dt, fight) {
     if (car && sp > 7 && Math.hypot(P.x - M.x, P.z - M.z) < M.T.r + 2.1 && Math.abs(P.y - M.y - M.T.cy) < 3) { monDie(M, true); continue; }
     // close enough: it hits
     const reach = Math.hypot(P.x - M.x, P.z - M.z) < M.T.r + (car ? 2.4 : 1.1) && Math.abs(P.y - M.y - M.T.cy) < 2.5;
-    if (!froze && reach && M.atkT <= 0) {
+    if (!froze && !calm && reach && M.atkT <= 0) {
       M.atkT = 1.6;
       knock(M.x, M.z, k === 'snowman' ? 7 : 5);
       if (MON.hitT <= 0) { MON.hitT = 2; toast(t(`mon.hit_${k}`), 1.4); }
@@ -166,7 +167,7 @@ function monTick(dt, fight) {
     const hs = M.hurtT > 0 ? 1.15 : 1;
     if (k === 'snowman') { M.g.rotation.z = froze ? 0 : Math.sin(M.t * 5) * 0.08; for (const a of M.parts.arms) a.rotation.x = froze ? 0 : Math.sin(M.t * 5) * 0.6; M.g.scale.setScalar(hs); }
     else if (k === 'shadow') { const f = froze ? 0.2 : Math.sin(M.t * 14) * 0.7; M.parts.wings[0].rotation.z = f; M.parts.wings[1].rotation.z = -f; M.g.scale.setScalar(hs); }
-    else if (k === 'knight') { const w = froze || d < M.T.r + 0.9 ? 0 : Math.sin(M.t * 7) * 0.55; M.parts.legs[0].rotation.x = w; M.parts.legs[1].rotation.x = -w; M.parts.sword.rotation.x = M.atkT > 1.3 ? 1.1 : froze ? 0 : -0.5 + Math.sin(M.t * 3) * 0.15; M.g.scale.setScalar(hs); }
+    else if (k === 'knight') { const w = froze || d < (calm ? 5.2 : M.T.r + 0.9) ? 0 : Math.sin(M.t * 7) * 0.55; M.parts.legs[0].rotation.x = w; M.parts.legs[1].rotation.x = -w; M.g.rotation.x = calm && d < 6 ? 0.28 + Math.sin(M.t * 1.4) * 0.08 : 0; M.parts.sword.rotation.x = calm ? 0.9 : M.atkT > 1.3 ? 1.1 : froze ? 0 : -0.5 + Math.sin(M.t * 3) * 0.15; M.g.scale.setScalar(hs); }
     else { const sq = 1 + Math.min(0.3, Math.abs(M.vy) * 0.04); M.g.scale.set(hs / Math.sqrt(sq), hs * sq, hs / Math.sqrt(sq)); }
   }
 }

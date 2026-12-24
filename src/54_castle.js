@@ -6,7 +6,7 @@ try { for (const k of JSON.parse(localStorage.getItem(CST.key)) || []) if (typeo
 CST.wins = CST.won.size;
 // one always stands two blocks from home, the rest are found by travelling
 function isCastle(bx, bz) { return (bx === 2 && bz === -1) || (Math.max(Math.abs(bx), Math.abs(bz)) >= 3 && !isRuin(bx, bz) && hash2(bx * 19 + 11, bz * 23 + 3) % 10 === 0); }
-const noHomes = (bx, bz) => isRuin(bx, bz) || isCastle(bx, bz) || isSquare(bx, bz) || isGiant(bx, bz) || isLuna(bx, bz) || isDino(bx, bz) || isSea(bx, bz) || isFoot(bx, bz);
+const noHomes = (bx, bz) => isRuin(bx, bz) || isCastle(bx, bz) || isSquare(bx, bz) || isGiant(bx, bz) || isLuna(bx, bz) || isDino(bx, bz) || isSea(bx, bz) || isFoot(bx, bz) || isMuseum(bx, bz);
 function castleNear(x, z) {
   const bx = Math.floor(x / BLOCK), bz = Math.floor(z / BLOCK); let best = null, bd = 1e9;
   for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) if (isCastle(bx + i, bz + j)) { const X = (bx + i) * BLOCK + 53, Z = (bz + j) * BLOCK + 53, d = Math.hypot(X - x, Z - z); if (d < bd) { bd = d; best = { x: X, y: 0, z: Z, d }; } }
@@ -325,7 +325,7 @@ function castleTick(dt) {
     C.cat.t += dt; C.cat.a.rotation.x = C.cat.t < 0.18 ? -1.5 * C.cat.t / 0.18 : -1.5 * clamp(1 - (C.cat.t - 0.6) / 0.9, 0, 1);
     // the garrison wakes up when someone walks in
     if (!DRIVE.car || d < 30) {
-      const lead = evLead(45); if (!C.guards && Math.abs(lx) < 30 && Math.abs(lz) < 30 && P.y < 7) { C.guards = 1; for (const [x, z] of [[-9, 2], [4, 4], [-20, 8], [2, 20]]) if (lead) castleKnight(C, x, z, 0.5); toast(t('castle.guards'), 3); }
+      const lead = evLead(45); if (!C.guards && Math.abs(lx) < 30 && Math.abs(lz) < 30 && P.y < 7) { C.guards = 1; for (const [x, z] of [[-9, 2], [4, 4], [-20, 8], [2, 20]]) if (lead) castleKnight(C, x, z, 0.5); toast(t(MUS.crown ? 'castle.crown' : 'castle.guards'), MUS.crown ? 5 : 3); }
       if (!C.hall && Math.abs(lx) < 10.5 && lz < -10 && lz > -24 && PL.y < 5) { C.hall = true; for (const [x, z] of [[-3, -19], [3, -19], [3.2, -14]]) if (lead) castleKnight(C, x, z, 0.8); }
     }
     if (C.secret && C.secret.target !== (C.secT || 0)) { C.secT = C.secret.target; evAct('secret', C.B.key, C.secT); }

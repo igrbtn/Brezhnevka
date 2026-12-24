@@ -153,7 +153,7 @@ function netSt(P, m) {
   if (!Array.isArray(m.p) || m.p.length < 4) return;
   P.tgt.set(+m.p[0], +m.p[1], +m.p[2]); P.tyaw = +m.p[3]; P.sec = m.s || 0;
   const mode = m.m || 0; if (P.mode !== mode) { P.mode = mode; P.init = false; }
-  P.ride = Array.isArray(m.r) ? m.r : null; P.w = m.w; P.pitch = +m.u || 0; P.held = !!m.h; P.sw = m.k || 0;
+  P.ride = Array.isArray(m.r) ? m.r : null; P.w = m.w; P.pitch = +m.u || 0; P.held = !!m.h; P.crown = !!m.q; P.zap = !!m.z; P.sw = m.k || 0;
   if (!P.init || P.pos.distanceTo(P.tgt) > 12) { P.pos.copy(P.tgt); P.yaw = P.tyaw; P.init = true; }
   const car = typeof m.c === 'string' ? m.c : null;
   if (P.car && P.car !== car) netReleaseCar(P.car, m.v);

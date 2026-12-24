@@ -93,7 +93,7 @@ function vmTick(dt) {
   if (w === 'ice' && WPN.held) VM.crystal.rotation.z += dt * 12;
   const K = WPN.sw, S = VM.parts.sword; VM.arc.visible = !!K && w === 'sword';
   if (w !== 'sword') return;
-  const fire = DRG.wins > 0; VM.steel.emissive.setHex(fire ? 0xff6a10 : 0x2a6aa8); VM.arcM.color.setHex(fire ? 0xffa040 : 0x9ad8ff);
+  const zap = WPN.zap, fire = DRG.wins > 0 && !zap; VM.steel.emissive.setHex(zap ? 0x3a90ff : fire ? 0xff6a10 : 0x2a6aa8); VM.steel.emissiveIntensity = zap ? 0.9 + Math.random() * 0.5 : 0.6; VM.arcM.color.setHex(zap ? 0x70b8ff : fire ? 0xffa040 : 0x9ad8ff);
   if (K && K.spin) { VM.blade.rotation.set(-0.9, 0, 0.3); S.rotation.set(-0.45, 0.25, 0.55); S.position.set(-0.22, -0.1, -0.12); VM.arc.visible = false; return; }
   if (!K) { VM.blade.rotation.set(0, 0, 0); S.rotation.set(-0.35, 0.25, 0.2); S.position.set(0, 0, 0); return; }
   // drawn back, a fast cut across, and home again
@@ -180,11 +180,12 @@ function swordTick(dt, on) {
     const u = clamp(K.t / SWORD_T, 0, 1), yaw = Math.atan2(_sd.x, _sd.z); for (let i = 0; i < 9; i++) { const a = yaw + u * 6.2832 + Math.random() * 0.7, r = 1.5 + Math.random() * 0.9; emit(PART.add, o.x + Math.sin(a) * r, o.y - 0.5, o.z + Math.cos(a) * r, Math.cos(a) * 2, R_(0.3), -Math.sin(a) * 2, 0.3, 0.12, DRG.wins ? 1 : 0.5, 0.75, DRG.wins ? 0.3 : 1, 0, 1); }
     for (let i = 0; i < 6; i++) { _sd.set(Math.sin(yaw + i * 1.047), 0, Math.cos(yaw + i * 1.047)); if (K.t < SWORD_T * 0.8) { drgParry(o, _sd); queenParry(o, _sd); pirParry(o, _sd); } }
     if (!K.hit && K.t > SWORD_T * 0.35) { K.hit = true; for (let i = 0; i < 6; i++) { _sd.set(Math.sin(yaw + i * 1.047), 0, Math.cos(yaw + i * 1.047)); if (drgSword(o, _sd)) break; } weaponHit(o.x, o.y - 0.5, o.z, 2.8, DRG.wins ? 5 : 3.4); VM.kick = 0.06; }
+    if (K.hit && !K.zap && WPN.zap) { K.zap = true; zapStorm(o); }
     if (K.t >= SWORD_T) WPN.sw = null; return;
   }
   if (K.t > SWORD_T * 0.2 && K.t < SWORD_T * 0.8) { drgParry(o, _sd); queenParry(o, _sd); pirParry(o, _sd); }
   if (!K.hit && K.t > SWORD_T * 0.35) {
-    K.hit = true;
+    K.hit = true; if (WPN.zap) zapSwing(o, _sd.clone()); camera.getWorldDirection(_sd);
     if (!drgSword(o, _sd)) { const h = segHit(o.x, o.y, o.z, o.x + _sd.x * 1.7, o.y + _sd.y * 1.7, o.z + _sd.z * 1.7, 0, true), l = h ? h.t * 1.7 : 1.7; if (weaponHit(o.x + _sd.x * l, o.y - 0.3 + _sd.y * l, o.z + _sd.z * l, 1.3, DRG.wins ? 4 : 2.6)) VM.kick = 0.06; else if (h) { burst(h.x, h.y, h.z, 10, 'spark', 0.5); tone(1900, 0.12, 0.05, 'triangle'); } }
   }
   if (K.t >= SWORD_T) WPN.sw = null;
