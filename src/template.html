@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Брежневка"><meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>Брежневка</title>
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#05070c;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -13,7 +14,7 @@ canvas.mirror{transform:scaleX(-1)}
 canvas.inv{filter:invert(1) hue-rotate(180deg)}
 #ui{position:fixed;top:10px;right:10px;display:flex;gap:6px;z-index:5}
 #ui button{font:600 12px/1 system-ui,sans-serif;padding:7px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(15,18,26,.55);color:#ece4d3;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);cursor:pointer}
-#ui button:active{transform:scale(.96)}
+#ui button:active{transform:scale(.96)}#ui button[hidden],#menu button[hidden]{display:none}#bFull svg{display:block}#bFull .fo,body.fs #bFull .fi{display:none}body.fs #bFull .fo{display:inline}
 #hint{position:fixed;left:10px;top:112px;font:12px/1.45 system-ui,sans-serif;color:rgba(236,228,211,.92);background:rgba(10,12,18,.5);padding:7px 10px;border-radius:8px;max-width:min(330px,46vw);transition:opacity 1.5s;z-index:5;pointer-events:none}
 #quest{position:fixed;left:10px;top:10px;z-index:5;display:none;width:min(270px,46vw);box-sizing:border-box;padding:9px 12px;border-radius:12px;border-left:3px solid #ffcf7a;background:linear-gradient(100deg,rgba(16,20,32,.82),rgba(16,20,32,.5));color:#ece4d3;font:12px/1.4 system-ui,sans-serif;cursor:pointer;text-shadow:0 1px 2px rgba(0,0,0,.6)}
 #quest b{color:#ffd89a;font-size:14px}#quest em{font-style:normal;font-weight:700;color:#fff;margin-left:8px;font-variant-numeric:tabular-nums}#quest i{position:absolute;right:12px;top:10px;font-style:normal;font-weight:700;color:#ffcf7a}#quest p{margin:3px 0 2px}#quest small{opacity:.55;font-size:10px}
@@ -122,7 +123,7 @@ body.turn #turn{display:flex}#turn .ph{width:54px;height:96px;border:4px solid #
 <div id="quest"></div><div id="qmark"></div><div id="kiss"></div>
 <div id="vig"></div>
 <div id="where"></div>
-<div id="ui"><button id="bHome" data-i18n="ui.home"></button><button id="bPause" data-i18n="ui.menu"></button></div>
+<div id="ui"><button id="bHome" data-i18n="ui.home"></button><button id="bPause" data-i18n="ui.menu"></button><button id="bFull"><svg viewBox="0 0 14 14" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path class="fi" d="M1 5V1h4M9 1h4v4M13 9v4H9M5 13H1V9"/><path class="fo" d="M5 1v4H1M13 5H9V1M9 13V9h4M1 9h4v4"/></svg></button></div>
 <div id="cross"></div>
 <div id="prompt"></div>
 <div id="toast"></div>
@@ -133,6 +134,7 @@ body.turn #turn{display:flex}#turn .ph{width:54px;height:96px;border:4px solid #
 <button id="mFriend"></button>
 <div id="mCodeRow" class="row"><input id="mCode" maxlength="5" autocomplete="off" spellcheck="false"><button id="mJoin" data-i18n="net.join"></button></div>
 <p id="mNet" class="nst"></p>
+<button id="mFull"></button><p id="mFsHelp" class="nst" hidden></p>
 <label class="q"><span data-i18n="ui.quality"></span> <select id="mQuality"><option value="auto" data-i18n="ui.q_auto"></option><option value="0" data-i18n="ui.q_low"></option><option value="1" data-i18n="ui.q_mid"></option><option value="2" data-i18n="ui.q_high"></option></select></label>
 <label class="q"><span data-i18n="ui.time"></span> <select id="mDay"><option value="0" data-i18n="ui.evening"></option><option value="1" data-i18n="ui.day"></option></select></label>
 <label class="q"><span data-i18n="ui.snow"></span> <select id="mSnow"><option value="1" data-i18n="ui.snow_on"></option><option value="0" data-i18n="ui.snow_off"></option></select></label>

@@ -7,14 +7,16 @@ let drag = null;
 // desktop: the pointer is captured, the mouse looks around without holding a button, a click uses things
 let canLock = !isTouch && 'requestPointerLock' in cvs;
 let locked = false, unlockT = 0;
+const FS_T = { t: -1e9 };   // when the full screen key or button was last used
 // embedded pages may refuse the lock: then the mouse looks around by dragging, as on touch
 const noLock = () => { canLock = false; };
 document.addEventListener('pointerlockerror', noLock);
-function lockPointer() { if (!canLock || locked) return; try { const r = cvs.requestPointerLock(); if (r && r.catch) r.catch(noLock); } catch (e) { noLock(); } }
+function lockPointer() { if (!canLock || locked) return; try { const r = cvs.requestPointerLock(); if (r && r.catch) return r.catch(noLock); } catch (e) { noLock(); } }
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === cvs;
   document.body.classList.toggle('locked', locked);
-  if (!locked) { unlockT = performance.now(); if (started && !paused) showMenu(true); }
+  // switching full screen may drop the mouse: no menu then, the next click takes it back
+  if (!locked) { unlockT = performance.now(); if (started && !paused && unlockT - FS_T.t > 800) showMenu(true); }
 });
 document.addEventListener('mousemove', (e) => {
   if (!locked || paused) return;

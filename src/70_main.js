@@ -126,17 +126,53 @@ const TURN = { ok: false };
 function turnWait() { return isTouch && !paused && !TURN.ok && innerHeight > innerWidth; }
 function turnTick() { document.body.classList.toggle('turn', turnWait()); }
 async function goWide() {
-  if (!isTouch || !screen.orientation || !screen.orientation.lock) return;
-  try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('landscape'); } catch (e) { /* not allowed here: the card asks instead */ }
+  const turns = isTouch && screen.orientation && screen.orientation.lock, pref = fsPref();
+  if (pref === '0' || !turns && pref !== '1') return;
+  if (!fsOn()) await fsEnter(); else await fsAfter();
 }
+// full screen: a button in the corner, a line in the menu, the key V. The choice is kept and comes back with "Play".
+// An iPhone gives full screen to video only: there the way is an icon on the home screen, and the button tells how
+const FS_KEY = 'brezh.fs', fsEl = document.documentElement, fsReq = fsEl.requestFullscreen || fsEl.webkitRequestFullscreen;
+const fsApp = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const fsCan = () => !!fsReq && (document.fullscreenEnabled || document.webkitFullscreenEnabled) === true;
+const fsOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function fsPref() { try { return localStorage.getItem(FS_KEY); } catch (e) { return null; } }
+function fsKeep(v) { try { localStorage.setItem(FS_KEY, v); } catch (e) { /* private mode */ } }
+// what is only allowed in full screen: the sideways lock on Android; Esc comes to the game and opens the menu, held down it leaves
+async function fsAfter() {
+  try { if (isTouch && screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch (e) { /* not allowed here: the card asks instead */ }
+  try { if (navigator.keyboard && navigator.keyboard.lock) await navigator.keyboard.lock(['Escape']); } catch (e) { /* Esc just leaves */ }
+}
+async function fsEnter() {
+  if (!fsCan()) return false;
+  try { await fsReq.call(fsEl, { navigationUI: 'hide' }); } catch (e) { return false; }
+  await fsAfter(); return true;
+}
+function fsHelp() { return t(/iPhone|iPad|iPod/.test(navigator.userAgent) ? 'ui.fs_iphone' : 'ui.fs_none'); }
+async function fsToggle() {
+  FS_T.t = performance.now();
+  if (fsOn()) { fsKeep('0'); (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+  if (await fsEnter()) fsKeep('1'); else if (paused) { $('mFsHelp').textContent = fsHelp(); $('mFsHelp').hidden = false; } else toast(fsHelp(), 8);
+}
+function fsUI() {
+  const on = fsOn(); document.body.classList.toggle('fs', on);
+  $('mFull').textContent = t(on ? 'ui.fs_off' : 'ui.fs_on'); $('bFull').title = $('mFull').textContent; $('bFull').setAttribute('aria-label', $('mFull').textContent);
+  $('mFull').hidden = $('bFull').hidden = fsApp();
+}
+for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, fsUI);
+$('mFull').addEventListener('click', fsToggle);
+$('bFull').addEventListener('click', (e) => { e.currentTarget.blur(); fsToggle(); });
+addEventListener('keydown', (e) => { if (e.code === 'KeyV' && !e.repeat && !e.ctrlKey && !e.metaKey && e.target.tagName !== 'INPUT') fsToggle(); });
+fsUI();
 $('turnOk').addEventListener('click', () => { TURN.ok = true; turnTick(); });
 function startPlay(fresh) {
-  audio(); goWide();
+  audio();
   if (!started) {
     started = true;
     if (fresh || !loadGame()) goHome(); else toast(t('ui.welcome_back'), 2);
   } else if (fresh) { if (DRIVE.car) exitCar(); goHome(); }
-  showMenu(false); clock.getDelta(); lockPointer();
+  // the mouse first: asking for full screen uses up the click
+  showMenu(false); clock.getDelta(); const got = lockPointer(); if (got) got.then(goWide); else goWide();
 }
 $('mPlay').addEventListener('click', () => { startPlay(false); netAfterPlay(); });
 $('mNew').addEventListener('click', () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ } startPlay(true); netAfterPlay(); });
@@ -272,7 +308,7 @@ frame();
 
 // test hooks
 window.__game = {
-  SHD, RB, BLD, buildPending, updateBlocks, building: () => !!blockJob || pendingBlocks.length > 0, EV, NET, FIGHTS, ACTS, evHello, evFr, netJoin, netCreate, netGoTo, lunHorseAt, lunHorseNear, squareItem: () => SQ.cur, castleTake,
+  showMenu, fsToggle, fsOn, SHD, RB, BLD, buildPending, updateBlocks, building: () => !!blockJob || pendingBlocks.length > 0, EV, NET, FIGHTS, ACTS, evHello, evFr, netJoin, netCreate, netGoTo, lunHorseAt, lunHorseNear, squareItem: () => SQ.cur, castleTake,
   get TT() { return TT; },
   LINE, LKEYS, lineX, lineOf, lineTrain, lineGo, lineItem, lineSpot, lineNext,
   OPT, setOpt, isDay, DAYS, SKY, W_M, PARK, CARB, carModelOf, carVisual,
