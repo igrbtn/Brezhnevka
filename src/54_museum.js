@@ -25,7 +25,15 @@ const MUS_HALLS = [
 ];
 const MUS_HALL0 = [['trex', -5.6, 3, 0], ['whale', 0, -4, 0], ['foucault', 0, 18, 0]];
 const MUS_WALL = new Set(['afrasiab', 'mona', 'starry', 'wave', 'square', 'sunflowers', 'pearl']);
-const MUS_BIG = { mammoth: 1.25, trebuchet: 1.6, wall: 1.7, mummy: 1.5, planets: 1.2, hoba: 1.35, squid: 1.5, rocket: 1.35, tesla: 1.5, caravan: 1.3, vostok: 1.25, eniac: 1.2, press: 1.25, armour: 1.15, samurai: 1.15, terracotta: 1.1, venus: 1.15, discus: 1.5, kite: 1.2 };   // models are made in their own size, the halls are large
+// id: [scale of the exhibit, height of its pedestal, 1 - under glass | side of the pedestal]. The models are made in their own size, the halls are large
+const MUS_BIG = {
+  mammoth: [1.25], trike: [1.7, 0.5], trilobite: [2.2, 0.6, 1], ammonite: [2, 0.8, 1], amber: [2.6, 0.85, 1], mummy: [1.65, 0.45], mask: [2.3, 0.8, 1], pyramid: [1.75, 0.6], rosetta: [1.75, 0.4], bastet: [2.6, 0.8, 1],
+  discus: [1.9, 0.5], venus: [1.55, 0.5], antikythera: [2.2, 0.75, 1], amphora: [2, 0.6, 1], colosseum: [1.75, 0.6], trebuchet: [1.9, 0.5], armour: [1.5, 0.35], shields: [1.6], samurai: [1.5, 0.35],
+  caravan: [1.45], registan: [1.7, 0.6], buddha: [1.85, 0.5], sextant: [1.65, 0.5], wall: [1.9, 0.6], terracotta: [1.4], compass: [2.6, 0.8, 1], porcelain: [2.2, 0.75, 1], paper: [1.9, 0.75, 1],
+  planets: [1.35], vostok: [1.4], sputnik: [2.1, 0.6, 1.5], voyager: [2.3, 0.6, 1], lunokhod: [1.55], hoba: [1.5], amethyst: [1.8, 0.4], gold: [2.8, 0.85, 1], salt: [2.4, 0.8, 1], diamond: [3, 0.9, 1],
+  squid: [1.65], megalodon: [1.7, 0.35], coelacanth: [1.85, 0.65], coral: [1.85, 0.6], trieste: [1.7, 0.6], rocket: [1.5], eniac: [1.4], press: [1.55], phone: [2.5, 0.75, 1], flyer: [1.55, 0.5], tesla: [1.7], volta: [2.4, 0.7, 1], leyden: [2.2, 0.7, 1], kite: [1.45, 0.4], bulb: [2.9, 0.75, 1]
+};
+const MUS_PIC = { mona: 1.88, starry: 1.58, wave: 1.7, square: 1.7, sunflowers: 1.67, pearl: 1.88, afrasiab: 1.65 };
 const MUS_ORDER = ['leyden', 'kite', 'volta', 'bulb', 'tesla'];   // by the year: whoever reads the cards in this order opens the niche
 const MUS_IDS = [...MUS_HALL0.map(e => e[0]), ...MUS_HALLS.flatMap(h => h[5].filter(Boolean))], MUS_Q = 12;
 // a sheet of texts, one row each; geometry of row k comes from musText
@@ -41,11 +49,13 @@ function musRes() {
   const parq = canvasTex(256, 256, (g, w, h) => { for (let r = 0; r < 8; r++) for (let k = -1; k < 3; k++) { const v = 118 + rnd() * 34; g.fillStyle = `rgb(${v + 26},${v - 12},${v - 56})`; g.fillRect(k * 128 + (r % 2) * 64 + 1, r * 32 + 1, 126, 30); } noise(g, w, h, 12); }, [1 / 2, 1 / 2]);
   const R = MUS.res = {
     marble: c(0xc4bdb0, 0.45), dark: c(0x2e2a28, 0.6), bone: c(0xd8c8a4, 0.75), sand: c(0xcdb07a, 0.95), ivory: c(0xf2ead2, 0.55), black: c(0x16161a, 0.45), steel: c(0xb4bcc8, 0.28, 0.85), gold: c(0xe8b23a, 0.25, 0.85, { emissive: 0x4a3000, emissiveIntensity: 0.5 }), red: c(0xb42a28, 0.6), fossil: c(0x6e5238, 0.6), pearl: c(0xd8b48c, 0.3, 0.3), fur: c(0x6a3e22, 1), furD: c(0x4c2a18, 1), snow: c(0xf0f4fa, 0.9), amber: c(0xe08a18, 0.15, 0, { emissive: 0xa04a00, emissiveIntensity: 0.6 }), lapis: c(0x2348a0, 0.45), white: c(0xf6f4ee, 0.5), stoneY: c(0xd6b98a, 0.9), bronze: c(0x8a6432, 0.35, 0.8), basalt: c(0x3c3e44, 0.7), statue: c(0xd8d2c6, 0.6), wood: c(0x7a4c28, 0.7), verdi: c(0x4a8a72, 0.6, 0.5), clay: c(0xc0693a, 0.75), green: c(0x3e7040, 0.9), teal: c(0x18a0a0, 0.35), lime: c(0xd8ccb0, 0.8), silk: c(0xd84a78, 0.35), camel: c(0xb8864c, 0.95), terra: c(0xa87450, 0.9), terraD: c(0x7c5238, 0.9), china: c(0xf6f8fc, 0.15), chrome: c(0xe8eef4, 0.08, 1), scorch: c(0x54443a, 0.95), moon: c(0x8c8c90, 1), glow: gl(0xffd890, 2), sun: gl(0xffb030, 2.2), earth: c(0x2a78c8, 0.5), violet: c(0x7a3ac8, 0.15, 0.1, { emissive: 0x3a0a80, emissiveIntensity: 0.7 }), violetL: c(0xb890f0, 0.15, 0.1, { emissive: 0x4a20a0, emissiveIntensity: 0.4 }), iron: c(0x5c3a2a, 0.65, 0.6), salt: c(0xf4e6e2, 0.2), saltP: c(0xf0b0a0, 0.2), ice: c(0xd8f2ff, 0.03, 0.2, { emissive: 0x2a70a0, emissiveIntensity: 0.45 }), squid: c(0xb8443c, 0.45), fish: c(0x34588c, 0.4), orange: c(0xf08020, 0.55), copper: c(0xc8683a, 0.3, 0.85), bulb: c(0xffe6b0, 0.1, 0, { emissive: 0xffa030, emissiveIntensity: 0.8 }), yellow: c(0xf0c020, 0.5),
-    pics: std({ map: mxSheet(), roughness: 0.75 }), tiles: std({ map: tiles, roughness: 0.3 }), parq: std({ map: parq, roughness: 0.45 }), wall: c(0xe2d8c6, 0.95, 0, { emissive: 0xe2d8c6, emissiveIntensity: 0.02 }), ext: c(0xd8c8a6, 0.95), trim: c(0xf4ecdc, 0.8), ceil: c(0xf2eee6, 0.95, 0, { emissive: 0xf2eee6, emissiveIntensity: 0.03 }), win: gl(0xffd9a0, 0.9), lamp: gl(0xfff0d0, 0.75), roof: c(0x39584e, 0.6), carpet: c(0x8a1e2a, 0.95)
+    pics: std({ map: mxSheet(), roughness: 0.75 }), tiles: std({ map: tiles, roughness: 0.3 }), parq: std({ map: parq, roughness: 0.45 }), wall: c(0xe2d8c6, 0.95, 0, { emissive: 0xe2d8c6, emissiveIntensity: 0.02 }), ext: c(0xd8c8a6, 0.95), trim: c(0xf4ecdc, 0.8), ceil: c(0xf2eee6, 0.95, 0, { emissive: 0xf2eee6, emissiveIntensity: 0.03 }), win: gl(0xffd9a0, 0.9), lamp: gl(0xfff0d0, 0.75), roof: c(0x39584e, 0.6), carpet: c(0x8a1e2a, 0.95), velvet: c(0x7a2438, 0.95), leaf: c(0x2f6a38, 0.8),
+    glass: std({ color: 0xd8ecf4, roughness: 0.06, metalness: 0, transparent: true, opacity: 0.13, depthWrite: false })
   };
   R.pics.emissiveMap = R.pics.map; R.pics.emissive.setHex(0xffffff); R.pics.emissiveIntensity = 0.3;
   for (const k in R) bendMat(R[k]);
   R.halls = musSheet([t('mus.name'), t('mus.secret_s'), ...MUS_HALLS.map(h => t(`mus.h.${h[0]}`))], 1024, 128, 2, '#3a2a1a', '#ffe0a0');
+  R.shows = musSheet(MUS_HALLS.map(h => h[0]).filter(k => k !== 'art').map(k => t(`mus.v.${k}`)), 1024, 96, 1, '#3a2a1a', '#ffe0a0', 0.2);
   R.names = musSheet(MUS_IDS.map(k => t(`mus.x.${k}.n`)), 512, 112, 4, '#f4ecd8', '#3a2a1a', 0.12);
   return R;
 }
@@ -94,22 +104,53 @@ function musBuild() {
   { const H = { id: 'hall', f: -1, x: 0, z: 0, y: MY, g: new THREE.Group(), list: [] }; H.g.visible = false; det.add(H.g); MUS.halls.unshift(H); }
   bakeStatic(st); bendTree(g); SPIN.push(F); MUS.body = parkBody(F); MUS.work = musWork();
 }
+// an exhibit larger than its pedestal was made for: the thing grows, the pedestal stays low and only gets as wide as needed
+function musFit(H, G, R, [k, h, o = 0], x, y, z, ry) {
+  const P = G.userData.ped; if (!P) { G.scale.setScalar(k); return; }
+  const I = new THREE.Group(), bb = new THREE.Box3(); for (const c of [...G.children]) if (!P.m.includes(c)) I.add(c); I.updateMatrixWorld(true); bb.setFromObject(I);
+  const f = (a, b) => o > 1 ? o : Math.max(1.2, 2 * k * Math.max(-a, b) + (o ? 0.5 : 0.3)), w = f(bb.min.x, bb.max.x), d = f(bb.min.z, bb.max.z), [p, q] = P.m;
+  I.scale.setScalar(k); I.position.y = h - P.h * k; G.add(I); p.scale.set(w / P.w, h / P.h, d / P.d); p.position.y = h / 2; q.scale.set((w + 0.16) / (P.w + 0.12), 1.2, (d + 0.16) / (P.d + 0.12)); q.position.y = 0.06;
+  if (o === 1) musCase(H, G, R, w - 0.14, h, d - 0.14, (bb.max.y - P.h) * k + 0.25, x, y, z, ry);
+}
+// a glass case of w x t x d on the height h: thin gold edges here, all the panes of a hall become one mesh later
+function musCase(H, G, R, w, h, d, t0, x, y, z, ry) {
+  const e = 0.035, E = (a, b, c, u, v, q) => box(a, b, c, R.gold, u, v, q, G, { cast: false });
+  for (const s of [-1, 1]) { for (const u of [-1, 1]) E(e, t0, e, s * w / 2, h + t0 / 2, u * d / 2); for (const v of [h + e / 2, h + t0]) { E(w + e, e, e, 0, v, s * d / 2); E(e, e, d, s * w / 2, v, 0); } }
+  (H.glass || (H.glass = [])).push(new THREE.BoxGeometry(w, t0, d).translate(0, h + t0 / 2, 0).rotateY(ry).translate(x, y, z));
+}
+// benches where nothing stands, a long case of small finds by the door
+function musFurnish(H, R, solid) {
+  const y = H.y + 0.015, busy = MUS.ex.filter(E => E.y === y && Math.abs(E.x - H.x) < 12.2 && Math.abs(E.z - H.z) < 10).map(E => [E.x0, E.x1, E.z0, E.z1]);
+  const take = (u, v, hx, hz, gap) => { const x = H.x + H.s * u, z = H.z + v; if (busy.some(([a, b, c, d]) => x + hx + gap > a && x - hx - gap < b && z + hz + gap > c && z - hz - gap < d)) return null; busy.push([x - hx, x + hx, z - hz, z + hz]); return [x, z]; };
+  const bench = (u, v, ax, gap = 1.15) => { const hx = ax ? 0.36 : 1.3, hz = ax ? 1.3 : 0.36, q = take(u, v, hx, hz, gap); if (!q) return false; const g = group(q[0], y, q[1], ax ? Math.PI / 2 : 0, H.g); rbox(2.6, 0.14, 0.72, 0.06, R.velvet, 0, 0.47, 0, g); box(2.5, 0.07, 0.62, R.wood, 0, 0.37, 0, g); for (const s of [-1, 1]) { box(0.08, 0.34, 0.56, R.gold, s * 1.05, 0.17, 0, g); } solid(q[0] - hx, q[0] + hx, y, y + 0.54, q[1] - hz, q[1] + hz); return true; };
+  if (H.id === 'art') {
+    const q = take(0, 0, 1.9, 1.9, 0), g = group(q[0], y, q[1], 0, H.g); cyl(1.9, 1.9, 0.14, R.velvet, 0, 0.47, 0, g, 36); cyl(1.8, 1.75, 0.4, R.wood, 0, 0.2, 0, g, 36); mesh(lathe([[0, 0], [0.85, 0], [0.7, 0.62], [0.78, 0.7], [0, 0.7]], 32), R.velvet, 0, 0.5, 0, g); cyl(0.5, 0.38, 0.4, R.gold, 0, 1.38, 0, g, 24); cyl(0.45, 0.45, 0.05, R.dark, 0, 1.57, 0, g, 20);
+    for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 0.6 + (i % 4) * 0.22, h = 3.3 - (i % 4) * 0.32, c = Math.cos(a), s = Math.sin(a); mxPath(g, R.leaf, [[0, 1.55, 0], [c * r * 0.3, 1.55 + (h - 1.55) * 0.7, s * r * 0.3], [c * r * 0.75, h, s * r * 0.75], [c * r * 1.25, h - 0.3, s * r * 1.25]], 0.05, 0.015); mxEl(g, R.leaf, 0.42, 0.03, 0.13, c * r, h - 0.1, s * r, 0, -a, 0); }
+    solid(q[0] - 1.35, q[0] + 1.35, y, y + 0.55, q[1] - 1.35, q[1] + 1.35); solid(q[0] - 0.6, q[0] + 0.6, y, y + 1.6, q[1] - 0.6, q[1] + 0.6);
+    for (const [u, v, a] of [[7.2, 0, 1], [6.6, 5, 0], [6.6, -5, 0], [-6.4, 5, 0], [-6.4, -5, 0]]) bench(u, v, a, 0.6); return;
+  }
+  { const v = 5.6, q = take(-11.2, v, 0.5, 1.7, 0.5) , i = MUS_HALLS.map(h => h[0]).filter(k => k !== 'art').indexOf(H.id);
+    if (q) { const ry = H.s * Math.PI / 2, g = group(q[0], y, q[1], ry, H.g); rbox(3.4, 0.62, 1, 0.03, R.wood, 0, 0.45, 0, g); box(3.2, 0.14, 0.86, R.dark, 0, 0.07, 0, g); box(3.24, 0.03, 0.86, R.white, 0, 0.775, 0, g, { cast: false }); mesh(R.shows.geo(i, 3, 0.28), R.shows.mat, 0, 0.5, 0.507, g, { cast: false }); musCase(H, g, R, 3.34, 0.77, 0.94, 0.62, q[0], y, q[1], ry); const I = group(0, 0.79, 0, 0, g); MX_FINDS[H.id](I, R); solid(q[0] - 0.5, q[0] + 0.5, y, y + 1.4, q[1] - 1.7, q[1] + 1.7); } }
+  let n = 0; for (const [u, v, a] of [[-11.2, -5.6, 1], [4.4, -4.6, 0], [4.4, 4.6, 0], [-5, 3.9, 0], [-5, -3.9, 0], [3.2, -7.6, 1], [3.2, 7.6, 1], [-3, 7.6, 1], [-3, -7.6, 1], [11.2, 4.2, 1], [11.2, -4.2, 1]]) if (n < 3 && bench(u, v, a, u < -11 ? 0.5 : 0.85)) n++;
+}
 // the exhibits are made a little every frame while you walk up to the building
 function* musWork() {
   const R = MUS.res, { solid } = MUS.K, bb = new THREE.Box3();
   { const parts = MUS.det.children.filter(o => !MUS.halls.some(H => H.g === o) && !o.userData.dyn && !o.isLight), sh = new THREE.Group(); MUS.det.add(sh); for (const o of parts) sh.add(o); yield; yield* bakeParts(sh); }
   const put = (H, id, x, y, z, ry, wall) => {
-    const G = group(x, y, z, ry, H.g); MX[id](G, R); if (!wall && H.f >= 0) G.scale.setScalar(MUS_BIG[id] || 1.4); else if (wall) { G.scale.set(1.25, 1.25, 1); G.position.y -= 0.55; } G.updateMatrixWorld(true); bb.setFromObject(G); const o = MUS.g.position, c = Math.cos(ry), s = Math.sin(ry); let x0 = bb.min.x - o.x, x1 = bb.max.x - o.x, z0 = bb.min.z - o.z, z1 = bb.max.z - o.z;
-    const fly = id === 'whale'; if (fly) { x0 = 4.6; x1 = 5.4; z0 = -3.4; z1 = -2.6; } if (id === 'planets') { x0 = x - 1.8; x1 = x + 1.8; z0 = z - 1.8; z1 = z + 1.8; } if (id === 'trex') { x0 = x - 1.5; x1 = x + 1.5; z0 = z - 6.2; z1 = z + 6.2; }
+    const G = new THREE.Group(); MX[id](G, R); if (wall) { const k = MUS_PIC[id]; G.scale.set(k, k, 1); } else if (H.f >= 0) musFit(H, G, R, MUS_BIG[id], x, y, z, ry);
+    G.position.set(x, wall ? y + 2.62 - 2.3 * MUS_PIC[id] : y, z); G.rotation.y = ry; H.g.add(G); G.updateMatrixWorld(true); bb.setFromObject(G); const o = MUS.g.position, c = Math.cos(ry), s = Math.sin(ry); let x0 = bb.min.x - o.x, x1 = bb.max.x - o.x, z0 = bb.min.z - o.z, z1 = bb.max.z - o.z;
+    const fly = id === 'whale'; if (fly) { x0 = 4.6; x1 = 5.4; z0 = -3.4; z1 = -2.6; } if (id === 'planets') { x0 = x - 2.4; x1 = x + 2.4; z0 = z - 2.4; z1 = z + 2.4; } if (id === 'trex') { x0 = x - 1.5; x1 = x + 1.5; z0 = z - 6.2; z1 = z + 6.2; }
     if (!wall && !fly) solid(x0, x1, y, Math.min(bb.max.y, y + 3), z0, z1); const E = { id, x0, x1, z0, z1, y: fly ? MY : y, x: (x0 + x1) / 2, z: (z0 + z1) / 2 }; MUS.ex.push(E);
     // the name plate in front of it
-    const side = Math.abs(s) > 0.5, hz = side ? (x1 - x0) / 2 : (z1 - z0) / 2, hx = Math.max(0, Math.min(1.6, (side ? z1 - z0 : x1 - x0) / 2 - 0.3)), q = wall ? group(E.x, E.y + 0.72, E.z, ry, H.g) : group(E.x + s * (hz + 0.3) - c * hx, E.y, E.z + c * (hz + 0.3) + s * hx, ry, H.g), geo = R.names.geo(MUS_IDS.indexOf(id), 1.15, 0.25);
-    if (wall) { mesh(geo, R.names.mat, 0, 0, 0.1, q, { cast: false }); box(1.2, 0.3, 0.05, R.dark, 0, 0, 0.05, q); } else { mesh(geo.rotateX(-0.85), R.names.mat, 0, 0.98, 0.02, q, { cast: false }); box(1.2, 0.03, 0.3, R.dark, 0, 0.955, 0, q).rotation.x = 0.72; cyl(0.03, 0.03, 0.92, R.gold, 0, 0.47, 0, q, 8); }
+    const side = Math.abs(s) > 0.5, hz = side ? (x1 - x0) / 2 : (z1 - z0) / 2, hx = Math.max(0, Math.min(1.6, (side ? z1 - z0 : x1 - x0) / 2 - 0.3)), q = wall ? group(E.x, E.y + 0.72, E.z, ry, H.g) : group(E.x + s * (hz + 0.3) - c * hx, E.y, E.z + c * (hz + 0.3) + s * hx, ry, H.g), geo = R.names.geo(MUS_IDS.indexOf(id), 1.5, 0.33);
+    if (wall) { mesh(geo, R.names.mat, 0, 0, 0.1, q, { cast: false }); box(1.56, 0.39, 0.05, R.dark, 0, 0, 0.05, q); const w = side ? (z1 - z0) / 2 : (x1 - x0) / 2; mxRod(q, R.gold, [-w * 0.6, 3.72, 0.42], [w * 0.6, 3.72, 0.42], 0.05); for (const e of [-0.4, 0.4]) mxRod(q, R.gold, [w * e, 3.72, 0.42], [w * e, 3.6, 0.02], 0.02); for (const e of [-1, 1]) { cyl(0.035, 0.035, 0.85, R.gold, e * w, -0.3, 0.75, q, 8); cyl(0.14, 0.16, 0.04, R.gold, e * w, -0.7, 0.75, q, 14); sph(0.06, R.gold, e * w, 0.15, 0.75, q); } mxPath(q, R.velvet, [0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => [(i / 4 - 1) * w, 0.06 - Math.sin(i / 8 * Math.PI) * 0.42, 0.75]), 0.03); const X = E.x + s * 0.75, Z = E.z + c * 0.75; solid(X - (side ? 0.05 : w), X + (side ? 0.05 : w), y, y + 1, Z - (side ? w : 0.05), Z + (side ? w : 0.05)); } else { mesh(geo.rotateX(-0.85), R.names.mat, 0, 0.98, 0.02, q, { cast: false }); box(1.56, 0.03, 0.39, R.dark, 0, 0.955, 0, q).rotation.x = 0.72; cyl(0.03, 0.03, 0.92, R.gold, 0, 0.47, 0, q, 8); }
   };
   for (const H of MUS.halls) {
     if (H.id === 'hall') for (const [id, x, z, ry] of MUS_HALL0) { put(H, id, x, id === 'whale' ? 9.4 : MY, z, ry); yield; }
     for (let i = 0; i < H.list.length; i++) { const id = H.list[i]; if (!id) continue; const w = MUS_WALL.has(id), [u, v, a] = [[0, 0, 0], [w ? 11.68 : 8.4, 0, 0], [6.6, -(w ? 9.68 : 7), 1], [6.6, w ? 9.68 : 7, 2], [-6.6, -(w ? 9.68 : 7), 1], [-6.6, w ? 9.68 : 7, 2], [-11.76, -6, 3]][i]; put(H, id, H.x + H.s * u, H.y + 0.015, H.z + v, a === 0 ? -H.s * Math.PI / 2 : a === 1 ? 0 : a === 2 ? Math.PI : H.s * Math.PI / 2, w); yield; }
-    yield* bakeParts(H.g); bendTree(H.g); H.ready = true; yield;
+    if (H.f >= 0) { musFurnish(H, R, solid); yield; }
+    yield* bakeParts(H.g); if (H.glass) { const q = mesh(mergeGeometries(H.glass), R.glass, 0, 0, 0, H.g, { cast: false, recv: false }); q.renderOrder = 2; H.glass = null; } bendTree(H.g); H.ready = true; yield;
   }
 }
 // ---------- cards, quiz, what is hidden ----------
@@ -169,7 +210,7 @@ function musTick(dt) {
   // the pendulum swings in one plane while the floor turns under it, faster here than in life
   { const a = Math.sin(TT * 0.96) * 0.13, p = TT * 0.02; MUS.bob.rotation.set(Math.cos(p) * a, 0, Math.sin(p) * a); }
   MUS.crownO.visible = !MUS.crown; MUS.crownO.rotation.y += dt; MUS.crownO.position.y = 1.62 + Math.sin(TT * 2) * 0.05; MUS.swordO.visible = !WPN.zap; MUS.swordO.rotation.y += dt * 0.8;
-  if (inside && up && x > MA && z < -9) { MUS.arc = (MUS.arc || 0) - dt; if (MUS.arc <= 0) { MUS.arc = 0.12 + Math.random() * 0.5; const X = F.x + 24, Z = F.z - 20, a = Math.random() * 6.28; zapBolt(X + Math.cos(a) * 0.4, MY2 + 2.3, Z + Math.sin(a) * 0.4, X + Math.cos(a) * 2, MY2 + 1.6 + Math.random() * 2, Z + Math.sin(a) * 2, 0.025, 0.12); if (!WPN.zap && MUS.v.sword > 0.5) zapBolt(F.x + 34.45, MY2 + 1.4, F.z - 28.2, F.x + 34.45 + R_(0.7), MY2 + 1.6 + Math.random(), F.z - 28.2 + R_(0.7), 0.02, 0.12); } }
+  if (inside && up && x > MA && z < -9) { MUS.arc = (MUS.arc || 0) - dt; if (MUS.arc <= 0) { MUS.arc = 0.12 + Math.random() * 0.5; const X = F.x + 24, Z = F.z - 20, a = Math.random() * 6.28; zapBolt(X + Math.cos(a) * 0.4, MY2 + 3.8, Z + Math.sin(a) * 0.4, X + Math.cos(a) * 2, MY2 + 2.4 + Math.random() * 2, Z + Math.sin(a) * 2, 0.025, 0.12); if (!WPN.zap && MUS.v.sword > 0.5) zapBolt(F.x + 34.45, MY2 + 1.4, F.z - 28.2, F.x + 34.45 + R_(0.7), MY2 + 1.6 + Math.random(), F.z - 28.2 + R_(0.7), 0.02, 0.12); } }
   if (!CST.cur && d < 75) { SKY.snowU.uKeep.value.set(F.x - MW, F.x + MW, F.z - MD, F.z + MD); SKY.snowU.uKeepH.value = MTOP + 0.4; }
   if (!MUS.said && inside) { MUS.said = true; toast(t('mus.hello'), 7); if (!QST.done.has('museum') && QST.id !== 'museum' && !QST.st && !(QST.p > 0)) questOffer('museum'); }
 }

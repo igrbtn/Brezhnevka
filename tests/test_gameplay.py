@@ -843,6 +843,15 @@ def test_museum_can_be_walked_and_every_card_read(game):
     assert not r["miss"] and r["read"] == 63, r
 
 
+def test_museum_halls_stay_passable_between_benches_and_cases(game):
+    """Flood the floor of each storey from the atrium: every exhibit must be reachable past the furniture; pictures and small things are large."""
+    r = ev(game, "() => { " + MUSEUM + """ const far = []; for (const y of [0.2, 6.2]) { const S = 0.4, seen = new Set(), Q = [[y > 1 ? 10 : 0, y > 1 ? 0 : 22]], key = (x, z) => Math.round(x / S) + ',' + Math.round(z / S), free = (x, z) => [[0, 0], [0.32, 0], [-0.32, 0], [0, 0.32], [0, -0.32]].every(([a, b]) => !g.solidAt(F.x + x + a, F.z + z + b, y + 0.4)); seen.add(key(...Q[0]));
+        while (Q.length) { const [x, z] = Q.pop(); for (const [a, b] of [[S, 0], [-S, 0], [0, S], [0, -S]]) { const u = x + a, v = z + b, k = key(u, v); if (Math.abs(u) > 36 || Math.abs(v) > 30 || seen.has(k) || !free(u, v)) continue; seen.add(k); Q.push([u, v]); } }
+        for (const e of M.ex) { if (Math.abs(e.y - y) > 0.5) continue; let ok = false; for (let x = e.x0 - 1.5; x <= e.x1 + 1.5 && !ok; x += S) for (let z = e.z0 - 1.5; z <= e.z1 + 1.5; z += S) if (seen.has(key(x, z))) { ok = true; break; } if (!ok) far.push(e.id); } }
+      const w = (id) => { const e = M.ex.find(q => q.id === id); return Math.max(e.x1 - e.x0, e.z1 - e.z0); }; return { far, mona: w('mona'), wave: w('wave'), diamond: w('diamond') }; }""")
+    assert not r["far"] and r["mona"] > 2 and r["wave"] > 4 and r["diamond"] > 1.7, r
+
+
 def test_museum_hides_the_sword_of_lightning_and_the_crown(game):
     """Cards read by the year open the niche; five answers give the key of the treasury. The lightning reaches far enemies."""
     r = ev(game, "() => { " + MUSEUM + """ at(34.45, 6.2, -24, 0); o.shut = [go(34.45, -27.4, 120), use()]; ['tesla', 'kite', 'bulb'].forEach(g.musOpen); g.musClose(); o.wrong = M.open.sword; g.MUS_ORDER.forEach(k => g.musOpen(k)); g.musClose(); g.sim(200); o.walk = go(34.45, -27.2, 200); use(); o.zap = g.WPN.zap && g.WPN.list[g.WPN.i] === 'sword';
