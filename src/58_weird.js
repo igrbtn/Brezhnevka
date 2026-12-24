@@ -75,6 +75,8 @@ function bendMat(m) {
   if (!(m.isMeshStandardMaterial || m.isMeshBasicMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshBasicNodeMaterial)) return;
   _bent.add(m); const U = m.userData;
   m.setupPositionView = bentView;
+  // flat rings on the ground: past 30 m the bent ground is made of large pieces and cuts them into shards, so they fade before
+  if (U.near) m.opacityNode = TSL.materialOpacity.mul(TSL.smoothstep(20, 28, TSL.positionView.xz.length()).oneMinus());
   if (U.beam) m.opacityNode = TSL.materialOpacity.mul(TSL.pow(TSL.abs(TSL.dot(TSL.normalView, TSL.positionViewDirection)).min(1), 4));
   else if (U.sparkle) relSnow(m); else if (U.wall) relWall(m); else if (U.road) relRoad(m); else if (U.frost) relFrost(m);
   m.needsUpdate = true;
@@ -121,7 +123,7 @@ function zoneVisual(Z, G, x, z) {
   const bub = new THREE.Mesh(new THREE.SphereGeometry(Z.R, 24, 14), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false }));
   bub.position.set(x, Z.type === 'lift' ? Z.R * 0.6 : Z.R * 0.35, z); G.add(dyn(bub));
   const ring = new THREE.Mesh(new THREE.RingGeometry(Z.R * 0.92, Z.R, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));
-  ring.position.set(x, 0.06, z); G.add(dyn(ring));
+  ring.material.userData.near = true; ring.position.set(x, 0.06, z); G.add(dyn(ring));
   let core = null;
   if (Z.type === 'warp') {
     core = new THREE.Mesh(new THREE.SphereGeometry(0.9, 20, 14), new THREE.MeshBasicMaterial({ color: 0x050008 }));

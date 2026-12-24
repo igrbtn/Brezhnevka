@@ -141,6 +141,7 @@ function strikeStart(near) {
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(4, 40).rotateX(-Math.PI / 2), dark); shadow.position.set(x, 0.08, z); scene.add(shadow);
   const fist = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 4, 160, 20, 1).translate(0, 80, 0), new THREE.MeshBasicMaterial({ color: 0x0a0612 })); fist.position.set(x, 400, z); scene.add(fist);
   const waveM = new THREE.MeshBasicMaterial({ color: 0xb060ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  waveM.userData.near = true; bendMat(waveM);
   const wave = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.7, 64, 1, true).translate(0, 0.35, 0), waveM); wave.position.set(x, 0, z); wave.visible = false; scene.add(wave);
   MAD.strike = { x, z, t: 0, tele: near ? 2.1 : 2.6, shadow, fist, wave, R: 3.5, hit: false, done: false };
   noiseBurst(2.4, 60, 1, 0.5, 'lowpass', 200);
