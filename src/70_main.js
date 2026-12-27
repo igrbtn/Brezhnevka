@@ -5,7 +5,7 @@ const stage = (p) => { window.ld(p); return new Promise(r => { const t = setTime
 await stage(50); initWorldMaterials();
 await stage(56); buildApartment();
 await stage(62); buildStairs(); buildSky();
-await stage(65); initPhysics(); initCars(); initWeird(); lightPoolInit(); parkInit();
+await stage(65); initPhysics(); initCars(); initWeird(); lightPoolInit(); parkInit(); petInit();
 await stage(69); updateBlocks(BLOCK / 2, BLOCK / 2, true);
 
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3();
@@ -38,7 +38,7 @@ function goHome() {
   tp(p.x, p.y, p.z, Math.atan2(-(q.x - p.x), -(q.z - p.z)), -0.05);
   updateBlocks(PL.x, PL.z, true);
 }
-$('bHome').addEventListener('click', () => { rkCancel(); if (DRIVE.car) exitCar(); goHome(); toast(t('main.doma')); });
+$('bHome').addEventListener('click', () => { rkCancel(); if (DRIVE.car) exitCar(); if (PAX.on) paxOff(); goHome(); toast(t('main.doma')); });
 
 // quality: 'auto' starts low on touch devices and drops a level when the frame rate stays low
 const LOC = { onRoof: false, inSec: false, inApt: false, inStair: false, lp: new THREE.Vector3(), ap: new THREE.Vector3() };
@@ -283,7 +283,7 @@ function step(dt) {
   updateSky(TT, camera, dt);
   gfxTick();
   fwTick(dt);
-  castleTick(dt); drgTick(dt); prnTick(dt); squareTick(dt); giantTick(dt); pirTick(dt); metTick(dt); lunTick(dt); dinTick(dt); seaTick(dt); fbTick(dt); musTick(dt); zapTick(dt); lunFloat(dt); evTick(dt);
+  paxTick(dt); castleTick(dt); drgTick(dt); prnTick(dt); petTick(dt); squareTick(dt); giantTick(dt); pirTick(dt); metTick(dt); lunTick(dt); dinTick(dt); seaTick(dt); fbTick(dt); musTick(dt); zapTick(dt); lunFloat(dt); evTick(dt);
   questTick(dt);
   loopSound('street', !indoor, { f: 260, type: 'lowpass', gain: 0.05 });
   hoverTargets.length = 0;
@@ -291,7 +291,7 @@ function step(dt) {
   if (STAIR.group.visible) hoverTargets.push(STAIR.group);
   const B = blocks.get(curBlock); if (B && !LOC.inSec) hoverTargets.push(B.g);
   if (!LOC.inSec) for (const C of CARS.values()) if (Math.hypot(C.b.position.x - PL.x, C.b.position.z - PL.z) < 7) hoverTargets.push(C.V.g);
-  if (DRIVE.car) { hover = null; $('prompt').style.opacity = 0; } else if (frameN % (isTouch ? 5 : 3) === 0) updateHover(hoverTargets);
+  if (DRIVE.car || PAX.on) { hover = null; $('prompt').style.opacity = 0; } else if (frameN % (isTouch ? 5 : 3) === 0) updateHover(hoverTargets);
   updateWhere(dt);
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.opacity = 0; }
   if (hintT > 0) { hintT -= dt * (PL.moved ? 2 : 1); if (hintT <= 0) $('hint').style.opacity = 0; }
@@ -308,7 +308,7 @@ frame();
 
 // test hooks
 window.__game = {
-  MK_HTML, mkTurn,
+  MK_HTML, mkTurn, PAX, PAX_SEATS, paxSit, paxLeave, paxItem, PET, PETS, PET_SHOP, petItem, petModel, petPose, petTame, petGo, petGoal, petFree,
   showMenu, fsToggle, fsOn, SHD, RB, BLD, buildPending, updateBlocks, building: () => !!blockJob || pendingBlocks.length > 0, EV, NET, FIGHTS, ACTS, evHello, evFr, netJoin, netCreate, netGoTo, lunHorseAt, lunHorseNear, squareItem: () => SQ.cur, castleTake,
   get TT() { return TT; },
   LINE, LKEYS, lineX, lineOf, lineTrain, lineGo, lineItem, lineSpot, lineNext,

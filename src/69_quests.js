@@ -20,6 +20,7 @@ const QUESTS = [
   { id: 'roof', stars: 1, n: 1, now: () => LOC.onRoof, at: () => { const s = homeSection; return LOC.inSec || !s ? null : { x: s.ent.x, y: 0, z: s.ent.z }; } },
   { id: 'salute', stars: 1, n: 3, cnt: () => QST.ev.roofFire || 0 },
   { id: 'parcel', stars: 2, n: 1, parcel: () => ({ from: homeSec(0), to: homeSec(6), k: 3, s: 1 }) },
+  { id: 'pet', stars: 3, n: 1, cnt: () => PET.n, at: () => petGoal() },
   { id: 'smash', stars: 1, n: 15, cnt: () => QST.ev.smash || 0, at: () => (DRIVE.car ? null : nearCar()) },
   { id: 'race', stars: 2, n: 1, race: () => ({ x: 0, z: 0, time: 80 }) },
   { id: 'fly', stars: 1, n: 1, now: () => DRIVE.car && DRIVE.car.b.position.y > 80, at: () => (DRIVE.car ? null : nearCar('fly') || { x: 50, y: 0, z: 45 }) },

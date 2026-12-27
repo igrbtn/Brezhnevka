@@ -149,7 +149,7 @@ function spawnCar(spec, owner) {
   const C = { spec, owner, b, V, veh: null, col: { x0: 0, x1: 0, y0: 0, y1: 1.5, z0: 0, z1: 0 }, hurt: 0 };
   b.userData = { car: C };
   b.addEventListener('collide', (e) => carImpact(C, e));
-  tagIt(V.proxy, { label: () => t('cars.sest_za_rul'), act: () => enterCar(C) });
+  tagIt(V.proxy, { label: () => C.remoteBy ? t('pass.sit', { nick: nickOf(C.remoteBy) }) : t('cars.sest_za_rul'), act: () => enterCar(C) });
   CARS.set(spec.id, C); dynCols.push(C.col);
   netOnCar(C);
   syncCarVisual(C);
@@ -175,7 +175,7 @@ function makeVehicle(C) {
 }
 function setDriveShape(C, driving) { C.b.shapeOffsets[0].y = driving ? OFF_DRIVE : OFF_PARK; C.b.updateBoundingRadius(); C.b.aabbNeedsUpdate = true; }
 function enterCar(C) {
-  if (DRIVE.car || !netCanEnter(C)) return;
+  if (DRIVE.car || C.remoteBy && paxSit(C.remoteBy) || !netCanEnter(C)) return;
   if (!C.veh) { C.veh = makeVehicle(C); setDriveShape(C, true); C.veh.addToWorld(PHYS.world); }
   C.parking = false; C.b.allowSleep = false; C.b.wakeUp();
   DRIVE.car = C; C.owner = null;

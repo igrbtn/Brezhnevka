@@ -153,6 +153,7 @@ function wpnRocket(side = 0) {
   for (let i = 0; i < 8; i++) emit(PART.add, M.p.x, M.p.y, M.p.z, d.x * 3 + R_(1.2), d.y * 3 + R_(1.2), d.z * 3 + R_(1.2), 0.2, 0.05, 1, 0.6, 0.2, 0, 2);
 }
 function wpnPress() {
+  if (PAX.on) { paxHorn(); return; }
   if (fbPress('shot')) return;
   if (GNT.ride) { giantStamp(); return; } if (PIR.ride) { pirBroadside(); return; } if (DIN.ride) { dinRam(); return; } if (PIR.climb || wpnOff()) return;
   if (MV.cur) { mvFire(); return; }

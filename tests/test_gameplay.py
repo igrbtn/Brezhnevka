@@ -887,3 +887,49 @@ def test_screen_marks_have_a_real_box(game):
     r = ev(game, """() => { const g = __game, d = document.createElement('div'); d.className = 'mk'; d.style.setProperty('--c', '#4a90ff'); d.innerHTML = g.MK_HTML; document.getElementById('marks').appendChild(d);
       g.mkTurn(d, 1.5708); const s = d.firstChild, q = s.getBoundingClientRect(), o = { w: q.width, h: q.height, filter: getComputedStyle(s).filter, turn: s.firstChild.getAttribute('transform'), fill: getComputedStyle(s.firstChild).fill }; d.remove(); return o; }""")
     assert r == {"w": 32, "h": 32, "filter": "none", "turn": "rotate(90)", "fill": "rgb(74, 144, 255)"}, r
+
+
+PETS = """const g = __game, T = g.PET, at = (A, d = 1.6) => { g.tp(A.x, 0, A.z + d, 0, 0); g.sim(30); };
+  const tame = (A) => { T.food = 9; for (let i = 0; i < 3; i++) { at(A); const it = g.petItem(); if (it) it.act(); g.sim(190); } };"""
+
+
+def test_a_stray_is_fed_and_becomes_a_friend(game):
+    """Slow approach, three meals, then it follows, waits when told, and is remembered after a reload."""
+    r = ev(game, "() => { " + PETS + """ g.goHome(); g.tp(52, 0, 45, Math.PI, 0); g.sim(60); const o = {}, A = T.list[1], D = T.list[3];
+      // running at a cat frightens it
+      A.st = 'idle'; g.tp(A.x, 0, A.z + 9, 0, 0); let n = 0; while (A.st !== 'flee' && n++ < 200) { T.sp = 6; g.sim(1, ['KeyW']); T.sp = 6; } o.fled = A.st === 'flee'; g.sim(200);
+      T.food = 0; at(A); let it = g.petItem(); o.label = it && it.label(); if (it) it.act(); o.hungry = A.trust === 0;
+      g.tp(g.PET_SHOP.x, 0, g.PET_SHOP.z + 2, 0, 0); g.sim(10); it = g.petItem(); if (it) it.act(); o.food = T.food;
+      tame(A); tame(D); o.tame = [A.tame, D.tame, T.n]; g.sim(5);
+      // they come along
+      g.tp(20, 0, 46, Math.PI / 2, 0); g.sim(400); o.far = [A, D].map(q => +Math.hypot(q.x - g.PL.x, q.z - g.PL.z).toFixed(1));
+      // stroke, then "wait", then "come"
+      at(A, 1.2); A.st = 'follow'; T.hov = A; it = g.petItem(); it.act(); o.pat = A.patT > 0; T.hov = A; it.act(); o.stay = A.st; g.tp(52, 0, 45, 0, 0); g.sim(200); o.left = Math.hypot(A.x - g.PL.x, A.z - g.PL.z) > 10; T.hov = A; it.act(); g.sim(500); o.back = +Math.hypot(A.x - g.PL.x, A.z - g.PL.z).toFixed(1);
+      o.quest = g.QST.done.has('pet') || g.QST.id !== 'pet'; o.save = JSON.parse(localStorage.getItem('brezh.pets.v1')); return o; }""")
+    assert r["fled"] and "Рыжик" in r["label"] and r["hungry"] and r["food"] == 9, r
+    assert r["tame"] == [True, True, 2] and max(r["far"]) < 4, r
+    assert r["pat"] and r["stay"] == "stay" and r["left"] and r["back"] < 4, r
+    assert r["save"]["t"] == ["ryzhik", "sharik"], r
+    game.reload()
+    game.wait_for_function("window.__game && __game.info", timeout=60000)
+    assert ev(game, "() => { const g = __game; g.play(); g.sim(60); return g.PET.list.filter(A => A.tame).map(A => A.S.id); }") == ["ryzhik", "sharik"]
+    assert not game.errors
+
+
+def test_pets_help_and_go_everywhere(game):
+    r = ev(game, "() => { " + PETS + """ g.goHome(); g.tp(52, 0, 45, 0, 0); g.sim(60); const o = {}, A = T.list[1], D = T.list[4]; g.petTame(A); g.petTame(D); g.tp(20, 0, 46, Math.PI / 2, 0.1); g.sim(300);
+      // the dog runs for a snowball and brings it back
+      g.PL.yaw = -Math.PI / 2; g.throwSnowball(); let n = 0, seen = new Set(); while (!T.got && n++ < 1500) { g.sim(1); seen.add(D.st); } o.fetch = [T.got || 0, seen.has('fetch')];
+      // it leads to a treasure, the cat brings a gift
+      const s0 = g.QST.stars; T.still = 9; g.sim(120); D.giftT = -1; n = 0; while (D.st !== 'lead' && n++ < 400) g.sim(1); o.lead = D.st; n = 0; while (D.st === 'lead' && n++ < 2400) { if (n % 60 === 0) g.tp(D.x + 1.5, 0, D.z, 0, 0); g.sim(1); } const s1 = g.QST.stars; o.dug = s1 - s0;
+      g.sim(300); A.giftT = -1; n = 0; while (A.st !== 'seek' && n++ < 600) g.sim(1); o.seek = A.st; n = 0; while (A.st === 'seek' && n++ < 1500) g.sim(1); o.gift = g.QST.stars - s1;
+      // the flat, the roof, the car
+      g.goHome(); g.sim(200); o.home = [A, D].map(q => [Math.abs(q.y - g.PL.y) < 0.6, Math.hypot(q.x - g.PL.x, q.z - g.PL.z) < 4, q.P.g.visible]);
+      g.tp(56, 27.2, 33, 0, 0); g.sim(300); o.roof = [A, D].map(q => Math.abs(q.y - g.PL.y) < 0.6);
+      g.tp(20, 0, 46, 0, 0); g.sim(200); let C = null; for (const c of g.CARS.values()) if (!c.spec.kind && !c.remoteBy) { C = c; break; } g.tp(C.b.position.x + 2, 0, C.b.position.z, 0, 0); g.sim(5); g.enterCar(C); g.sim(30); o.car = D.P.g.visible; g.exitCar(); g.sim(60); o.out = [D.P.g.visible, Math.hypot(D.x - g.PL.x, D.z - g.PL.z) < 5];
+      return o; }""")
+    assert r["fetch"] == [1, True], r
+    assert r["lead"] == "lead" and r["dug"] == 2 and r["seek"] == "seek" and r["gift"] == 1, r
+    assert all(all(q) for q in r["home"]) and all(r["roof"]), r
+    assert r["car"] is False and all(r["out"]), r
+    assert not game.errors

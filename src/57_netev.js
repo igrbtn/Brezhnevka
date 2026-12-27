@@ -126,6 +126,7 @@ function monGhost(M, dt) { if (EV.now - M.seen > 2 || !evPl(M.gh)) { monDrop(M);
 // ---------- rides and what a friend holds ----------
 // my own ride, for the others
 function evRide() {
+  if (PAX.on) return ['q', PAX.on, PAX.seat];
   if (FB.me) return ['f', FB.me]; if (LUN.ride === 'horse') return ['h', LUN.hi]; if (LUN.ride === 'wheel') return ['w', ((LUN.cab % WHL.n) + WHL.n) % WHL.n]; if (LUN.ride === 'coaster') return ['c', r2(LUN.s), r2(LUN.v), LUN.seat || 0, r2(Math.max(0, LUN.wait || 0))];
   if (DIN.ride) return [DIN.ride.kind === 'rex' ? 'x' : 't', r2(DIN.ride.a), r2(DIN.ride.v)]; if (GNT.ride) return ['g']; if (PIR.ride) return ['p']; if (SEA.ride === 'dol') return ['d', r2(SEA.dol.a), r2(SEA.dol.p)]; if (SEA.wet) return ['s'];
   if (LUN.balls > 0 && !MAD.mode && !DRIVE.car && !LOC.inSec) return ['b']; return 0;
@@ -158,11 +159,12 @@ function evAvatar(P, dt) {
     lunAtS((LUN.ride === 'coaster' ? LUN.s : P.cs) - r[3] * 2.5 + 0.4); _em.makeBasis(_lr, _lu, _lt.clone().negate()); _eq.setFromRotationMatrix(_em); g.position.set(F.x + _lp.x + _lu.x * 0.15, _lp.y + _lu.y * 0.15, F.z + _lp.z + _lu.z * 0.15); g.quaternion.copy(_eq); P.pos.copy(g.position); P.sit = true;
   } else if ((k === 't' || k === 'x') && DIN.g) { const D = k === 'x' ? DIN.rex : DIN.trike, q = Math.min(1, dt * 10); if (D !== DIN.ride && !(k === 'x' && DIN.boss)) { D.x = P.pos.x; D.y = P.pos.y; D.z = P.pos.z; D.a += angTo(D.a, r[1]) * q; D.v = r[2]; D.by = EV.now; D.away = 0; D.P.g.visible = true; dinPose(D, dt); } evSit(P, D.x + Math.sin(r[1]) * (k === 'x' ? 0.4 : -0.2), P.pos.y + (k === 'x' ? 5.05 : 2.35), D.z + Math.cos(r[1]) * (k === 'x' ? 0.4 : -0.2), r[1] + Math.PI); P.pos.y = D.y; }
   else if (k === 'd' && SEA.dol) { const D = SEA.dol; if (SEA.ride !== 'dol') { D.x = P.pos.x - SEA.F.x; D.y = P.pos.y - SEA.F.y + 0.5; D.z = P.pos.z - SEA.F.z; D.a += angTo(D.a, r[1]) * Math.min(1, dt * 8); D.p = r[2]; D.by = EV.now; } g.rotation.set(0, r[1] + Math.PI, 0); P.sit = true; }
+  else if (k === 'q' || P.car) paxDraw(P);
   else if (k === 's') { g.rotation.order = 'YXZ'; g.rotation.set(-1.15, P.yaw, 0); g.position.y += 0.7; }
   else if (g.rotation.x || g.rotation.z) g.rotation.set(0, P.yaw, 0);
   if (P.bun) P.bun.visible = k === 'b' && g.visible; if (k === 'b' && LUN.bun) { if (!P.bun) { P.bun = LUN.bun.clone(); scene.add(P.bun); } P.bun.visible = g.visible; P.bun.position.copy(g.position); }
   if (P.sit) { A.legs[0].rotation.x = 1.45; A.legs[1].rotation.x = 1.45; A.arms[0].rotation.x = 0.9; A.arms[1].rotation.x = 0.9; } else if (k === 's') { const u = TT * 6; A.legs[0].rotation.x = Math.sin(u) * 0.5; A.legs[1].rotation.x = -Math.sin(u) * 0.5; }
-  if (!g.visible) return; const armed = !P.sit && !P.sec && !P.car; evWeapon(P, armed ? P.w : null); const arm = A.arms[1];
+  if (!g.visible) return; const armed = !P.sit && !P.sec && !P.car && k !== 'q'; evWeapon(P, armed ? P.w : null); const arm = A.arms[1];
   if (P.wo) { arm.rotation.x = 1.42 + clamp(P.pitch || 0, -1, 1); arm.rotation.z = 0; if (P.wk === 'sword') { P.swt = P.sw ? (P.swt || 0) + dt : 0; const u = P.swt ? P.swt / SWORD_T % 1 : 0; arm.rotation.x = P.sw ? 2.5 - 1.9 * u : 0.9; arm.rotation.z = P.sw ? 0.7 - 1.4 * u : 0; if (P.sw === 2) g.rotation.y = P.yaw + u * 6.2832; } }
   if (P.held && P.wo && (P.wk === 'gun' || P.wk === 'ice')) {
     const pt = P.pitch || 0, dx = -Math.sin(P.yaw) * Math.cos(pt), dy = Math.sin(pt), dz = -Math.cos(P.yaw) * Math.cos(pt), x = g.position.x + Math.cos(P.yaw) * 0.29 + dx * 1.1, y = g.position.y + 1.32 + dy * 1.1, z = g.position.z - Math.sin(P.yaw) * 0.29 + dz * 1.1, ice = P.wk === 'ice';

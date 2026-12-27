@@ -234,7 +234,7 @@ function syncDynamic() {
     for (const s of B.cars) if (!CARS.has(s.id)) spawnCar(s, B.key);
   }
   for (const P of [...PHYS.props.values()]) if (P.owner && !near.has(P.owner)) removeProp(P);
-  for (const C of [...CARS.values()]) if (C !== DRIVE.car && (C.owner ? !near.has(C.owner) : C.b.position.distanceTo(V3(PL.x, 0, PL.z)) > 160)) removeCar(C);
+  for (const C of [...CARS.values()]) if (C !== DRIVE.car && !(C.remoteBy && C.remoteBy.id === PAX.on) && (C.owner ? !near.has(C.owner) : C.b.position.distanceTo(V3(PL.x, 0, PL.z)) > 160)) removeCar(C);
   syncStatics();
 }
 function stepPhysics(dt) {

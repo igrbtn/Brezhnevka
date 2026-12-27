@@ -159,21 +159,25 @@ function netSt(P, m) {
   if (P.car && P.car !== car) netReleaseCar(P.car, m.v);
   P.car = car;
   if (car && Array.isArray(m.cp)) {
-    const C = CARS.get(car) || netSpawnCar(car);
+    // both took the wheel at the same moment: the lower id drives, the other becomes a passenger
+    if (DRIVE.car && DRIVE.car.spec.id === car && P.id < NET.me.id) { exitCar(); setTimeout(() => paxSit(P), 0); }
+    const C = CARS.get(car) || netSpawnCar(car, m.ck, m.cp);
     if (C && C !== DRIVE.car) { netLockCar(C, P); C.net = { p: m.cp, v: m.v || [0, 0, 0], t: TT }; }
   }
 }
 
 // ---------- cars ----------
-function netSpawnCar(id) {
+// a car from a block that is not loaded here is made from what its driver tells about it
+function netSpawnCar(id, ck, p) {
   const B = blocks.get(id.split(':')[0]);
   const spec = B && B.cars.find(s => s.id === id);
-  return spec ? spawnCar(spec, null) : null;
+  if (spec) return spawnCar(spec, null); if (!Array.isArray(ck) || !W_M.car[ck[0]] || ck[1] && !Object.hasOwn(KINDS, ck[1]) || id.length > 40 || CARS.size > 90 || !p.every(Number.isFinite) || Math.hypot(p[0] - PL.x, p[2] - PL.z) > 400) return null;
+  return spawnCar({ id, x: p[0], z: p[2], ry: 0, color: ck[0], kind: ck[1] || undefined }, null);
 }
 function netLockCar(C, P) {
   if (C.remoteBy === P) return;
   if (C.veh) { C.veh.removeFromWorld(PHYS.world); C.veh = null; C.parking = false; }
-  C.remoteBy = P; setDriveShape(C, true);
+  C.remoteBy = P; C.owner = null; setDriveShape(C, true);
   C.b.type = CANNON.Body.KINEMATIC; C.b.allowSleep = false; C.b.wakeUp();
   for (const h of C.V.heads) h.material = carMats.headOn;
 }
@@ -452,6 +456,7 @@ function netGoTo(P) {
   if (LOC.inSec) { toast(t('net.tp_out'), 2.5); return; }
   if (P.sec) { toast(t('net.tp_house', { nick: nickOf(P) }), 2.5); return; }
   if (!netWorld(P)) return;
+  const ride = P.car || paxDino(P);
   const at = netAt(P), a = Math.random() * 6.28;
   const x = at.x + Math.cos(a) * 2, z = at.z + Math.sin(a) * 2;
   updateBlocks(x, z, true);
@@ -460,6 +465,7 @@ function netGoTo(P) {
   const el = $('warp'); el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
   tone(660, 0.3, 0.08, 'triangle'); tone(990, 0.4, 0.06, 'triangle', 0.1);
   toast(t('net.tp_to', { nick: nickOf(P) }), 2.5);
+  if (ride && paxFree(P.id)) paxSit(P); // a friend on the move: right into the seat next to him
 }
 
 // ---------- per frame ----------
@@ -499,7 +505,7 @@ function netUpdate(dt) {
   if (NET.sendT <= 0) {
     NET.sendT += 0.1; if (NET.sendT < 0) NET.sendT = 0.1;
     const m = { t: 'st', p: [r2(PL.x), r2(PL.y), r2(PL.z), r2(PL.yaw)], s: LOC.inSec ? secId(ACT.sec) : 0 };
-    if (DRIVE.car) { const b = DRIVE.car.b; m.c = DRIVE.car.spec.id; m.cp = bodyPose(b); m.v = [r2(b.velocity.x), r2(b.velocity.y), r2(b.velocity.z)]; }
+    if (DRIVE.car) { const b = DRIVE.car.b; m.c = DRIVE.car.spec.id; m.ck = [DRIVE.car.spec.color, DRIVE.car.spec.kind || 0]; m.cp = bodyPose(b); m.v = [r2(b.velocity.x), r2(b.velocity.y), r2(b.velocity.z)]; }
     evState(m); netSend(m);
   }
   NET.propT -= dt;

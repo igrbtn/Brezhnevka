@@ -147,9 +147,9 @@ function updateHover(targets) {
     hover = h.object.userData.it || null; break;
   }
   if (!hover && MV.near) hover = MV.near.it;
-  if (!hover) hover = musItem() || fbItem() || seaItem() || lunItem() || dinItem() || metItem() || pirItem() || giantItem() || rkNear();
+  if (!hover) hover = paxItem() || petItem() || musItem() || fbItem() || seaItem() || lunItem() || dinItem() || metItem() || pirItem() || giantItem() || rkNear();
   const p = $('prompt');
   if (hover) { p.textContent = (isTouch ? t('player.ruka') : 'E: ') + hover.label(); p.style.opacity = 1; } else p.style.opacity = 0;
   $('cross').classList.toggle('on', !!hover); $('useBtn').classList.toggle('on', !!hover);
 }
-function useHover() { if (paused) return; if (GNT.ride) { giantRide(false); return; } if (PIR.ride) { pirRide(false); return; } if (FB.me) { fbLeave(); return; } if (LUN.ride) { lunExit(); return; } if (DIN.ride) { dinRide(null); return; } if (SEA.ride) { if (SEA.ride === 'dol') seaRide(null); return; } if (MV.cur) { mvExit(); return; } if (DRIVE.car) { exitCar(); return; } if (hover) hover.act(); }
+function useHover() { if (paused) return; if (PAX.on) { paxLeave(); return; } if (GNT.ride) { giantRide(false); return; } if (PIR.ride) { pirRide(false); return; } if (FB.me) { fbLeave(); return; } if (LUN.ride) { lunExit(); return; } if (DIN.ride) { dinRide(null); return; } if (SEA.ride) { if (SEA.ride === 'dol') seaRide(null); return; } if (MV.cur) { mvExit(); return; } if (DRIVE.car) { exitCar(); return; } if (hover) hover.act(); }

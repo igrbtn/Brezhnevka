@@ -392,3 +392,65 @@ def test_friends_see_the_crown_and_the_lightning(duo):
     duo.a.evaluate("() => { __game.MUS.crown = false; }")
     duo.step(60)
     assert duo.b.evaluate("() => ![...__game.NET.players.values()][0].co")
+
+
+def test_friends_ride_and_fly_in_one_car(duo):
+    """A friend sits down next to the driver, flies along, and takes the wheel when the driver gets out."""
+    duo.both("g.tp(20, 0, 46, 0, 0); g.sim(60);")
+    duo.a.evaluate("() => { const g = __game; const C = [...g.CARS.values()].find(c => c.spec.kind === 'fly'); g.tp(C.b.position.x + 2, 0, C.b.position.z, 0, 0); g.sim(3); g.enterCar(C); }")
+    duo.step(60)
+    r = duo.b.evaluate("""() => { const g = __game, P = [...g.NET.players.values()][0], p = g.CARS.get(P.car).b.position; g.tp(p.x + 2.5, 0, p.z, 0, 0); g.sim(3);
+      const it = g.paxItem(), label = it && it.label(); if (it) it.act(); g.sim(3); return [label, g.PAX.on === P.id, g.PAX.seat, !!g.DRIVE.car]; }""")
+    assert r[0] and r[0].startswith("Сесть к другу") and r[1:] == [True, 1, False], r
+    # up and away together, far beyond the blocks around home
+    duo.step(240, ka=["Space"])
+    duo.step(600, ka=["KeyW", "ShiftLeft"])
+    a, b = duo.both("const P = [...g.NET.players.values()][0], C = g.DRIVE.car || g.CARS.get(P.car), p = C.b.position; return { p: [p.x, p.y, p.z], me: [g.PL.x, g.PL.z], cam: Math.hypot(g.camera.position.x - p.x, g.camera.position.y - p.y, g.camera.position.z - p.z), seen: P.A.g.visible, at: P.A.g.position.toArray() };")
+    assert a["p"][1] > 5 and abs(a["p"][0] - 20) + abs(a["p"][2] - 46) > 100, a
+    assert sum((x - y) ** 2 for x, y in zip(a["p"], b["p"])) ** 0.5 < 6 and b["cam"] < 20, (a, b)
+    assert a["seen"] and sum((x - y) ** 2 for x, y in zip(a["p"], a["at"])) ** 0.5 < 2.5, a
+    # the driver jumps out in the air: the passenger drives on, and the driver can sit down behind him
+    y0 = b["p"][1]
+    duo.a.evaluate("() => __game.exitCar()")
+    assert duo.until(duo.b, "g.DRIVE.car && !g.PAX.on", 240)
+    duo.step(90, kb=["Space"])
+    assert duo.b.evaluate("() => __game.DRIVE.car.b.position.y") > y0 - 6
+    duo.a.evaluate("() => { const g = __game; g.netGoTo([...g.NET.players.values()][0]); }")
+    duo.step(30)
+    assert duo.both("return [!!g.PAX.on, !!g.DRIVE.car, [...g.CARS.values()].filter(C => C.spec.kind === 'fly' && Math.hypot(C.b.position.x - g.PL.x, C.b.position.z - g.PL.z) < 9).length];") == [[True, False, 1], [False, True, 1]]
+    # and gets off with the same key
+    duo.a.evaluate("() => __game.useHover()")
+    duo.step(30)
+    assert duo.both("return [g.PAX.on, !!g.DRIVE.car];") == [[0, False], [0, True]]
+
+
+def test_two_at_one_wheel_and_on_one_dinosaur(duo):
+    duo.both("g.tp(20, 0, 46, 0, 0); g.sim(60);")
+    duo.both("const C = [...g.CARS.values()].filter(c => !c.spec.kind).sort((a, b) => a.spec.id < b.spec.id ? -1 : 1)[0]; g.tp(C.b.position.x + 2, 0, C.b.position.z, 0, 0); g.sim(3); g.enterCar(C);")
+    duo.step(90)
+    s = duo.both("return [!!g.DRIVE.car, !!g.PAX.on];")
+    assert s == [[True, False], [False, True]], s
+    duo.b.evaluate("() => __game.useHover()")
+    duo.a.evaluate("() => __game.exitCar()")
+    duo.step(30)
+    duo.both("const N = g.dinNear(0, 0); g.tp(N.x + 12, 0, N.z + 10, 0, 0); g.sim(90);")
+    duo.a.evaluate("() => { const g = __game; g.dinRide(g.DIN.trike); }")
+    duo.step(60)
+    assert duo.b.evaluate("() => { const g = __game, P = [...g.NET.players.values()][0]; g.paxSit(P); return !!g.PAX.on; }")
+    duo.step(200, ka=["KeyW"])
+    d = duo.both("const P = [...g.NET.players.values()][0], D = g.DIN.trike; return [Math.hypot(D.x - g.PL.x, D.z - g.PL.z), P.sit, P.A.g.visible, Math.hypot(P.A.g.position.x - D.x, P.A.g.position.z - D.z)];")
+    assert all(q[0] < 3 and q[1] and q[2] and q[3] < 2 for q in d), d
+    duo.a.evaluate("() => __game.dinRide(null)")
+    assert duo.until(duo.b, "g.DIN.ride === g.DIN.trike", 240)
+
+
+def test_friends_see_each_others_pets(duo):
+    duo.both("g.tp(20, 0, 46, 0, 0); g.sim(30);")
+    duo.a.evaluate("() => { const g = __game; g.petTame(g.PET.list[1]); g.petTame(g.PET.list[5]); }")
+    duo.step(240)
+    r = duo.b.evaluate("""() => { const g = __game, M = [...g.PET.far.values()][0]; return M ? [...M.m.values()].map(A => [A.S.id, A.P.g.visible, A.P.collar.visible, Math.hypot(A.x - g.PL.x, A.z - g.PL.z) < 6]) : []; }""")
+    assert sorted(r) == [["belka", True, True, True], ["ryzhik", True, True, True]], r
+    # they stay outside while the owner drives, and come back
+    duo.a.evaluate("() => { const g = __game; const C = [...g.CARS.values()].find(c => !c.spec.kind); g.enterCar(C); }")
+    duo.step(60)
+    assert duo.b.evaluate("() => [...[...__game.PET.far.values()][0].m.values()].filter(A => A.P.g.visible).length") == 0
