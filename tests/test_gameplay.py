@@ -890,7 +890,7 @@ def test_screen_marks_have_a_real_box(game):
 
 
 PETS = "const g = __game; " + QUIET + """ g.PIR.rest = 1e9; const T = g.PET, at = (A, d = 1.6) => { g.tp(A.x, 0, A.z + d, 0, 0); g.sim(30); g.PL.yaw = Math.atan2(g.PL.x - A.x, g.PL.z - A.z); };
-  const tame = (A) => { T.food = 9; for (let i = 0; i < 8 && !A.tame; i++) { T.food = 9; at(A); const it = g.petItem(); if (it) it.act(); g.sim(190); } };"""
+  const tame = (A) => { T.food = 9; for (let i = 0; i < 8 && !A.tame; i++) { T.food = 9; at(A); const it = g.petItem(); if (it) { T.hov = A; it.act(); } g.sim(190); } };"""
 
 
 def test_a_stray_is_fed_and_becomes_a_friend(game):
