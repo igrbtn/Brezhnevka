@@ -248,7 +248,9 @@ def test_square_gifts_and_the_queen_together(duo):
     duo.step(24)
     assert duo.b.evaluate("() => __game.squareMem('1,2').got") == 3
     duo.b.evaluate("() => { const g = __game, M = g.squareMem('1,2'); for (const i of [3, 4]) { const K = M.gifts[i]; g.tp(K.at[0], K.at[1], K.at[2], 0, 0); g.sim(1); } const N = g.squareNear(0, 0); g.tp(N.x, 0, N.z + 27, 0, 0); }")
-    assert duo.until(duo.a, "g.SQ.q", 600)
+    assert duo.until(duo.a, "g.SQ.q", 600) and duo.until(duo.b, "g.SQ.q", 300)
+    # nobody runs out of hearts while the test waits
+    duo.both("g.SQ.q.me = 99;")
     hit = lambda n: f"g.SQ.q.me = 99; for (let i = 0; i < {n}; i++) {{ const D = g.SQ.q, O = D.mirrors[0] || D; g.queenHit(O.x, D.mirrors[0] ? 2 : D.y + 1.8, O.z, 0.4, 12); }}"
     shared_fight(duo, "queen", "g.SQ.q", hit, "g.SQ.wins", 420)
 
