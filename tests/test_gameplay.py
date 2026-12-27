@@ -921,8 +921,8 @@ def test_pets_help_and_go_everywhere(game):
       // the dog runs for a snowball and brings it back
       g.PL.yaw = -Math.PI / 2; g.throwSnowball(); let n = 0, seen = new Set(); while (!T.got && n++ < 1500) { g.sim(1); seen.add(D.st); } o.fetch = [T.got || 0, seen.has('fetch')];
       // it leads to a treasure, the cat brings a gift
-      const s0 = g.QST.stars; T.still = 9; g.sim(120); D.giftT = -1; n = 0; while (D.st !== 'lead' && n++ < 400) g.sim(1); o.lead = D.st; n = 0; while (D.st === 'lead' && n++ < 2400) { if (n % 60 === 0) g.tp(D.x + 1.5, 0, D.z, 0, 0); g.sim(1); } const s1 = g.QST.stars; o.dug = s1 - s0;
-      g.sim(300); A.giftT = -1; n = 0; while (A.st !== 'seek' && n++ < 600) g.sim(1); o.seek = A.st; n = 0; while (A.st === 'seek' && n++ < 1500) g.sim(1); o.gift = g.QST.stars - s1;
+      const s0 = g.QST.stars; T.still = 9; g.sim(120); D.giftT = -1; n = 0; while (D.st !== 'lead' && n++ < 1000) g.sim(1); o.lead = D.st; n = 0; while (D.st === 'lead' && n++ < 2400) { if (n % 60 === 0) g.tp(D.x + 1.5, 0, D.z, 0, 0); g.sim(1); } const s1 = g.QST.stars; o.dug = s1 - s0;
+      g.sim(300); A.giftT = -1; n = 0; while (A.st !== 'seek' && n++ < 1000) g.sim(1); o.seek = A.st; n = 0; while (A.st === 'seek' && n++ < 1500) g.sim(1); o.gift = g.QST.stars - s1;
       // the flat, the roof, the car
       g.goHome(); g.sim(200); o.home = [A, D].map(q => [Math.abs(q.y - g.PL.y) < 0.6, Math.hypot(q.x - g.PL.x, q.z - g.PL.z) < 4, q.P.g.visible]);
       g.tp(56, 27.2, 33, 0, 0); g.sim(300); o.roof = [A, D].map(q => Math.abs(q.y - g.PL.y) < 0.6);

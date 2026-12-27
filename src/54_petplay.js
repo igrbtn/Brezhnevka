@@ -53,7 +53,7 @@ function ppHop(A, dt) { if (!A.leapT) return; A.leapT += dt; A.hop = Math.sin(Ma
 function ppOwn(A, dt, d) {
   if (A.st === 'follow') {
     if (!A.S.cat && PP.stick && !PP.stick.by && d < 30) petGo(A, 'stick'); else if (A.S.cat && PP.yarn && d < 18) petGo(A, 'yarn'); else {
-      A.playT = (A.playT ?? 6 + Math.random() * 8) - dt; if (A.playT < 0 && A.rest > 2 && A.rest < 20) { A.playT = 5; const B = PET.list.find(q => q !== A && q.tame && q.st === 'follow' && q.rest > 1 && !(q.patT > 0) && Math.hypot(q.x - A.x, q.z - A.z) < 6 && Math.abs(q.y - A.y) < 0.5); if (B) ppGame(A, B); } if (A.st !== 'play') return false; }
+      A.playT = (A.playT ?? 6 + Math.random() * 8) - dt; if (A.playT < 0 && A.giftT > 0 && A.rest > 2 && A.rest < 20) { A.playT = 5; const B = PET.list.find(q => q !== A && q.tame && q.st === 'follow' && q.giftT > 0 && q.rest > 1 && !(q.patT > 0) && Math.hypot(q.x - A.x, q.z - A.z) < 6 && Math.abs(q.y - A.y) < 0.5); if (B) ppGame(A, B); } if (A.st !== 'play') return false; }
   }
   if (A.st === 'play') { ppPlay(A, dt); return true; }
   if (A.st === 'stick') {
