@@ -308,6 +308,7 @@ frame();
 
 // test hooks
 window.__game = {
+  MK_HTML, mkTurn,
   showMenu, fsToggle, fsOn, SHD, RB, BLD, buildPending, updateBlocks, building: () => !!blockJob || pendingBlocks.length > 0, EV, NET, FIGHTS, ACTS, evHello, evFr, netJoin, netCreate, netGoTo, lunHorseAt, lunHorseNear, squareItem: () => SQ.cur, castleTake,
   get TT() { return TT; },
   LINE, LKEYS, lineX, lineOf, lineTrain, lineGo, lineItem, lineSpot, lineNext,

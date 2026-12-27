@@ -139,7 +139,7 @@ function netAddPlayer(p) {
   NET.players.set(p.id, P);
   // screen marker: where the friend is, how far, tap to go there
   const mk = document.createElement('div'); mk.className = 'mk'; mk.style.setProperty('--c', p.color);
-  mk.innerHTML = '<b></b><span></span>'; mk.lastChild.addEventListener('click', (e) => { e.stopPropagation(); netGoTo(P); });
+  mk.innerHTML = MK_HTML; mk.lastChild.addEventListener('click', (e) => { e.stopPropagation(); netGoTo(P); });
   $('marks').appendChild(mk); P.mk = mk;
   return P;
 }
@@ -408,12 +408,16 @@ function netHornAt(pos) {
 // ---------- friend markers ----------
 const _mv = new THREE.Vector3(), _cf = new THREE.Vector3();
 function netAt(P) { const C = P.car && CARS.get(P.car); return C ? C.b.position : P.pos; }
+// the arrow is an svg in a box of its own size and turns inside it: a zero-size element with a css filter left copies of itself
+// all over the screen in Chrome, because only the empty box was repainted
+const MK_HTML = '<svg viewBox="-16 -16 32 32"><path d="M9 0L-7 9V-9Z"/></svg><span></span>';
+function mkTurn(el, a) { const s = `rotate(${Math.round(a * 57.296)})`; if (el._a !== s) { el._a = s; el.firstChild.firstChild.setAttribute('transform', s); } }
 function netMark(P, mySec) {
   const el = P.mk;
   if (!el) return;
   if (!P.init || paused) { el.style.display = 'none'; return; }
   // a friend in another world: his line stays under the top edge
-  if (!evWith(P)) { const i = [...NET.players.values()].indexOf(P); el.style.display = ''; el.style.transform = `translate(${innerWidth / 2}px,${innerHeight * 0.16 + i * 30}px)`; el.firstChild.style.transform = 'rotate(-1.5708rad)'; const s = t('net.other_place', { nick: nickOf(P), d: t({ moon: 'net.w_moon', metro: 'net.w_metro', sea: 'net.w_sea', 0: 'net.w_city' }[P.mode || 0] || 'net.w_other') }); if (el.lastChild.textContent !== s) el.lastChild.textContent = s; return; }
+  if (!evWith(P)) { const i = [...NET.players.values()].indexOf(P); el.style.display = ''; el.style.transform = `translate(${innerWidth / 2}px,${innerHeight * 0.16 + i * 30}px)`; mkTurn(el, -1.5708); const s = t('net.other_place', { nick: nickOf(P), d: t({ moon: 'net.w_moon', metro: 'net.w_metro', sea: 'net.w_sea', 0: 'net.w_city' }[P.mode || 0] || 'net.w_other') }); if (el.lastChild.textContent !== s) el.lastChild.textContent = s; return; }
   const at = netAt(P), d = Math.hypot(at.x - PL.x, at.z - PL.z);
   const inHouse = !!P.sec && P.sec !== mySec;
   if (d < 14 && !inHouse) { el.style.display = 'none'; return; }
@@ -428,7 +432,7 @@ function netMark(P, mySec) {
   if (WEIRD.mirror) x = -x;
   el.style.display = '';
   el.style.transform = `translate(${((x * 0.5 + 0.5) * innerWidth).toFixed(1)}px,${((-y * 0.5 + 0.5) * innerHeight).toFixed(1)}px)`;
-  el.firstChild.style.transform = off ? `rotate(${Math.atan2(-y, x).toFixed(3)}rad)` : 'rotate(1.5708rad)';
+  mkTurn(el, off ? Math.atan2(-y, x) : 1.5708);
   const txt = t('net.mark', { nick: nickOf(P), d: d < 1000 ? Math.round(d) + ' ' + t('net.m') : (d / 1000).toFixed(1) + ' ' + t('net.km') }) + (inHouse ? ' - ' + t('net.in_house') : '');
   if (el.lastChild.textContent !== txt) el.lastChild.textContent = txt;
 }

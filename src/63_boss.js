@@ -9,7 +9,7 @@ function bossHud() {
   document.body.appendChild(BOSS.el);
   BOSS.el.firstChild.textContent = t('boss.name');
   BOSS.mk = document.createElement('div'); BOSS.mk.className = 'mk'; BOSS.mk.style.setProperty('--c', '#b070ff');
-  BOSS.mk.innerHTML = '<b></b><span></span>'; $('marks').appendChild(BOSS.mk);
+  BOSS.mk.innerHTML = MK_HTML; $('marks').appendChild(BOSS.mk);
 }
 function bossBar() {
   if (!BOSS.el) return;
@@ -53,7 +53,7 @@ function bossMark(show, d) {
   if (WEIRD.mirror) x = -x;
   BOSS.mk.style.display = '';
   BOSS.mk.style.transform = `translate(${((x * 0.5 + 0.5) * innerWidth).toFixed(1)}px,${((-y * 0.5 + 0.5) * innerHeight).toFixed(1)}px)`;
-  BOSS.mk.firstChild.style.transform = off ? `rotate(${Math.atan2(-y, x).toFixed(3)}rad)` : 'rotate(1.5708rad)';
+  mkTurn(BOSS.mk, off ? Math.atan2(-y, x) : 1.5708);
   const txt = t('boss.mark', { d: Math.round(d) + ' ' + t('net.m') });
   if (BOSS.mk.lastChild.textContent !== txt) BOSS.mk.lastChild.textContent = txt;
 }

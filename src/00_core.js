@@ -68,7 +68,8 @@ const sph = (r, mat, x, y, z, p, o) => mesh(r < 0.2 ? new THREE.SphereGeometry(r
 { const P = THREE.Object3D.prototype, was = P.updateMatrixWorld; P.updateMatrixWorld = function (force) { if (this.visible || force) was.call(this, force); }; }
 const bnd = (x0, x1, y0, y1, z0, z1, mat, p, o) => box(x1 - x0, y1 - y0, z1 - z0, mat, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, p, o);
 function group(x = 0, y = 0, z = 0, ry = 0, parent = scene) { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; parent.add(g); return g; }
-const lathe = (pts, seg = 24) => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg);
+// a profile written from the top down would give a shape turned inside out, so it is walked from the bottom up
+const lathe = (pts, seg = 24) => { let v = 0; for (let i = 1; i < pts.length; i++) v += (pts[i][0] + pts[i - 1][0]) ** 2 * (pts[i][1] - pts[i - 1][1]); return new THREE.LatheGeometry((v < 0 ? [...pts].reverse() : pts).map(p => new THREE.Vector2(p[0], p[1])), seg); };
 const dyn = (o) => { o.userData.dyn = true; return o; };
 
 // box with UVs in absolute meters so patterns run continuously across pieces
@@ -82,7 +83,7 @@ function boxUVm(geo, cx, cy, cz) {
 }
 function bndM(x0, x1, y0, y1, z0, z1, mat, p, o) {
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2;
-  return mesh(boxUVm(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), cx, cy, cz), mat, cx, cy, cz, p, o);
+  return mesh(boxUVm(new THREE.BoxGeometry(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0)), cx, cy, cz), mat, cx, cy, cz, p, o);
 }
 
 // rectangle minus rectangular holes -> list of rectangles (strip decomposition)

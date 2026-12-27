@@ -867,3 +867,23 @@ def test_knights_do_not_touch_who_wears_the_crown(game):
     r = ev(game, "() => { " + CASTLE + """ const hit = (crown) => { g.MUS.crown = crown; g.monClear(); at(0, 0.6, -10); const k = g.monSpawn('knight', g.PL.x + 2, g.PL.z, 0.6); const p = [g.PL.x, g.PL.z]; let m = 0; for (let i = 0; i < 400; i++) { g.sim(1); m = Math.max(m, Math.hypot(g.PL.x - p[0], g.PL.z - p[1])); } return m; };
       const o = { calm: hit(true), angry: hit(false) }; g.monClear(); return o; }""")
     assert r["calm"] < 0.1 and r["angry"] > 0.5, r
+
+
+def test_no_shape_is_inside_out(game):
+    """Closed shapes must have their faces outside, or the player sees the far wall of a body from within."""
+    r = ev(game, """() => { const g = __game, V = g.THREE.Vector3, bad = {}, a = new V, b = new V, c = new V; g.BIG.t = g.MON.t = g.PIR.rest = 1e9; g.goHome(); const N = g.dinNear(0, 0); g.tp(N.x, 0, N.z + 10, 0, 0); g.sim(200);
+      let seen = 0; g.scene.traverse(o => { if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return; const m = [].concat(o.material)[0]; if (m.side !== 0 || m.transparent) return; const p = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : p.count; if (n > 200000 || n < 30) return;
+        const key = new Map(), par = [], id = new Int32Array(p.count), f = i => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; }, I = j => ix ? ix.getX(j) : j;
+        for (let i = 0; i < p.count; i++) { const k = p.getX(i).toFixed(3) + ',' + p.getY(i).toFixed(3) + ',' + p.getZ(i).toFixed(3); let q = key.get(k); if (q === undefined) { q = par.length; par.push(q); key.set(k, q); } id[i] = q; }
+        for (let j = 0; j < n; j += 3) { const x = f(id[I(j)]); par[f(id[I(j + 1)])] = x; par[f(id[I(j + 2)])] = x; }
+        const C = {}; for (let j = 0; j < n; j += 3) { a.fromBufferAttribute(p, I(j)); b.fromBufferAttribute(p, I(j + 1)); c.fromBufferAttribute(p, I(j + 2)); const r = f(id[I(j)]), q = C[r] || (C[r] = { o: a.clone(), v: 0, s: 0, n: 0 }); a.sub(q.o); b.sub(q.o); c.sub(q.o); const t = a.dot(b.clone().cross(c)) / 6; q.v += t; q.s += Math.abs(t); q.n++; }
+        for (const k in C) { const q = C[k]; if (q.n < 12 || q.s < 1e-4) continue; seen++; if (q.v < -0.25 * q.s) { const nm = o.geometry.type + ' #' + (m.color ? m.color.getHexString() : '?') + ' x' + q.n; bad[nm] = (bad[nm] || 0) + 1; } } });
+      return { bad, seen, kinds: new Set(g.DIN.all.map(d => d.kind)).size }; }""")
+    assert r["kinds"] >= 4 and r["seen"] > 300 and not r["bad"], r
+
+
+def test_screen_marks_have_a_real_box(game):
+    """A zero-size arrow with a css filter left copies of itself all over the screen in Chrome."""
+    r = ev(game, """() => { const g = __game, d = document.createElement('div'); d.className = 'mk'; d.style.setProperty('--c', '#4a90ff'); d.innerHTML = g.MK_HTML; document.getElementById('marks').appendChild(d);
+      g.mkTurn(d, 1.5708); const s = d.firstChild, q = s.getBoundingClientRect(), o = { w: q.width, h: q.height, filter: getComputedStyle(s).filter, turn: s.firstChild.getAttribute('transform'), fill: getComputedStyle(s.firstChild).fill }; d.remove(); return o; }""")
+    assert r == {"w": 32, "h": 32, "filter": "none", "turn": "rotate(90)", "fill": "rgb(74, 144, 255)"}, r
