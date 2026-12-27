@@ -149,9 +149,9 @@ const PET_SHOP_IT = { label: () => t('pets.i_shop', { n: PET.food, m: PET_MAX })
 const petAway = () => !!(DRIVE.car || SEA.wet || SEA.ride || GNT.ride || FB.me || MAD.mode && MAD.mode !== 'metro' || WEIRD.ride) || pirBusy() || parkBusy();
 function petItem() {
   if (petAway()) return null; let b = null, bd = 2.3; const fx = -Math.sin(PL.yaw) * mir(), fz = -Math.cos(PL.yaw);
-  for (const A of PET.list) { if (!A.P || !A.P.g.visible || A.st === 'flee' || A.st === 'eat' || Math.abs(A.y - PL.y) > 1.4) continue; const x = A.x - PL.x, z = A.z - PL.z, d = Math.hypot(x, z); if (d < bd && (d < 0.7 || (x * fx + z * fz) / d > 0.55)) { bd = d; b = A; } }
-  if (b) { PET.hov = b; return PET_IT; }
-  if (!MAD.mode && !LOC.inSec && Math.hypot(PL.x - PET_SHOP.x, PL.z - (PET_SHOP.z + 1.3)) < 2.2 && fz * mir() < 0.2) return PET_SHOP_IT; return null;
+  for (const A of PET.list) { if (!A.P || !A.P.g.visible || A.st === 'flee' || A.st === 'eat' || Math.abs(A.y - PL.y) > 1.4) continue; const x = A.x - PL.x, z = A.z - PL.z, d = Math.hypot(x, z), q = A.tame ? d : d - 2.3; if (d < 2.3 && q < bd && (d < 0.7 || (x * fx + z * fz) / d > 0.55)) { bd = q; b = A; } }
+  const shop = !MAD.mode && !LOC.inSec && Math.hypot(PL.x - PET_SHOP.x, PL.z - (PET_SHOP.z + 1.3)) < 2.2 && fz * mir() < 0.2; if (shop && PET.food < 1) return PET_SHOP_IT;
+  if (b) { PET.hov = b; return PET_IT; } return shop ? PET_SHOP_IT : null;
 }
 function petGoal() { if (LOC.inSec) return null; let b = null, bd = 1e9; if (PET.food < 1) return { x: PET_SHOP.x, y: 0, z: PET_SHOP.z + 1.5 }; for (const A of PET.list) if (!A.tame) { const d = Math.hypot(A.x - PL.x, A.z - PL.z); if (d < bd) { bd = d; b = A; } } return b && bd > 5 ? { x: b.x, y: 0, z: b.z } : null; }
 
@@ -215,7 +215,7 @@ function petNet(w, L) {
   for (const [i, A] of M.m) A.off = !seen.has(i);
 }
 function petTick(dt) {
-  if (!PET.list.length) return; { const v = Math.hypot(PL.x - PET.lx, PL.z - PET.lz) / Math.max(dt, 1e-3); if (v < 30) PET.sp += (v - PET.sp) * Math.min(1, dt * 6); } PET.lx = PL.x; PET.lz = PL.z; PET.still = PET.sp < 0.4 ? PET.still + dt : 0;
+  if (!PET.list.length) return; { const v = Math.hypot(PL.x - PET.lx, PL.z - PET.lz) / Math.max(dt, 1e-3); if (v < 30) PET.sp += (Math.min(v, 7) - PET.sp) * Math.min(1, dt * 6); } PET.lx = PL.x; PET.lz = PL.z; PET.still = PET.sp < 0.4 ? PET.still + dt : 0;
   const away = petAway(), city = !MAD.mode; let slot = 0, bowl = null; PET.shop.visible = city && Math.hypot(PL.x - PET_SHOP.x, PL.z - PET_SHOP.z) < 130; PET.F.on = city;
   // thrown snowballs are remembered for the dogs until they melt or somebody runs for them
   if (PET.n) for (const Q of PHYS.props.values()) if (Q.spec.thrown && !Q.pet && !Q.dead) { Q.pet = true; if (PET.balls.length < 4 && !(Q.spec.net || Q.net)) PET.balls.push({ P: Q, t: 0, by: null, end: null }); }

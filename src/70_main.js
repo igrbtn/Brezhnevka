@@ -184,11 +184,11 @@ $('mSnow').addEventListener('change', (e) => setOpt('snow', e.target.value === '
 // all big places near home are built now, and everything around is drawn once behind the bar: from above the yard, from the
 // street, from the room. Whatever is still missing after that comes in small portions during the game (RB in 53_post.js)
 async function warmUp() {
-  const L = [lunBuild, dinBuild, fbBuild, seaTopBuild, squareTree, metPavilion, pirBuild, giantBuild, musBuild];
+  const L = [lunBuild, dinBuild, fbBuild, seaTopBuild, squareTree, metPavilion, pirBuild, giantBuild, musBuild, labBuild];
   for (let i = 0; i < L.length; i++) { await stage(74 + i * 1.5); const off = scene.children.length; L[i](); for (const o of scene.children.slice(off)) if (o.isGroup) o.visible = false; }
   while (pendingBlocks.length || blockJob) { BLD.ms = BLD.near = 40; buildPending(); await stage(87); } BLD.ms = 3; BLD.near = 6;
   // each place finds its spot in the city, the far houses rise
-  await stage(87); locate(); for (const f of [lunTick, dinTick, fbTick, seaTick, musTick]) f(0.001);
+  await stage(87); locate(); for (const f of [lunTick, dinTick, fbTick, seaTick, musTick, labTick]) f(0.001);
   for (let i = 0; i < 40 && (!i || LOD.queue.length); i++) lodTick(0.01);
   const pos = camera.position.clone(), rot = camera.quaternion.clone(), was = [APT, STAIR].map(o => o.group.visible), T0 = performance.now(), X = BLOCK / 2;
   const look = [[X, 60, X + 50, X, 0, X - 20], [3, 2, 60, 3, 4, -60], [X, 40, X - 40, X, 0, X + 60], null]; RB.max = 40;
@@ -283,7 +283,7 @@ function step(dt) {
   updateSky(TT, camera, dt);
   gfxTick();
   fwTick(dt);
-  paxTick(dt); castleTick(dt); drgTick(dt); prnTick(dt); petTick(dt); squareTick(dt); giantTick(dt); pirTick(dt); metTick(dt); lunTick(dt); dinTick(dt); seaTick(dt); fbTick(dt); musTick(dt); zapTick(dt); lunFloat(dt); evTick(dt);
+  paxTick(dt); castleTick(dt); drgTick(dt); prnTick(dt); petTick(dt); squareTick(dt); giantTick(dt); pirTick(dt); metTick(dt); lunTick(dt); dinTick(dt); seaTick(dt); fbTick(dt); musTick(dt); labTick(dt); zapTick(dt); lunFloat(dt); evTick(dt);
   questTick(dt);
   loopSound('street', !indoor, { f: 260, type: 'lowpass', gain: 0.05 });
   hoverTargets.length = 0;
@@ -308,7 +308,7 @@ frame();
 
 // test hooks
 window.__game = {
-  MK_HTML, mkTurn, PAX, PAX_SEATS, paxSit, paxLeave, paxItem, PET, PETS, PET_SHOP, petItem, petModel, petPose, petTame, petGo, petGoal, petFree,
+  MK_HTML, mkTurn, LAB, LAB_IDS, LAB_POS, LAB_G, isLab, labNear, labDo, labItem, labShow, labGoal, labBuild, PAX, PAX_SEATS, paxSit, paxLeave, paxItem, PET, PETS, PET_SHOP, petItem, petModel, petPose, petTame, petGo, petGoal, petFree,
   showMenu, fsToggle, fsOn, SHD, RB, BLD, buildPending, updateBlocks, building: () => !!blockJob || pendingBlocks.length > 0, EV, NET, FIGHTS, ACTS, evHello, evFr, netJoin, netCreate, netGoTo, lunHorseAt, lunHorseNear, squareItem: () => SQ.cur, castleTake,
   get TT() { return TT; },
   LINE, LKEYS, lineX, lineOf, lineTrain, lineGo, lineItem, lineSpot, lineNext,

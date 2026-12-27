@@ -15,12 +15,13 @@ function secSpot(key, i, out = 0.9) {
   return { x: (bx + 0.5) * BLOCK, z: (bz + 0.5) * BLOCK, y: 0 };
 }
 const nearCar = (kind) => { let best = null, bd = 1e9; for (const C of CARS.values()) { if (kind ? C.spec.kind !== kind : C.spec.kind) continue; const p = C.b.position, d = Math.hypot(p.x - PL.x, p.z - PL.z); if (d < bd) { bd = d; best = C; } } return best && { x: best.b.position.x, y: best.b.position.y, z: best.b.position.z }; };
-// n: how much, cnt: a counter that only grows, at: where to go, tick: anything special
+// n: how much, cnt: a counter that only grows, all: what was done before the quest counts too, at: where to go, tick: anything special
 const QUESTS = [
   { id: 'roof', stars: 1, n: 1, now: () => LOC.onRoof, at: () => { const s = homeSection; return LOC.inSec || !s ? null : { x: s.ent.x, y: 0, z: s.ent.z }; } },
   { id: 'salute', stars: 1, n: 3, cnt: () => QST.ev.roofFire || 0 },
   { id: 'parcel', stars: 2, n: 1, parcel: () => ({ from: homeSec(0), to: homeSec(6), k: 3, s: 1 }) },
-  { id: 'pet', stars: 3, n: 1, cnt: () => PET.n, at: () => petGoal() },
+  { id: 'lab', all: true, stars: 5, n: LAB_IDS.length, cnt: () => LAB.done.size, at: () => labGoal() },
+  { id: 'pet', all: true, stars: 3, n: 1, cnt: () => PET.n, at: () => petGoal() },
   { id: 'smash', stars: 1, n: 15, cnt: () => QST.ev.smash || 0, at: () => (DRIVE.car ? null : nearCar()) },
   { id: 'race', stars: 2, n: 1, race: () => ({ x: 0, z: 0, time: 80 }) },
   { id: 'fly', stars: 1, n: 1, now: () => DRIVE.car && DRIVE.car.b.position.y > 80, at: () => (DRIVE.car ? null : nearCar('fly') || { x: 50, y: 0, z: 45 }) },
@@ -75,7 +76,7 @@ function questNext(from) {
 }
 function questStart(id, quiet) {
   const q = questOf(id); if (!q) return;
-  QST.id = id; QST.p = 0; QST.st = 0; QST.d = null; QST.clock = 0; QST.base = q.cnt ? q.cnt() : 0;
+  QST.id = id; QST.p = 0; QST.st = 0; QST.d = null; QST.clock = 0; QST.base = q.all ? 0 : q.cnt ? q.cnt() : 0;
   if (q.parcel) QST.d = q.parcel();
   if (q.race) {
     const R = q.race(), x = R.x * BLOCK, z = R.z * BLOCK, B = BLOCK;
@@ -88,9 +89,9 @@ function questSkip() { if (!paused) { QST.pick = true; questStart(questNext(QST.
 // an event on the way offers its quest, but never takes away the one the player has chosen with T
 function questOffer(id) { if (!QST.pick && !(FB.me && id !== 'football')) questStart(id, true); }
 // a victory over an event counts even while another quest is on
-const QST_EV = ['newyear', 'giant', 'pirates', 'metro', 'luna', 'dino', 'sea', 'castle', 'dragon', 'football'], QST_SEEN = {};
+const QST_EV = ['newyear', 'giant', 'pirates', 'metro', 'luna', 'dino', 'sea', 'castle', 'dragon', 'football', 'lab', 'pet'], QST_SEEN = {};
 function questSide() {
-  for (const id of QST_EV) { const q = questOf(id), c = q.cnt(), was = QST_SEEN[id]; QST_SEEN[id] = c; if (was === undefined || c <= was || id === QST.id || QST.done.has(id)) continue; QST.done.add(id); QST.stars += q.stars; if (QST.want === id) QST.want = null; toast(t('quest.done', { name: t(`quest.${id}`), n: q.stars }), 5); questSave(); questHud(); }
+  for (const id of QST_EV) { const q = questOf(id), c = q.cnt(), was = QST_SEEN[id]; QST_SEEN[id] = c; if (was === undefined || c <= was || q.all && c < q.n || id === QST.id || QST.done.has(id)) continue; QST.done.add(id); QST.stars += q.stars; if (QST.want === id) QST.want = null; toast(t('quest.done', { name: t(`quest.${id}`), n: q.stars }), 5); questSave(); questHud(); }
 }
 function questDone(q) {
   const s0 = QST.stars; QST.stars += q.stars;

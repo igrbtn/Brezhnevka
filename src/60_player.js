@@ -147,7 +147,7 @@ function updateHover(targets) {
     hover = h.object.userData.it || null; break;
   }
   if (!hover && MV.near) hover = MV.near.it;
-  if (!hover) hover = paxItem() || petItem() || musItem() || fbItem() || seaItem() || lunItem() || dinItem() || metItem() || pirItem() || giantItem() || rkNear();
+  if (!hover) hover = paxItem() || labItem() || petItem() || musItem() || fbItem() || seaItem() || lunItem() || dinItem() || metItem() || pirItem() || giantItem() || rkNear();
   const p = $('prompt');
   if (hover) { p.textContent = (isTouch ? t('player.ruka') : 'E: ') + hover.label(); p.style.opacity = 1; } else p.style.opacity = 0;
   $('cross').classList.toggle('on', !!hover); $('useBtn').classList.toggle('on', !!hover);

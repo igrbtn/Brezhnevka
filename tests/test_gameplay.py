@@ -889,8 +889,8 @@ def test_screen_marks_have_a_real_box(game):
     assert r == {"w": 32, "h": 32, "filter": "none", "turn": "rotate(90)", "fill": "rgb(74, 144, 255)"}, r
 
 
-PETS = """const g = __game, T = g.PET, at = (A, d = 1.6) => { g.tp(A.x, 0, A.z + d, 0, 0); g.sim(30); };
-  const tame = (A) => { T.food = 9; for (let i = 0; i < 3; i++) { at(A); const it = g.petItem(); if (it) it.act(); g.sim(190); } };"""
+PETS = "const g = __game; " + QUIET + """ g.PIR.rest = 1e9; const T = g.PET, at = (A, d = 1.6) => { g.tp(A.x, 0, A.z + d, 0, 0); g.sim(30); g.PL.yaw = Math.atan2(g.PL.x - A.x, g.PL.z - A.z); };
+  const tame = (A) => { T.food = 9; for (let i = 0; i < 8 && !A.tame; i++) { T.food = 9; at(A); const it = g.petItem(); if (it) it.act(); g.sim(190); } };"""
 
 
 def test_a_stray_is_fed_and_becomes_a_friend(game):
@@ -904,7 +904,7 @@ def test_a_stray_is_fed_and_becomes_a_friend(game):
       // they come along
       g.tp(20, 0, 46, Math.PI / 2, 0); g.sim(400); o.far = [A, D].map(q => +Math.hypot(q.x - g.PL.x, q.z - g.PL.z).toFixed(1));
       // stroke, then "wait", then "come"
-      at(A, 1.2); A.st = 'follow'; T.hov = A; it = g.petItem(); it.act(); o.pat = A.patT > 0; T.hov = A; it.act(); o.stay = A.st; g.tp(52, 0, 45, 0, 0); g.sim(200); o.left = Math.hypot(A.x - g.PL.x, A.z - g.PL.z) > 10; T.hov = A; it.act(); g.sim(500); o.back = +Math.hypot(A.x - g.PL.x, A.z - g.PL.z).toFixed(1);
+      at(A, 1.2); A.st = 'follow'; it = g.petItem(); T.hov = A; it.act(); o.pat = A.patT > 0; T.hov = A; it.act(); o.stay = A.st; g.tp(52, 0, 45, 0, 0); g.sim(200); o.left = Math.hypot(A.x - g.PL.x, A.z - g.PL.z) > 10; T.hov = A; it.act(); g.sim(500); o.back = +Math.hypot(A.x - g.PL.x, A.z - g.PL.z).toFixed(1);
       o.quest = g.QST.done.has('pet') || g.QST.id !== 'pet'; o.save = JSON.parse(localStorage.getItem('brezh.pets.v1')); return o; }""")
     assert r["fled"] and "Рыжик" in r["label"] and r["hungry"] and r["food"] == 9, r
     assert r["tame"] == [True, True, 2] and max(r["far"]) < 4, r
@@ -932,4 +932,25 @@ def test_pets_help_and_go_everywhere(game):
     assert r["lead"] == "lead" and r["dug"] == 2 and r["seek"] == "seek" and r["gift"] == 1, r
     assert all(all(q) for q in r["home"]) and all(r["roof"]), r
     assert r["car"] is False and all(r["out"]), r
+    assert not game.errors
+
+
+def test_yard_of_experiments(game):
+    """Every button works, the numbers are real, the trampoline and the wind move the player, and the quest is won."""
+    r = ev(game, "() => { const g = __game, L = g.LAB, o = {}; g.PIR.rest = 1e9; " + QUIET + """ g.sim(5); const N = g.labNear(0, 0); g.tp(N.x - 30, 0, N.z, Math.PI / 2, 0); g.sim(90); o.on = L.F.on; o.cards = [];
+      const stand = (k) => { const P = g.LAB_POS[k]; g.tp(N.x + P.x, 0, N.z + P.z + P.s * 9.8, P.s > 0 ? 0 : Math.PI, 0); g.sim(8); return g.labItem(); };
+      for (const k of g.LAB_IDS) { const it = stand(k); if (!it) { o.cards.push(k); continue; } it.act(); g.sim(6); const e = document.getElementById('mcard'); if (!e.classList.contains('on') || /lab\\.|mus\\./.test(e.textContent)) o.cards.push(k + ': ' + e.textContent); }
+      g.sim(30); o.done = L.done.size; o.quest = g.QST.done.has('lab') && g.QST.stars >= 5;
+      // without air the feather keeps up with the ball, with air it does not
+      const gap = (n) => { stand('vacuum'); g.labDo('vacuum', n, false); g.sim(168); return L.X.feather.position.y - L.X.ball.position.y; }; o.air = gap(0); o.vac = gap(1);
+      // a minute after the start the pendulums are in one row again
+      g.labDo('wave', 0, false); g.labShow(1.2); g.labShow(17); const sp = () => { const a = L.X.wave.map(q => q.rotation.x); return Math.max(...a) - Math.min(...a); }; o.mid = sp(); g.labShow(43); o.row = sp();
+      // jumping on the Moon and on Jupiter
+      const jump = (n) => { const P = g.LAB_POS.jump; g.labDo('jump', n, false); g.tp(N.x + P.x, 0.33, N.z + P.z, 0, 0); let h = 0; for (let i = 0; i < 900; i++) { g.sim(1); h = Math.max(h, g.PL.y); } return h; }; o.earth = jump(2); o.moon = jump(0); o.jup = jump(1);
+      const W = g.LAB_POS.wind; g.labDo('wind', 0, false); g.tp(N.x + W.x, 0, N.z + W.z, 0, 0); g.sim(400); let a = 99, b = 0; for (let i = 0; i < 400; i++) { g.sim(1); a = Math.min(a, g.PL.y); b = Math.max(b, g.PL.y); } o.wind = [a, b]; g.labDo('wind', 1, false); g.sim(400); o.land = g.PL.y; return o; }""")
+    assert r["on"] and r["cards"] == [] and r["done"] == 10 and r["quest"], r
+    assert r["air"] > 2 and abs(r["vac"]) < 0.3, r
+    assert r["mid"] > 0.4 and r["row"] < 0.02, r
+    assert 1.5 < r["earth"] < 4 and r["moon"] > r["earth"] * 3 and r["jup"] < r["earth"] * 0.6, r
+    assert r["wind"][0] > 2 and r["wind"][1] < 12 and r["land"] < 1, r
     assert not game.errors

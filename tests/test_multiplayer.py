@@ -454,3 +454,10 @@ def test_friends_see_each_others_pets(duo):
     duo.a.evaluate("() => { const g = __game; const C = [...g.CARS.values()].find(c => !c.spec.kind); g.enterCar(C); }")
     duo.step(60)
     assert duo.b.evaluate("() => [...[...__game.PET.far.values()][0].m.values()].filter(A => A.P.g.visible).length") == 0
+
+
+def test_an_experiment_runs_for_everybody(duo):
+    duo.both("const N = g.labNear(0, 0), P = g.LAB_POS.foam; g.tp(N.x + P.x, 0, N.z + P.z + P.s * 9.8, P.s > 0 ? 0 : Math.PI, 0); g.sim(90);")
+    duo.a.evaluate("() => __game.labItem().act()"); duo.step(60)
+    r = duo.b.evaluate("() => { const S = __game.LAB.S.foam; return [S.n, S.t < 5, __game.LAB.done.size]; }")
+    assert r == [1, True, 0], r

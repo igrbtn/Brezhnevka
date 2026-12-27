@@ -101,6 +101,7 @@ const evCastle = (key) => { const B = blocks.get(key); return B && B.castle || n
 const evCMem = (key) => { let m = CST.st.get(key); if (!m) CST.st.set(key, m = { got: [], gate: false, won: CST.won.has(key) }); return m; };
 const ACTS = {
   pets: (w, L) => petNet(w, L),
+  lab: (w, k, n) => { if (LAB.g && LAB.F.on && LAB_IDS.includes(k)) labDo(k, n, false); },
   sat: (w) => { const P = evPl(EV.from); if (P && w === NET.me.id) { toast(t('pass.with', { nick: nickOf(P) }), 3); sfx('ding'); } },
   clk: (w, v) => { if (EV.from === NET.host && Number.isFinite(v) && Math.abs(TT - v) > 0.25) TT = v; },
   egg: (w, i) => { if (!DIN.wins && i >= 0 && i < 5) dinEgg(i); },
