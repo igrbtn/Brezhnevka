@@ -935,6 +935,33 @@ def test_pets_help_and_go_everywhere(game):
     assert not game.errors
 
 
+def test_pets_play_stick_yarn_and_each_other(game):
+    r = ev(game, "() => { " + PETS + """ g.goHome(); g.tp(30, 0, 46, 0, 0); g.sim(60); const o = {}, by = Object.fromEntries(T.list.map(A => [A.S.id, A])), P = g.PP; o.none = (g.ppThrow(), !P.stick && !P.yarn);
+      const run = (f, m = 1500) => { let n = 0; while (!f() && n++ < m) g.sim(1); return f() ? 1 : 0; }, quiet = () => { for (const A of T.list) A.giftT = 99; };
+      g.petTame(by.belka); g.petTame(by.murka); g.sim(120); quiet(); g.PL.yaw = -Math.PI / 2; g.PL.pitch = 0.1; g.sim(5);
+      g.ppThrow(); o.stick = !!P.stick; o.held = run(() => P.stick && P.stick.by === by.belka); o.mouth = by.belka.P.stick.visible; o.back = run(() => P.got === 1); o.empty = !P.stick && !by.belka.P.stick.visible;
+      quiet(); g.ppThrow(); const Y = P.yarn; o.yarn = !!Y; o.bat = run(() => by.murka.m.bat > 0.9); o.kick = run(() => by.murka.batT > 0.3 && Math.hypot(Y.vx, Y.vz) > 1.5); o.gone = run(() => !P.yarn);
+      // told to wait: nobody runs
+      for (const A of [by.belka, by.murka]) g.petGo(A, 'stay', 'sit'); g.sim(40); g.ppThrow(); o.wait = !P.stick && !P.yarn; for (const A of [by.belka, by.murka]) g.petGo(A, 'follow');
+      // the cat washes itself, then the two play, then the cat sleeps
+      const hold = () => { quiet(); for (const A of T.list) A.playT = 9; }; g.sim(120); o.wash = run(() => (hold(), by.murka.m.wash > 0.9)); o.tongue = run(() => (hold(), by.murka.P.tongue.visible), 200);
+      g.ppGame(by.belka, by.murka); o.bow = run(() => by.belka.m.bow > 0.8, 200); o.chase = run(() => by.belka.v > 2 || by.murka.v > 2, 300); o.end = run(() => by.belka.st === 'follow' && by.murka.st === 'follow', 900);
+      o.nap = run(() => (hold(), by.murka.nap && by.murka.m.nap > 0.9), 3000); o.z = run(() => (hold(), P.zs.some(s => s.visible)), 600);
+      // thrown at a wall it stays on this side
+      for (const x of [30, 39.75]) { for (const k of ['stick', 'yarn']) if (P[k]) P[k].t = 99; g.tp(x, 0, 40, 0, 0); g.sim(90); quiet(); P.last = 'yarn'; g.PL.yaw = 0; g.sim(3); g.ppThrow(); const S = P.stick; let z = 99; for (let i = 0; i < 80; i++) { g.sim(1); z = Math.min(z, S ? S.z : 0); } o['wall' + x] = z > 35.4; }
+      // a car takes everything away
+      let C = null; for (const c of g.CARS.values()) if (!c.spec.kind && !c.remoteBy) { C = c; break; } g.enterCar(C); g.sim(10); o.car = !P.stick && !P.yarn; g.exitCar(); g.sim(30);
+      return o; }""")
+    assert not {k: v for k, v in r.items() if not v}, r
+    assert not game.errors
+
+
+def test_strays_find_something_to_do(game):
+    r = ev(game, "() => { " + PETS + """ g.goHome(); g.tp(20, 0, 46, 0, 0); const seen = new Set(); for (let i = 0; i < 400; i++) { g.sim(30); for (const A of T.list) { if (A.st === 'play') seen.add('play'); if (A.nap) seen.add('nap'); if (A.want === 'wash') seen.add('wash'); } if (seen.size === 3) break; } return [...seen].sort(); }""")
+    assert r == ["nap", "play", "wash"], r
+    assert not game.errors
+
+
 def test_yard_of_experiments(game):
     """Every button works, the numbers are real, the trampoline and the wind move the player, and the quest is won."""
     r = ev(game, "() => { const g = __game, L = g.LAB, o = {}; g.PIR.rest = 1e9; " + QUIET + """ g.sim(5); const N = g.labNear(0, 0); g.tp(N.x - 30, 0, N.z, Math.PI / 2, 0); g.sim(90); o.on = L.F.on; o.cards = [];

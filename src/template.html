@@ -66,6 +66,8 @@ body.fly:not(.touch) #flyBar{display:flex}
 #flyBar button{display:flex;align-items:center;gap:10px;min-width:176px;padding:12px 14px;border-radius:12px;border:1.5px solid rgba(120,210,255,.6);background:rgba(14,30,48,.72);color:#dff4ff;font:700 14px system-ui,sans-serif;cursor:pointer;touch-action:none;user-select:none}
 #flyBar kbd{margin-left:auto;font:600 11px system-ui,sans-serif;padding:3px 7px;border-radius:5px;background:rgba(255,255,255,.16)}
 #flyBar button.on{background:rgba(60,160,220,.75);border-color:#fff}
+#petBtn{position:fixed;right:26px;bottom:30px;display:none;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;border:1.5px solid rgba(255,190,120,.65);background:rgba(58,34,14,.72);color:#ffe8c8;font:700 14px system-ui,sans-serif;cursor:pointer;touch-action:none;user-select:none;z-index:6}
+#petBtn.on{display:flex}#petBtn kbd{font:600 11px system-ui,sans-serif;padding:3px 7px;border-radius:5px;background:rgba(255,255,255,.16)}body.touch #petBtn{right:auto;left:24px;bottom:168px;padding:9px 13px;font-size:12px}
 body.grounded #flyUp{animation:flyHint 1.1s ease-in-out infinite alternate}
 @keyframes flyHint{to{box-shadow:0 0 22px rgba(90,200,255,.9);border-color:#fff}}
 #speed .nbar{width:120px;height:6px;margin:6px auto 0;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}#speed .nbar i{display:block;height:100%;background:linear-gradient(90deg,#3cf,#fff)}
@@ -145,6 +147,7 @@ body.turn #turn{display:flex}#turn .ph{width:54px;height:96px;border:4px solid #
 <div id="turn"><div class="ph"></div><b data-i18n="ui.turn"></b><button id="turnOk" data-i18n="ui.turn_ok"></button></div>
 <div id="joy"><div id="knob"></div></div>
 <div id="flyBar"><button id="flyUp" tabindex="-1"><b>&#9650;</b><span data-i18n="cars.up"></span><kbd data-i18n="cars.key_up"></kbd></button><button id="flyDown" tabindex="-1"><b>&#9660;</b><span data-i18n="cars.down"></span><kbd>S</kbd></button></div>
+<button id="petBtn" tabindex="-1"><span id="petBtnT"></span><kbd class="dh">B</kbd></button>
 <button id="useBtn" class="rbtn" data-i18n="ui.use"></button>
 <button id="jumpBtn" class="rbtn" data-i18n="ui.jump"></button>
 <button id="ballBtn" class="rbtn" data-i18n="ui.ball"></button>

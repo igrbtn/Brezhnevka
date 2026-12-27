@@ -461,6 +461,21 @@ def test_friends_see_each_others_pets(duo):
     assert duo.b.evaluate("() => [...[...__game.PET.far.values()][0].m.values()].filter(A => A.P.g.visible).length") == 0
 
 
+def test_friends_see_the_stick_and_the_catch(duo):
+    duo.both("g.tp(20, 0, 46, 0, 0); g.sim(30);")
+    duo.a.evaluate("() => { const g = __game; g.petTame(g.PET.list[5]); }")
+    duo.step(180)
+    duo.a.evaluate("() => { const g = __game; g.PL.yaw = -Math.PI / 2; g.PL.pitch = 0.1; g.sim(2); g.ppThrow(); }")
+    seen = set()
+    for _ in range(40):
+        duo.step(12)
+        r = duo.b.evaluate("() => { const g = __game, M = [...g.PET.far.values()][0], A = M && M.m.get(5); return [g.PP.far.size, !!A && A.P.stick.visible]; }")
+        seen |= ({"fly"} if r[0] else set()) | ({"mouth"} if r[1] else set())
+        if len(seen) == 2:
+            break
+    assert seen == {"fly", "mouth"}, seen
+
+
 def test_an_experiment_runs_for_everybody(duo):
     duo.both("const N = g.labNear(0, 0), P = g.LAB_POS.foam; g.tp(N.x + P.x, 0, N.z + P.z + P.s * 9.8, P.s > 0 ? 0 : Math.PI, 0); g.sim(90);")
     duo.a.evaluate("() => __game.labItem().act()"); duo.step(60)

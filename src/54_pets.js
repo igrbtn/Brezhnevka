@@ -75,16 +75,17 @@ function petModel(S) {
   }
   K.done();
   P.collar = mesh(new THREE.TorusGeometry(R * 0.62, R * 0.09, 8, 22).rotateX(Math.PI / 2 - 0.75), petBits().red, 0, nk * 0.35, nk * 0.3, N); { const b = sph(R * 0.14, petBits().gold, 0, -R * 0.3, R * 0.55, P.collar); b.frustumCulled = false; } P.collar.frustumCulled = false; P.collar.visible = false;
-  P.toy = sph(cat ? 0.03 : 0.07, petBits().snow, 0, cat ? -0.05 : -hr * 0.42, nz + 0.03, H); P.toy.visible = false;
+  P.toy = sph(cat ? 0.03 : 0.07, petBits().snow, 0, cat ? -0.05 : -hr * 0.42, nz + 0.03, H); P.toy.visible = false; if (!cat) P.stick = ppMouth(P);
+  P.tongue = sph(cat ? 0.013 : hr * 0.12, petBits().tongue, 0.004, cat ? -0.044 : -hr * 0.5, cat ? 0.112 : hr, H); P.tongue.scale.set(1, 0.45, 2); P.tongue.visible = false;
   hat(H, 0, hr * 0.78, -hr * 0.05, hr * 0.62, -0.12, -0.1); P.lids.visible = false;
   g.traverse(o => { if (o.isMesh) o.castShadow = o.parent === B || o.parent === H; o.frustumCulled = false; }); g.scale.setScalar(S.s); bendTree(g); scene.add(g); return P;
 }
-function petBits() { return PET.bits || (PET.bits = { red: std({ color: 0xd02030, roughness: 0.5, emissive: 0x300408 }), gold: std({ color: 0xffc648, metalness: 0.8, roughness: 0.3, emissive: 0x3a2404 }), snow: std({ color: 0xf4f8ff, roughness: 0.9 }), kibble: std({ color: 0x8a4a24, roughness: 0.9 }), bowl: std({ color: 0x2a7ac0, roughness: 0.4 }) }); }
+function petBits() { return PET.bits || (PET.bits = { tongue: std({ color: 0xf07088, roughness: 0.5 }), red: std({ color: 0xd02030, roughness: 0.5, emissive: 0x300408 }), gold: std({ color: 0xffc648, metalness: 0.8, roughness: 0.3, emissive: 0x3a2404 }), snow: std({ color: 0xf4f8ff, roughness: 0.9 }), kibble: std({ color: 0x8a4a24, roughness: 0.9 }), bowl: std({ color: 0x2a7ac0, roughness: 0.4 }) }); }
 
 // ---------- how it looks this moment: sit, lie, eat and pat go smoothly from 0 to 1 ----------
 function petPose(A, dt) {
   const P = A.P, cat = !!P.S.cat, e = Math.min(1, dt * 7), k = clamp(A.v / 1.2, 0, 1), run = clamp((A.v - 2.2) / 3, 0, 1);
-  for (const n of ['sit', 'lie', 'eat', 'pat']) A.k[n] += ((A.want === n || n === 'pat' && A.patT > 0 ? 1 : 0) - A.k[n]) * e;
+  for (const n of ['sit', 'lie', 'eat', 'pat']) A.k[n] += (((A.want === 'wash' ? 'sit' : A.want) === n || n === 'pat' && A.patT > 0 ? 1 : 0) - A.k[n]) * e;
   const { sit, lie, eat, pat } = A.k, tilt = -0.62 * sit; A.ph += A.v * dt / (P.leg * P.S.s) * 1.15;
   P.body.position.y = P.Y - P.leg * 0.42 * sit - (P.leg * 1.5) * lie + Math.abs(Math.sin(A.ph)) * P.leg * 0.16 * k + Math.sin(TT * 2.2 + A.i) * 0.0015; P.body.rotation.x = tilt + eat * 0.16 + run * Math.sin(A.ph) * 0.13; P.body.rotation.z = lie * (cat ? 0.12 : 0);
   for (const { h, q, f, s } of P.legs) {
@@ -95,7 +96,7 @@ function petPose(A, dt) {
   P.lids.visible = !!A.nap || pat > 0.5 || (TT * 0.31 + A.i * 0.37) % 1 < 0.035; P.jaw.rotation.x = A.bark > 0 ? 0.55 : cat ? (A.eatN ? 0.2 : 0) : eat > 0.4 ? Math.abs(Math.sin(TT * 11)) * 0.35 : 0.22 + Math.abs(Math.sin(TT * 7)) * 0.1 * (0.4 + run);
   const joy = A.tame ? 1 : A.trust * 0.3, wag = cat ? Math.sin(TT * 1.6 + A.i) * 0.3 : Math.sin(TT * (6 + joy * 9)) * (0.18 + joy * 0.45); const T = P.S.tail;
   if (cat) { P.t1.rotation.set(sit > 0.5 || lie > 0.5 ? 0.3 - tilt : 0.35 + joy * 0.85, wag * 0.6, 0); P.t2.rotation.set(0.25 + joy * 0.3, wag * 1.2 + (sit + lie) * 0.9, 0); } else { P.t1.rotation.set(T === 'curl' ? 1.7 : T === 'up' ? 0.95 : -0.6 + joy * 0.5, wag, 0); P.t2.rotation.set(T === 'curl' ? 1.9 : T === 'up' ? 0.5 : 0.35, wag * 0.6, 0); }
-  P.collar.visible = !!A.tame; P.g.position.set(A.x, A.y, A.z); P.g.rotation.y = A.a;
+  ppPose(A, dt); P.collar.visible = !!A.tame; P.g.position.set(A.x, A.y + (A.hop || 0), A.z); P.g.rotation.y = A.a;
 }
 
 // ---------- sounds: a voice that slides between pitches, quieter with distance ----------
@@ -161,16 +162,16 @@ function petWild(A, dt, d) {
   if (A.st !== 'flee' && near && d < 4.5 && PET.sp > 4.6 && !A.trust) { petGo(A, 'flee'); petVoice(A); const k = 7 / d; A.gx = A.x + (A.x - PL.x) * k; A.gz = A.z + (A.z - PL.z) * k; parkTip(PET, 'slow', t('pets.slow'), 5, 2); }
   if (A.st === 'flee') { petWalk(A, A.gx, A.gz, 5.4, dt); if (A.t > 1.7 || Math.hypot(A.gx - A.x, A.gz - A.z) < 0.4) petGo(A, 'idle'); return; }
   if (near && d < 5) { if (A.st !== 'watch') { petGo(A, 'watch', 'sit'); petVoice(A); parkTip(PET, 'feed', t('pets.hint'), 6); } A.v = 0; A.a += angTo(A.a, Math.atan2(PL.x - A.x, PL.z - A.z)) * Math.min(1, dt * 4); return; }
-  if (A.st === 'watch') petGo(A, 'idle');
-  if (A.st === 'idle') { A.v = 0; if (A.t > A.wait) { A.wait = 2 + Math.random() * 5; const x = A.hx + R_(6), z = A.hz + R_(5); if (petFree(x, z, 0)) { A.gx = x; A.gz = z; petGo(A, 'walk'); A.stuck = 0; } else petGo(A, 'idle', Math.random() < 0.5 ? 'sit' : undefined); } }
-  else if (!petWalk(A, A.gx, A.gz, 0.9, dt) || A.stuck > 1 || Math.hypot(A.gx - A.x, A.gz - A.z) < 0.25) petGo(A, 'idle', Math.random() < 0.5 ? 'sit' : undefined);
+  if (A.st === 'watch') petGo(A, 'idle'); ppHop(A, dt); if (ppWild(A, dt, d)) return;
+  if (A.st === 'idle') { A.v = 0; if (A.t > A.wait) { A.wait = 2 + Math.random() * 5; const x = A.hx + R_(6), z = A.hz + R_(5); if (petFree(x, z, 0)) { A.gx = x; A.gz = z; petGo(A, 'walk'); A.stuck = 0; } else ppIdle(A); } }
+  else if (!petWalk(A, A.gx, A.gz, 0.9, dt) || A.stuck > 1 || Math.hypot(A.gx - A.x, A.gz - A.z) < 0.25) ppIdle(A);
 }
 function petOwn(A, dt, d) {
   A.patT -= dt; if (A.patT > 0) { A.v = 0; A.want = 'sit'; A.a += angTo(A.a, Math.atan2(PL.x - A.x, PL.z - A.z)) * Math.min(1, dt * 5); return; }
-  if (A.st === 'stay') { A.want = A.t > 25 ? 'lie' : 'sit'; A.nap = A.t > 40; A.v = 0; return; }
+  if (A.st === 'stay') { A.want = A.t > 25 ? 'lie' : A.S.cat && A.t > 5 && A.t < 15 ? 'wash' : 'sit'; A.nap = A.t > 32; A.v = 0; return; }
   A.giftT -= dt; if (A.st === 'lead' && A.stuck > 1.2) { A.gx = A.x; A.gz = A.z; A.stuck = 0; }
-  if (A.stuck > 2.2 || d > 26 || Math.abs(PL.y - A.y) > 2.6) { if (PL.ground !== false && (A.st !== 'follow' || A.stuck > 2.2 || d > 26 || A.lost > 1.2)) { if (petBeside(A)) { const has = A.st === 'seek' || A.st === 'fetch' && A.P.toy.visible; A.P.toy.visible = has; if (!has && A.st !== 'follow') petGo(A, 'follow'); A.lost = 0; } } A.lost = (A.lost || 0) + dt; } else A.lost = 0;
-  const city = !MAD.mode && !LOC.inSec;
+  if (A.stuck > 2.2 || d > 26 || Math.abs(PL.y - A.y) > 2.6) { if (PL.ground !== false && (A.st !== 'follow' || A.stuck > 2.2 || d > 26 || A.lost > 1.2)) { if (petBeside(A)) { const has = A.st === 'seek' || A.st === 'fetch' && A.P.toy.visible; A.P.toy.visible = has; if (!has && !(PP.stick && PP.stick.by === A) && A.st !== 'follow') petGo(A, 'follow'); A.lost = 0; } } A.lost = (A.lost || 0) + dt; } else A.lost = 0;
+  ppHop(A, dt); if (ppOwn(A, dt, d)) return; const city = !MAD.mode && !LOC.inSec;
   if (A.st === 'follow') {
     if (!A.S.cat && city) {
       const M = MON.list.find(q => q.kind !== 'shadow' && Math.hypot(q.x - A.x, q.z - A.z) < 11 && Math.hypot(q.x - PL.x, q.z - PL.z) < 16); if (M) { A.prey = M; petGo(A, 'hunt'); petVoice(A, 'long'); return; }
@@ -179,7 +180,7 @@ function petOwn(A, dt, d) {
     if (A.giftT < 0 && city && PET.still > 1.5 && d < 6) { A.giftT = 110 + Math.random() * 80; for (let i = 0; i < 12; i++) { const a = Math.random() * 6.28, r = (A.S.cat ? 6 : 8) + Math.random() * 6, x = PL.x + Math.cos(a) * r, z = PL.z + Math.sin(a) * r; if (petFree(x, z, PL.y)) { A.gx = x; A.gz = z; petGo(A, A.S.cat ? 'seek' : 'lead'); petVoice(A, 'long'); if (!A.S.cat) toast(t('pets.lead', { name: t(`pets.${A.S.id}`) }), 5); return; } } }
     const n = PET.n > 1 ? A.slot : 0, k = PL.yaw + Math.PI + (n % 2 ? -1 : 1) * (0.45 + (n >> 1) * 0.5), r = 1.5 + (n >> 1) * 0.5, x = PL.x - Math.sin(k) * r, z = PL.z - Math.cos(k) * r, q = Math.hypot(x - A.x, z - A.z), go = d > 2.7 || PET.sp > 1 && q > 1;
     if (go || A.v > 0.6 && q > 0.5) { A.want = undefined; A.nap = false; A.rest = 0; petWalk(A, x, z, clamp(q * 1.7, 1, d > 9 ? 9.5 : 7.4), dt); }
-    else { A.v *= 1 - Math.min(1, dt * 8); if (A.v < 0.1) A.v = 0; A.rest += dt; A.want = A.rest > 22 ? 'lie' : A.rest > 1.6 ? 'sit' : undefined; A.nap = A.rest > 32; A.stuck = 0; if (A.rest < 22) A.a += angTo(A.a, Math.atan2(PL.x - A.x, PL.z - A.z)) * Math.min(1, dt * 3); if (A.rest > 6 && Math.random() < dt * 0.05) petVoice(A); }
+    else { A.v *= 1 - Math.min(1, dt * 8); if (A.v < 0.1) A.v = 0; A.rest += dt; A.want = A.rest > 22 ? 'lie' : A.S.cat && A.rest > 5 && A.rest < 14 ? 'wash' : A.rest > 1.6 ? 'sit' : undefined; A.nap = A.rest > 28; A.stuck = 0; if (A.rest < 22) A.a += angTo(A.a, Math.atan2(PL.x - A.x, PL.z - A.z)) * Math.min(1, dt * 3); if (A.rest > 6 && Math.random() < dt * 0.05) petVoice(A); }
     return;
   }
   A.want = undefined;
@@ -211,18 +212,18 @@ function petInit() {
 // friends show their animals: a few numbers four times a second (57_netfights.js, act "pets")
 function petNet(w, L) {
   const P = evPl(EV.from); if (!P || !Array.isArray(L)) return; let M = PET.far.get(P.id); if (!M) PET.far.set(P.id, M = { P, t: 0, m: new Map() }); M.t = TT; const seen = new Set();
-  for (const e of L.slice(0, PETS.length)) { if (!Array.isArray(e) || !PETS[e[0]] || !e.every(Number.isFinite)) continue; const [i, x, y, z, a, v, st] = e; seen.add(i); let A = M.m.get(i); if (!A) M.m.set(i, A = { S: PETS[i], i, P: petModel(PETS[i]), x, y, z, a, v: 0, ph: 0, k: { sit: 0, lie: 0, eat: 0, pat: 0 }, tame: true, trust: 3, bark: 0, patT: 0 }); A.nx = x; A.ny = y; A.nz = z; A.na = a; A.nv = v; A.want = [undefined, 'sit', 'lie', 'eat'][st]; if (Math.hypot(x - A.x, z - A.z) > 9) { A.x = x; A.y = y; A.z = z; } }
+  for (const e of L.slice(0, PETS.length)) { if (!Array.isArray(e) || !PETS[e[0]] || !e.every(Number.isFinite)) continue; const [i, x, y, z, a, v, st, hop = 0, toy = 0] = e; seen.add(i); let A = M.m.get(i); if (!A) M.m.set(i, A = { S: PETS[i], i, P: petModel(PETS[i]), x, y, z, a, v: 0, ph: 0, k: { sit: 0, lie: 0, eat: 0, pat: 0 }, tame: true, trust: 3, bark: 0, patT: 0 }); A.nx = x; A.ny = y; A.nz = z; A.na = a; A.nv = v; A.want = PET_ST[st & 7]; A.nap = !!(st & 8); A.nhop = hop; A.P.toy.visible = toy === 1; if (A.P.stick) A.P.stick.visible = toy === 2; if (Math.hypot(x - A.x, z - A.z) > 9) { A.x = x; A.y = y; A.z = z; } }
   for (const [i, A] of M.m) A.off = !seen.has(i);
 }
 function petTick(dt) {
-  if (!PET.list.length) return; { const v = Math.hypot(PL.x - PET.lx, PL.z - PET.lz) / Math.max(dt, 1e-3); if (v < 30) PET.sp += (Math.min(v, 7) - PET.sp) * Math.min(1, dt * 6); } PET.lx = PL.x; PET.lz = PL.z; PET.still = PET.sp < 0.4 ? PET.still + dt : 0;
+  if (!PET.list.length) return; ppTick(dt); { const v = Math.hypot(PL.x - PET.lx, PL.z - PET.lz) / Math.max(dt, 1e-3); if (v < 30) PET.sp += (Math.min(v, 7) - PET.sp) * Math.min(1, dt * 6); } PET.lx = PL.x; PET.lz = PL.z; PET.still = PET.sp < 0.4 ? PET.still + dt : 0;
   const away = petAway(), city = !MAD.mode; let slot = 0, bowl = null; PET.shop.visible = city && Math.hypot(PL.x - PET_SHOP.x, PL.z - PET_SHOP.z) < 130; PET.F.on = city;
   // thrown snowballs are remembered for the dogs until they melt or somebody runs for them
   if (PET.n) for (const Q of PHYS.props.values()) if (Q.spec.thrown && !Q.pet && !Q.dead) { Q.pet = true; if (PET.balls.length < 4 && !(Q.spec.net || Q.net)) PET.balls.push({ P: Q, t: 0, by: null, end: null }); }
   for (const q of [...PET.balls]) { q.t += dt; if (!q.P.dead) q.end = { x: q.P.b.position.x, z: q.P.b.position.z }; if (q.t > 12 || q.by && q.by.st !== 'fetch') PET.balls.splice(PET.balls.indexOf(q), 1); }
   for (const A of PET.list) {
     if (A.tame) A.slot = slot++;
-    if (A.tame && A.st !== 'stay' ? away : !city) { if (A.P) A.P.g.visible = false; A.gone = true; continue; }
+    if (A.tame && A.st !== 'stay' ? away : !city) { if (A.P) A.P.g.visible = false; A.gone = true; A.leapT = A.hop = 0; continue; }
     const d = Math.hypot(PL.x - A.x, PL.z - A.z); if (!A.tame && d > 60 || A.st === 'stay' && d > 60) { if (A.P) A.P.g.visible = false; continue; }
     if (A.gone) { A.gone = false; if (A.tame && A.st !== 'stay') { petGo(A, 'follow'); if (!petBeside(A)) { A.x = PL.x; A.z = PL.z; A.y = A.gy = PL.y; } } }
     if (!A.P) { A.P = petModel(A.S); if (!A.tame && solidAt(A.x, A.z, 0)) for (let r = 1; r < 9; r += 0.7) { const a = r * 2.4, x = A.hx + Math.cos(a) * r, z = A.hz + Math.sin(a) * r; if (petFree(x, z, 0)) { A.x = A.hx = x; A.z = A.hz = z; break; } } if (A.tame) petBeside(A); }
@@ -232,6 +233,6 @@ function petTick(dt) {
   }
   PET.bowl.visible = !!bowl; if (bowl) { PET.bowl.position.set(bowl.bowl.x, bowl.y, bowl.bowl.z); PET.kib.scale.y = Math.max(0.05, 0.6 - bowl.t * 0.2); if (Math.random() < dt * 5) noiseBurst(0.05, 1900, 3, 0.05); }
   for (const s of PET.hearts) if (s.visible) { const u = s.userData.t += dt; s.position.y += dt * 0.6; s.position.x += Math.sin(u * 5 + s.id) * dt * 0.2; const k = 0.08 + 0.1 * clamp(u * 4, 0, 1); s.scale.set(k, k, 1); s.material.opacity = clamp((1.6 - u) * 1.5, 0, 1); if (u > 1.6) s.visible = false; }
-  if (evOn() && (PET.sendT -= dt) < 0) { PET.sendT = 0.25; const L = PET.list.filter(A => A.tame && A.P && A.P.g.visible).map(A => [A.i, r2(A.x), r2(A.y), r2(A.z), r2(A.a), r2(A.v), { sit: 1, lie: 2, eat: 3 }[A.want] || 0]); if (L.length || PET.sent) evAct('pets', 0, L); PET.sent = L.length; }
-  for (const [id, M] of PET.far) { const here = evPl(id) === M.P && TT - M.t < 3 && evWith(M.P); for (const A of M.m.values()) { A.P.g.visible = here && !A.off && Math.hypot(A.nx - PL.x, A.nz - PL.z) < 70; if (!A.P.g.visible) continue; const q = 1 - Math.exp(-dt * 7); A.x += (A.nx - A.x) * q; A.y += (A.ny - A.y) * q; A.z += (A.nz - A.z) * q; A.a += angTo(A.a, A.na) * q; A.v += (A.nv - A.v) * q; petPose(A, dt); } if (evPl(id) !== M.P) { for (const A of M.m.values()) { scene.remove(A.P.g); A.P.g.traverse(o => { if (o.isMesh && o.geometry !== hatRes().geo) o.geometry.dispose(); }); } PET.far.delete(id); } }
+  if (evOn() && (PET.sendT -= dt) < 0) { PET.sendT = 0.25; const L = PET.list.filter(A => A.tame && A.P && A.P.g.visible).map(A => [A.i, r2(A.x), r2(A.y), r2(A.z), r2(A.a), r2(A.v), Math.max(0, PET_ST.indexOf(A.want)) + (A.nap ? 8 : 0), r2(A.hop || 0), A.P.stick && A.P.stick.visible ? 2 : A.P.toy.visible ? 1 : 0]); if (L.length || PET.sent) evAct('pets', 0, L); PET.sent = L.length; }
+  for (const [id, M] of PET.far) { const here = evPl(id) === M.P && TT - M.t < 3 && evWith(M.P); for (const A of M.m.values()) { A.P.g.visible = here && !A.off && Math.hypot(A.nx - PL.x, A.nz - PL.z) < 70; if (!A.P.g.visible) continue; const q = 1 - Math.exp(-dt * 7); A.x += (A.nx - A.x) * q; A.y += (A.ny - A.y) * q; A.z += (A.nz - A.z) * q; A.a += angTo(A.a, A.na) * q; A.v += (A.nv - A.v) * q; A.hop = (A.hop || 0) + ((A.nhop || 0) - (A.hop || 0)) * Math.min(1, dt * 12); petPose(A, dt); } if (evPl(id) !== M.P) { for (const A of M.m.values()) { scene.remove(A.P.g); A.P.g.traverse(o => { if (o.isMesh && o.geometry !== hatRes().geo) o.geometry.dispose(); }); } PET.far.delete(id); } }
 }

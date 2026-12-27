@@ -53,6 +53,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Space') { jump(); e.preventDefault(); }
   if (e.code === 'KeyF' && !e.repeat) wpnPress();
   if (e.code === 'KeyR' && !e.repeat) wpnAlt();
+  if (e.code === 'KeyB' && !e.repeat) ppThrow();
   if (e.code === 'KeyQ' && !e.repeat) wpnSwitch(1);
   if (/^Digit[1-5]$/.test(e.code) && !e.repeat && +e.code[5] <= WPN.list.length) wpnSwitch(+e.code[5] - 1 - WPN.i);
   if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
@@ -81,6 +82,7 @@ const flyHold = (id, set) => {
 flyHold('flyUp', (v) => { DRIVE.brakeHeld = v; }); flyHold('flyDown', (v) => { if (!v) keys.KeyC = keys.KeyS = false; else keys[SEA.wet ? 'KeyC' : 'KeyS'] = true; });
 $('ballBtn').addEventListener('pointerdown', (e) => { audio(); e.preventDefault(); if (DRIVE.car && DRIVE.car.spec.kind !== 'tank') DRIVE.nitroHeld = true; else wpnPress(); });
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('ballBtn').addEventListener(ev, () => { DRIVE.nitroHeld = false; wpnRelease(); });
+$('petBtn').addEventListener('pointerdown', (e) => { audio(); e.preventDefault(); ppThrow(); });
 $('altBtn').addEventListener('pointerdown', (e) => { audio(); e.preventDefault(); wpnAlt(); });
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('altBtn').addEventListener(ev, wpnAltUp);
 $('wpnBtn').addEventListener('pointerdown', (e) => { audio(); e.preventDefault(); wpnSwitch(1); });

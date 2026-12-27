@@ -308,7 +308,7 @@ frame();
 
 // test hooks
 window.__game = {
-  MK_HTML, mkTurn, LAB, LAB_IDS, LAB_POS, LAB_G, isLab, labNear, labDo, labItem, labShow, labGoal, labBuild, PAX, PAX_SEATS, paxSit, paxLeave, paxItem, PET, PETS, PET_SHOP, petItem, petModel, petPose, petTame, petGo, petGoal, petFree,
+  MK_HTML, mkTurn, LAB, LAB_IDS, LAB_POS, LAB_G, isLab, labNear, labDo, labItem, labShow, labGoal, labBuild, PAX, PAX_SEATS, paxSit, paxLeave, paxItem, PP, ppThrow, ppGame, ppIdle, PET, PETS, PET_SHOP, petItem, petModel, petPose, petTame, petGo, petGoal, petFree,
   showMenu, fsToggle, fsOn, SHD, RB, BLD, buildPending, updateBlocks, building: () => !!blockJob || pendingBlocks.length > 0, EV, NET, FIGHTS, ACTS, evHello, evFr, netJoin, netCreate, netGoTo, lunHorseAt, lunHorseNear, squareItem: () => SQ.cur, castleTake,
   get TT() { return TT; },
   LINE, LKEYS, lineX, lineOf, lineTrain, lineGo, lineItem, lineSpot, lineNext,
