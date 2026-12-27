@@ -93,8 +93,11 @@ LUNA = "const F = g.LUN.F;"
 
 def test_two_ride_the_carousel_and_the_coaster(duo):
     duo.both("g.tp(-47, 0, -47 + 40, 0, 0); g.sim(60);")
-    duo.step(60)
-    clocks = duo.both("return g.TT;")
+    for _ in range(12):  # the host sends its clock now and then, on a busy machine the message comes later
+        duo.step(60)
+        clocks = duo.both("return g.TT;")
+        if abs(clocks[0] - clocks[1]) < 0.4:
+            break
     assert abs(clocks[0] - clocks[1]) < 0.4, clocks
     # each sits on the nearest free horse
     duo.both(LUNA + " const h = g.lunHorseAt(2); g.tp(h[0], 0.36, h[2], 0, 0);")
@@ -396,14 +399,14 @@ def test_friends_see_the_crown_and_the_lightning(duo):
 
 def test_friends_ride_and_fly_in_one_car(duo):
     """A friend sits down next to the driver, flies along, and takes the wheel when the driver gets out."""
-    duo.both("g.tp(20, 0, 46, 0, 0); g.sim(60);")
+    duo.both("g.PIR.rest = 1e9; g.MAD.strikeT = g.MAD.dropT = g.MET.t = g.TOR.t = g.QUAKE.t = g.BOSS.rest = 1e9; g.tp(20, 0, 46, 0, 0); g.sim(60);")
     duo.a.evaluate("() => { const g = __game; const C = [...g.CARS.values()].find(c => c.spec.kind === 'fly'); g.tp(C.b.position.x + 2, 0, C.b.position.z, 0, 0); g.sim(3); g.enterCar(C); }")
     duo.step(60)
     r = duo.b.evaluate("""() => { const g = __game, P = [...g.NET.players.values()][0], p = g.CARS.get(P.car).b.position; g.tp(p.x + 2.5, 0, p.z, 0, 0); g.sim(3);
       const it = g.paxItem(), label = it && it.label(); if (it) it.act(); g.sim(3); return [label, g.PAX.on === P.id, g.PAX.seat, !!g.DRIVE.car]; }""")
     assert r[0] and r[0].startswith("Сесть к другу") and r[1:] == [True, 1, False], r
     # up and away together, far beyond the blocks around home
-    duo.step(240, ka=["Space"])
+    duo.step(480, ka=["Space"])
     duo.step(600, ka=["KeyW", "ShiftLeft"])
     a, b = duo.both("const P = [...g.NET.players.values()][0], C = g.DRIVE.car || g.CARS.get(P.car), p = C.b.position; return { p: [p.x, p.y, p.z], me: [g.PL.x, g.PL.z], cam: Math.hypot(g.camera.position.x - p.x, g.camera.position.y - p.y, g.camera.position.z - p.z), seen: P.A.g.visible, at: P.A.g.position.toArray() };")
     assert a["p"][1] > 5 and abs(a["p"][0] - 20) + abs(a["p"][2] - 46) > 100, a

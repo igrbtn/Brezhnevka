@@ -185,7 +185,7 @@ $('mSnow').addEventListener('change', (e) => setOpt('snow', e.target.value === '
 // street, from the room. Whatever is still missing after that comes in small portions during the game (RB in 53_post.js)
 async function warmUp() {
   const L = [lunBuild, dinBuild, fbBuild, seaTopBuild, squareTree, metPavilion, pirBuild, giantBuild, musBuild, labBuild];
-  for (let i = 0; i < L.length; i++) { await stage(74 + i * 1.5); const off = scene.children.length; L[i](); for (const o of scene.children.slice(off)) if (o.isGroup) o.visible = false; }
+  for (let i = 0; i < L.length; i++) { await stage(74 + i * 13 / L.length); const off = scene.children.length; L[i](); for (const o of scene.children.slice(off)) if (o.isGroup) o.visible = false; }
   while (pendingBlocks.length || blockJob) { BLD.ms = BLD.near = 40; buildPending(); await stage(87); } BLD.ms = 3; BLD.near = 6;
   // each place finds its spot in the city, the far houses rise
   await stage(87); locate(); for (const f of [lunTick, dinTick, fbTick, seaTick, musTick, labTick]) f(0.001);
